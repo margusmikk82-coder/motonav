@@ -1198,7 +1198,7 @@
         ["ee_iviru_m2", "sleep", "Noorus Spa Hotel", "L. Koidula tn 19d, Narva-Jõesuu linn", "L. Koidula tn 19d, Narva-Jõesuu", 59.4572, 28.0372]
       ].map(([id, catId, name, addr, sub, lat, lon]) => ({ id, catId, name, addr, sub, lat, lon }));
 
-      const BASE_MAP_ORDER = ["graphic", "maaamet", "hybrid"];
+      const BASE_MAP_ORDER = ["graphic", "maaamet", "osm", "topo"];
 
       const BASE_MAPS = {
         graphic: {
@@ -1216,7 +1216,7 @@
           id: "maaamet",
           label: "ALUS: EESTI ETAK",
           shortStatus: "Kaart: Maa- ja Ruumiamet",
-          credit: "© Maa- ja Ruumiamet · Esri · OSM",
+          credit: "© Maa- ja Ruumiamet · OpenStreetMap",
           isVectorGraphic: false,
           maxZoom: 18,
           invertNight: true,
@@ -1227,51 +1227,63 @@
               maxZoom: 18,
               url: (z, x, y) => {
                 if (z < 9 || !isTileInEstonia(z, x, y)) {
-                  return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`;
+                  return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
                 }
                 const tmsY = (Math.pow(2, z) - 1) - y;
                 return `https://tiles.maaamet.ee/tm/tms/1.0.0/kaart@GMC/${z}/${x}/${tmsY}.png`;
               },
               fallbackUrls: [
-                (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`,
-                (z, x, y) => `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`,
-                (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
+                (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+                (z, x, y) => `https://tile.memomaps.de/tilegen/${z}/${x}/${y}.png`
               ]
             }
           ]
         },
-        hybrid: {
-          id: "hybrid",
-          label: "ALUS: HÜBRIID",
-          shortStatus: "Kaart: Satelliit + Tänavad",
-          credit: "© Esri, HERE, Garmin, OSM",
+        osm: {
+          id: "osm",
+          label: "ALUS: OSM KAART",
+          shortStatus: "Kaart: OpenStreetMap",
+          credit: "© OpenStreetMap contributors",
           isVectorGraphic: false,
           maxZoom: 19,
-          invertNight: false,
+          invertNight: true,
           useVectorOverlay: false,
           layers: [
             {
-              id: "esri_imagery",
+              id: "osm_standard",
               maxZoom: 19,
-              url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+              url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
               fallbackUrls: [
-                (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`,
-                (z, x, y) => `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`
+                (z, x, y) => (z <= 18 ? `https://tile.memomaps.de/tilegen/${z}/${x}/${y}.png` : null),
+                (z, x, y) => {
+                  const sub = ["a", "b", "c"][(x + y) % 3];
+                  return `https://${sub}.tile-cyclosm.openstreetmap.fr/cyclosm/${z}/${x}/${y}.png`;
+                }
               ]
-            },
+            }
+          ]
+        },
+        topo: {
+          id: "topo",
+          label: "ALUS: TOPO",
+          shortStatus: "Kaart: OpenTopoMap",
+          credit: "© OpenTopoMap (CC-BY-SA) · OSM · SRTM",
+          isVectorGraphic: false,
+          maxZoom: 17,
+          invertNight: true,
+          useVectorOverlay: false,
+          layers: [
             {
-              id: "esri_roads",
-              maxZoom: 19,
-              overlay: true,
-              url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/${z}/${y}/${x}`,
-              fallbackUrls: []
-            },
-            {
-              id: "esri_places",
-              maxZoom: 19,
-              overlay: true,
-              url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/${z}/${y}/${x}`,
-              fallbackUrls: []
+              id: "opentopomap",
+              maxZoom: 17,
+              url: (z, x, y) => {
+                const sub = ["a", "b", "c"][(x + y) % 3];
+                return `https://${sub}.tile.opentopomap.org/${z}/${x}/${y}.png`;
+              },
+              fallbackUrls: [
+                (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+                (z, x, y) => `https://tile.memomaps.de/tilegen/${z}/${x}/${y}.png`
+              ]
             }
           ]
         }
@@ -1284,7 +1296,7 @@
       ];
 
       const tileCache = new Map();
-      const MAX_TILES = 300;
+      const MAX_TILES = 450;
       const vectorTileCache = new Map();
       const MAX_VECTOR_TILES = 240;
       let tileRetryRedrawTimer = null;
@@ -3680,7 +3692,8 @@
       }
 
       function applyBaseMapMode(modeId, saveToStorage) {
-        const validId = BASE_MAPS[modeId] ? modeId : "graphic";
+        const normalizedId = modeId === "hybrid" ? "osm" : modeId;
+        const validId = BASE_MAPS[normalizedId] ? normalizedId : "graphic";
         const cfg = BASE_MAPS[validId];
         state.baseMapMode = validId;
         state.currentTileZ = null;
@@ -3757,6 +3770,7 @@
           const attemptIdx = entry.urlIdx;
           const nextUrl = entry.urls[attemptIdx];
           const img = new Image();
+          img.referrerPolicy = "strict-origin-when-cross-origin";
           entry.img = img;
           let settled = false;
 
@@ -3797,7 +3811,8 @@
             }
           };
           img.onerror = onFail;
-          entry.loadTimer = setTimeout(onFail, 9000);
+          const timeoutMs = attemptIdx < entry.urls.length - 1 ? 5500 : 8500;
+          entry.loadTimer = setTimeout(onFail, timeoutMs);
           img.src = nextUrl;
         };
 
@@ -8047,7 +8062,8 @@
       let savedControlsOpen = false;
       try {
         const stored = localStorage.getItem("motonav_basemap_v2");
-        if (stored && BASE_MAPS[stored]) savedBaseMap = stored;
+        if (stored === "hybrid") savedBaseMap = "osm";
+        else if (stored && BASE_MAPS[stored]) savedBaseMap = stored;
         savedView3d = localStorage.getItem("motonav_view3d") === "1";
         const storedProf = localStorage.getItem("motonav_route_profile");
         if (storedProf && ROUTE_PROFILES[storedProf]) savedProfile = storedProf;
