@@ -1267,22 +1267,27 @@
           id: "topo",
           label: "ALUS: TOPO",
           shortStatus: "Kaart: OpenTopoMap",
-          credit: "© OpenTopoMap (CC-BY-SA) · OSM · SRTM",
+          credit: "© OpenMaps.fr · OpenTopoMap (CC-BY-SA) · OSM · SRTM",
           isVectorGraphic: false,
-          maxZoom: 17,
+          maxZoom: 18,
           invertNight: true,
           useVectorOverlay: false,
           layers: [
             {
-              id: "opentopomap",
-              maxZoom: 17,
-              url: (z, x, y) => {
-                const sub = ["a", "b", "c"][(x + y) % 3];
-                return `https://${sub}.tile.opentopomap.org/${z}/${x}/${y}.png`;
-              },
+              id: "opentopomap_v2",
+              maxZoom: 18,
+              url: (z, x, y) => `https://tile.openmaps.fr/opentopomap/${z}/${x}/${y}.png`,
               fallbackUrls: [
-                (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
-                (z, x, y) => `https://tile.memomaps.de/tilegen/${z}/${x}/${y}.png`
+                (z, x, y) => {
+                  const sub = ["a", "b", "c"][(x + y) % 3];
+                  return `https://${sub}.tile-cyclosm.openstreetmap.fr/cyclosm/${z}/${x}/${y}.png`;
+                },
+                (z, x, y) => {
+                  if (z > 17) return null;
+                  const sub = ["a", "b", "c"][(x + y) % 3];
+                  return `https://${sub}.tile.opentopomap.org/${z}/${x}/${y}.png`;
+                },
+                (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
               ]
             }
           ]
@@ -3697,6 +3702,7 @@
         const cfg = BASE_MAPS[validId];
         state.baseMapMode = validId;
         state.currentTileZ = null;
+        if (cfg.isVectorGraphic) syncRasterFetchFocus("", -1);
         el.baseMapBtn.textContent = cfg.label;
         if (el.mapCredit) el.mapCredit.textContent = cfg.credit;
         if (!state.pois.activeCatId) {
@@ -3737,16 +3743,105 @@
         return urls;
       }
 
+      const MAX_RASTER_INFLIGHT = 8;
+      const rasterInflight = new Set();
+      const rasterQueue = [];
+      let rasterFocusLayerId = "";
+      let rasterFocusZ = -1;
+
+      function cancelRasterEntry(entry) {
+        if (!entry) return;
+        if (entry.loadTimer) {
+          clearTimeout(entry.loadTimer);
+          entry.loadTimer = null;
+        }
+        if (entry.img) {
+          entry.img.onload = null;
+          entry.img.onerror = null;
+          try { entry.img.src = ""; } catch (_) {}
+          entry.img = null;
+        }
+        entry.loading = false;
+        entry.queued = false;
+        entry.canceled = true;
+        rasterInflight.delete(entry);
+        const qIdx = rasterQueue.indexOf(entry);
+        if (qIdx !== -1) rasterQueue.splice(qIdx, 1);
+        if (entry.cacheKey && tileCache.get(entry.cacheKey) === entry && !entry.ready) {
+          tileCache.delete(entry.cacheKey);
+        }
+      }
+
+      function syncRasterFetchFocus(layerId, targetZ) {
+        if (rasterFocusLayerId === layerId && rasterFocusZ === targetZ) return;
+        rasterFocusLayerId = layerId;
+        rasterFocusZ = targetZ;
+        // Tühista aegunud suumitaseme või teise aluskaardi ootel plaadid, et uue suumi detailid laeksid kohe
+        for (let i = rasterQueue.length - 1; i >= 0; i--) {
+          const e = rasterQueue[i];
+          if (e.layerId !== layerId || e.z !== targetZ) {
+            cancelRasterEntry(e);
+          }
+        }
+        for (const e of Array.from(rasterInflight)) {
+          if (e.layerId !== layerId || e.z !== targetZ) {
+            cancelRasterEntry(e);
+          }
+        }
+        drainRasterQueue();
+      }
+
+      function enqueueRasterTileLoad(entry, layerCfg) {
+        if (!entry.urls.length) {
+          entry.loading = false;
+          entry.queued = false;
+          entry.failed = true;
+          entry.failedAt = Date.now();
+          return;
+        }
+        if (entry.loading || entry.queued) return;
+        entry.layerCfg = layerCfg;
+        entry.canceled = false;
+        entry.failed = false;
+        entry.queued = true;
+        rasterQueue.push(entry);
+        drainRasterQueue();
+      }
+
+      function drainRasterQueue() {
+        while (rasterInflight.size < MAX_RASTER_INFLIGHT && rasterQueue.length > 0) {
+          let bestIdx = 0;
+          let bestScore = Infinity;
+          for (let i = 0; i < rasterQueue.length; i++) {
+            const e = rasterQueue[i];
+            const focusPenalty = (e.layerId === rasterFocusLayerId && e.z === rasterFocusZ) ? 0 : 1e12;
+            const score = focusPenalty + (Number.isFinite(e.priority) ? e.priority : 1e11);
+            if (score < bestScore) {
+              bestScore = score;
+              bestIdx = i;
+            }
+          }
+          const next = rasterQueue.splice(bestIdx, 1)[0];
+          next.queued = false;
+          if (!next.canceled && !next.ready) {
+            startRasterTileLoad(next, next.layerCfg);
+          }
+        }
+      }
+
       function startRasterTileLoad(entry, layerCfg) {
         if (!entry.urls.length) {
           entry.loading = false;
           entry.failed = true;
           entry.failedAt = Date.now();
+          drainRasterQueue();
           return;
         }
         entry.loading = true;
         entry.failed = false;
+        entry.canceled = false;
         entry.urlIdx = 0;
+        rasterInflight.add(entry);
 
         const clearTimer = () => {
           if (entry.loadTimer) {
@@ -3755,12 +3850,23 @@
           }
         };
 
+        const finishInflight = () => {
+          clearTimer();
+          entry.loading = false;
+          rasterInflight.delete(entry);
+          drainRasterQueue();
+        };
+
         const tryNextUrl = () => {
           clearTimer();
+          if (entry.canceled) {
+            finishInflight();
+            return;
+          }
           if (entry.urlIdx >= entry.urls.length) {
-            entry.loading = false;
             entry.failed = true;
             entry.failedAt = Date.now();
+            finishInflight();
             if (entry.retryCount < 5) {
               const nextDelay = Math.min(20000, 3500 * Math.pow(2, entry.retryCount));
               scheduleTileRetryRedraw(nextDelay + 150);
@@ -3778,7 +3884,11 @@
             if (settled) return;
             settled = true;
             clearTimer();
-            if (entry.img !== img) return;
+            img.onload = null;
+            img.onerror = null;
+            try { img.src = ""; } catch (_) {}
+            if (entry.canceled || entry.img !== img) return;
+            entry.img = null;
             entry.urlIdx = attemptIdx + 1;
             tryNextUrl();
           };
@@ -3791,27 +3901,27 @@
             }
             settled = true;
             clearTimer();
-            if (entry.img !== img) return;
+            if (entry.canceled || entry.img !== img) return;
             entry.ready = true;
-            entry.loading = false;
             entry.failed = false;
             entry.retryCount = 0;
+            finishInflight();
             state.needsRedraw = true;
-            // Laadi vaikselt taustal üks ülevaateplaat, et välja suumimisel kaart ei kaoks
+            // Laadi ülevaateplaat taustal ainult siis, kui praeguse suumi detailide järjekord on vaba
             const now = Date.now();
-            if (!layerCfg.overlay && entry.z >= 11 && now - lastOverviewPrefetchMs >= 1800) {
+            if (!layerCfg.overlay && entry.z >= 11 && rasterQueue.length === 0 && rasterInflight.size <= 3 && now - lastOverviewPrefetchMs >= 2000) {
               const ovZ = Math.max(5, entry.z - 2);
               const ovScale = Math.pow(2, entry.z - ovZ);
               const ovX = Math.floor(entry.tx / ovScale);
               const ovY = Math.floor(entry.ty / ovScale);
               if (!peekCachedTile(layerCfg, ovZ, ovX, ovY)) {
                 lastOverviewPrefetchMs = now;
-                getTileImage(layerCfg, ovZ, ovX, ovY);
+                getTileImage(layerCfg, ovZ, ovX, ovY, Infinity);
               }
             }
           };
           img.onerror = onFail;
-          const timeoutMs = attemptIdx < entry.urls.length - 1 ? 5500 : 8500;
+          const timeoutMs = attemptIdx < entry.urls.length - 1 ? 4500 : 7500;
           entry.loadTimer = setTimeout(onFail, timeoutMs);
           img.src = nextUrl;
         };
@@ -3819,22 +3929,24 @@
         tryNextUrl();
       }
 
-      function getTileImage(layerCfg, z, tx, ty) {
+      function getTileImage(layerCfg, z, tx, ty, priority) {
         if (z < 0 || z > (layerCfg.maxZoom || 19)) return null;
         const maxT = Math.pow(2, z);
         const wrapX = ((tx % maxT) + maxT) % maxT;
         if (ty < 0 || ty >= maxT) return null;
 
+        const prio = typeof priority === "number" ? priority : 0;
         const key = `${layerCfg.id}/${z}/${wrapX}/${ty}`;
         const existing = tileCache.get(key);
         if (existing) {
           tileCache.delete(key);
           tileCache.set(key, existing);
-          if (existing.failed && !existing.loading && existing.retryCount < 5) {
-            const retryDelay = Math.min(20000, 3500 * Math.pow(2, existing.retryCount));
+          if (prio < existing.priority) existing.priority = prio;
+          if (existing.failed && !existing.loading && !existing.queued && existing.retryCount < 5) {
+            const retryDelay = Math.min(16000, 2500 * Math.pow(2, existing.retryCount));
             if (Date.now() - existing.failedAt >= retryDelay) {
               existing.retryCount++;
-              startRasterTileLoad(existing, layerCfg);
+              enqueueRasterTileLoad(existing, layerCfg);
             }
           }
           return existing;
@@ -3846,14 +3958,19 @@
         if (!urls.length) return null;
 
         const entry = {
+          cacheKey: key,
           layerId: layerCfg.id,
+          layerCfg,
           z,
           tx: wrapX,
           ty,
+          priority: prio,
           img: null,
           ready: false,
           failed: false,
           loading: false,
+          queued: false,
+          canceled: false,
           urlIdx: 0,
           urls,
           failedAt: 0,
@@ -3861,7 +3978,7 @@
           loadTimer: null
         };
         tileCache.set(key, entry);
-        startRasterTileLoad(entry, layerCfg);
+        enqueueRasterTileLoad(entry, layerCfg);
         return entry;
       }
 
@@ -6710,6 +6827,7 @@
                 const layerCfg = bm.layers[li];
                 const maxLayerZ = layerCfg.maxZoom || bm.maxZoom;
                 const layerZ = Math.min(z, maxLayerZ);
+                syncRasterFetchFocus(layerCfg.id, layerZ);
                 const layerTileSizePx = (40075016.68557849 * cosLat / Math.pow(2, layerZ)) * pxPerM;
                 const layerCenterTile = layerZ === z ? centerTile : latLonToTileXY(center.lat, center.lon, layerZ);
                 const lBaseTx = Math.floor(layerCenterTile.x + shiftX / layerTileSizePx);
@@ -6728,6 +6846,7 @@
                   }
                 }
 
+                const visibleTiles = [];
                 for (let dxT = -lSpan; dxT <= lSpan; dxT++) {
                   for (let dyT = -lSpan; dyT <= lSpan; dyT++) {
                     const tx = lBaseTx + dxT;
@@ -6737,60 +6856,72 @@
                     const nearX = Math.max(drawX - shiftX, 0, shiftX - (drawX + layerTileSizePx));
                     const nearY = Math.max(drawY - shiftY, 0, shiftY - (drawY + layerTileSizePx));
                     if (nearX * nearX + nearY * nearY > reachSq) continue;
+                    const midDx = (drawX + layerTileSizePx * 0.5) - shiftX;
+                    const midDy = (drawY + layerTileSizePx * 0.5) - shiftY;
+                    visibleTiles.push({ tx, ty, drawX, drawY, distSq: midDx * midDx + midDy * midDy });
+                  }
+                }
+                visibleTiles.sort((a, b) => a.distSq - b.distSq);
 
-                    const entry = getTileImage(layerCfg, layerZ, tx, ty);
-                    if (isDrawableTile(entry)) {
-                      tCtx.drawImage(entry.img, drawX, drawY, layerTileSizePx + 0.8, layerTileSizePx + 0.8);
-                      drewAny = true;
-                    } else if (!layerCfg.overlay) {
-                      let drewFallback = false;
-                      // 1) Suurendamisel otsi puhvris olevaid vanemplaate (kuni 6 taset üles)
-                      for (let dz = 1; dz <= 6; dz++) {
-                        const pz = layerZ - dz;
-                        if (pz < 2) break;
-                        const scale = Math.pow(2, dz);
-                        const ptx = Math.floor(tx / scale);
-                        const pty = Math.floor(ty / scale);
-                        const parent = peekCachedTile(layerCfg, pz, ptx, pty);
-                        if (isDrawableTile(parent)) {
-                          const subX = ((tx % scale) + scale) % scale;
-                          const subY = ((ty % scale) + scale) % scale;
-                          const sw = parent.img.naturalWidth / scale;
-                          const sh = parent.img.naturalHeight / scale;
-                          tCtx.drawImage(
-                            parent.img,
-                            subX * sw, subY * sh, sw, sh,
-                            drawX, drawY, layerTileSizePx + 0.8, layerTileSizePx + 0.8
-                          );
-                          drewFallback = true;
-                          drewAny = true;
-                          break;
-                        }
+                for (let vi = 0; vi < visibleTiles.length; vi++) {
+                  const vt = visibleTiles[vi];
+                  const tx = vt.tx;
+                  const ty = vt.ty;
+                  const drawX = vt.drawX;
+                  const drawY = vt.drawY;
+
+                  const entry = getTileImage(layerCfg, layerZ, tx, ty, vt.distSq);
+                  if (isDrawableTile(entry)) {
+                    tCtx.drawImage(entry.img, drawX, drawY, layerTileSizePx + 0.8, layerTileSizePx + 0.8);
+                    drewAny = true;
+                  } else if (!layerCfg.overlay) {
+                    let drewFallback = false;
+                    // 1) Suurendamisel otsi puhvris olevaid vanemplaate (kuni 6 taset üles)
+                    for (let dz = 1; dz <= 6; dz++) {
+                      const pz = layerZ - dz;
+                      if (pz < 2) break;
+                      const scale = Math.pow(2, dz);
+                      const ptx = Math.floor(tx / scale);
+                      const pty = Math.floor(ty / scale);
+                      const parent = peekCachedTile(layerCfg, pz, ptx, pty);
+                      if (isDrawableTile(parent)) {
+                        const subX = ((tx % scale) + scale) % scale;
+                        const subY = ((ty % scale) + scale) % scale;
+                        const sw = parent.img.naturalWidth / scale;
+                        const sh = parent.img.naturalHeight / scale;
+                        tCtx.drawImage(
+                          parent.img,
+                          subX * sw, subY * sh, sw, sh,
+                          drawX, drawY, layerTileSizePx + 0.8, layerTileSizePx + 0.8
+                        );
+                        drewFallback = true;
+                        drewAny = true;
+                        break;
                       }
-                      // 2) Välja suumimisel kasuta puhvris olevaid detailsemaid lapsplaate (z+1..z+2)
-                      if (!drewFallback) {
-                        for (let dz = 1; dz <= 2; dz++) {
-                          const cz = layerZ + dz;
-                          if (cz > maxLayerZ) break;
-                          const scale = Math.pow(2, dz);
-                          const cSize = layerTileSizePx / scale;
-                          let foundChild = false;
-                          for (let sx = 0; sx < scale; sx++) {
-                            for (let sy = 0; sy < scale; sy++) {
-                              const child = peekCachedTile(layerCfg, cz, tx * scale + sx, ty * scale + sy);
-                              if (isDrawableTile(child)) {
-                                tCtx.drawImage(
-                                  child.img,
-                                  drawX + sx * cSize, drawY + sy * cSize,
-                                  cSize + 0.8, cSize + 0.8
-                                );
-                                foundChild = true;
-                                drewAny = true;
-                              }
+                    }
+                    // 2) Välja suumimisel kasuta puhvris olevaid detailsemaid lapsplaate (z+1..z+2)
+                    if (!drewFallback) {
+                      for (let dz = 1; dz <= 2; dz++) {
+                        const cz = layerZ + dz;
+                        if (cz > maxLayerZ) break;
+                        const scale = Math.pow(2, dz);
+                        const cSize = layerTileSizePx / scale;
+                        let foundChild = false;
+                        for (let sx = 0; sx < scale; sx++) {
+                          for (let sy = 0; sy < scale; sy++) {
+                            const child = peekCachedTile(layerCfg, cz, tx * scale + sx, ty * scale + sy);
+                            if (isDrawableTile(child)) {
+                              tCtx.drawImage(
+                                child.img,
+                                drawX + sx * cSize, drawY + sy * cSize,
+                                cSize + 0.8, cSize + 0.8
+                              );
+                              foundChild = true;
+                              drewAny = true;
                             }
                           }
-                          if (foundChild) break;
                         }
+                        if (foundChild) break;
                       }
                     }
                   }
