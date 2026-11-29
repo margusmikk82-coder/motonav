@@ -330,6 +330,68 @@
       font-size: 22px;
     }
     .fab.recenter.show { display: block; }
+    .fab.precip-fab {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.25px;
+      line-height: 1.1;
+      padding: 0 4px;
+    }
+    .fab.precip-fab.active {
+      border-color: #8b5cf6;
+      color: #c4b5fd;
+      background: rgba(59, 130, 246, 0.24);
+      box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35);
+    }
+    .fab.precip-fab.waiting {
+      border-style: dashed;
+      border-color: #60a5fa;
+      color: #93c5fd;
+    }
+    body.day .fab.precip-fab.active {
+      border-color: #6d28d9;
+      color: #5b21b6;
+      background: rgba(124, 58, 237, 0.14);
+    }
+    body.day .fab.precip-fab.waiting {
+      border-color: #2563eb;
+      color: #1d4ed8;
+    }
+
+    .precip-legend {
+      position: absolute; top: 40px; right: 8px;
+      width: 162px; padding: 6px 8px; border-radius: 9px;
+      background: rgba(18, 18, 18, 0.88);
+      border: 1px solid rgba(139, 92, 246, 0.55);
+      color: #ffffff; pointer-events: none;
+      display: none; z-index: 8;
+    }
+    .precip-legend.show { display: block; }
+    body.day .precip-legend {
+      background: rgba(248, 250, 252, 0.94);
+      border-color: rgba(109, 40, 217, 0.45);
+      color: #0f172a;
+    }
+    .precip-legend-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; font-weight: 800; margin-bottom: 4px;
+      letter-spacing: 0.2px;
+    }
+    .precip-legend-time {
+      font-weight: 700; color: #c4b5fd; font-variant-numeric: tabular-nums;
+    }
+    body.day .precip-legend-time { color: #5b21b6; }
+    .precip-legend-bar {
+      height: 7px; border-radius: 4px;
+      background: linear-gradient(90deg, #7dd3fc 0%, #3b82f6 30%, #4f46e5 58%, #7c3aed 80%, #c026d3 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    body.day .precip-legend-bar { border-color: rgba(15, 23, 42, 0.16); }
+    .precip-legend-labels {
+      display: flex; justify-content: space-between;
+      font-size: 9px; font-weight: 700; color: var(--muted);
+      margin-top: 3px;
+    }
 
     .offroute-banner {
       position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
@@ -603,6 +665,8 @@
       .canvas-controls-right { gap: 5px; bottom: 6px; right: 6px; }
       .map-chip { min-height: 28px; padding: 0 7px; font-size: 11px; border-radius: 8px; }
       .fab { min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
+      .fab.precip-fab { font-size: 10px; }
+      .precip-legend { top: 34px; width: 142px; padding: 4px 6px; }
       .osm-credit { right: 54px; font-size: 9px; }
       .badge { padding: 3px 7px; font-size: 11px; }
       .maneuver-icon { width: 40px; height: 40px; }
@@ -667,6 +731,19 @@
           <button id="scaleBadge" class="badge badge-btn auto-on" type="button" title="Puuduta automaatse suumi lülitamiseks">AUTO · 30 m</button>
         </div>
 
+        <div id="precipLegend" class="precip-legend" aria-hidden="true">
+          <div class="precip-legend-head">
+            <span>SAJU (500 km)</span>
+            <span id="precipTime" class="precip-legend-time">--:--</span>
+          </div>
+          <div class="precip-legend-bar"></div>
+          <div class="precip-legend-labels">
+            <span>Nõrk</span>
+            <span>Mõõdukas</span>
+            <span>Tugev</span>
+          </div>
+        </div>
+
         <div id="poiToast" class="poi-toast"></div>
         <div id="wpPickBanner" class="wp-pick-banner">
           <span>Puuduta kaardil vahepeatust</span>
@@ -701,6 +778,7 @@
 
         <div class="canvas-controls-right">
           <button id="recenterBtn" class="fab recenter" type="button" title="Tagasi minu asukohta">◎</button>
+          <button id="precipBtn" class="fab precip-fab" type="button" aria-pressed="false" title="Sademete radarikiht (500 km marsruudist)">SAJU</button>
           <button id="zoomInBtn" class="fab" type="button">+</button>
           <button id="zoomOutBtn" class="fab" type="button">−</button>
         </div>
@@ -833,7 +911,8 @@
         poiMenuBtn: $("poiMenuBtn"), autoZoomBtn: $("autoZoomBtn"),
         orientBtn: $("orientBtn"), view3dBtn: $("view3dBtn"), baseMapBtn: $("baseMapBtn"), mapCredit: $("mapCredit"),
         offrouteBanner: $("offrouteBanner"), recalcBtn: $("recalcBtn"),
-        recenterBtn: $("recenterBtn"), zoomInBtn: $("zoomInBtn"), zoomOutBtn: $("zoomOutBtn"),
+        recenterBtn: $("recenterBtn"), precipBtn: $("precipBtn"), zoomInBtn: $("zoomInBtn"), zoomOutBtn: $("zoomOutBtn"),
+        precipLegend: $("precipLegend"), precipTime: $("precipTime"),
         speedVal: $("speedVal"), remDistVal: $("remDistVal"), etaVal: $("etaVal"),
         arrivalVal: $("arrivalVal"), clockVal: $("clockVal"),
         modeBtn: $("modeBtn"),
@@ -1442,7 +1521,18 @@
         lastChimeKey: null,
         announcedPrompts: new Set(),
         voiceUnlocked: false,
-        audioCtx: null
+        audioCtx: null,
+        precip: {
+          enabled: false,
+          fetchingMeta: false,
+          host: "",
+          path: "",
+          frameTimeSec: 0,
+          maxZoom: 7,
+          provider: "",
+          fetchedAt: 0,
+          lastErrorAt: 0
+        }
       };
 
       function nowStr() { return new Date().toLocaleTimeString("et-EE"); }
@@ -4057,6 +4147,405 @@
         return entry;
       }
 
+      /* ===================== SADEMETE RADARIKIHT (500 KM MARSRUUDIST) ===================== */
+
+      const PRECIP_CORRIDOR_M = 500000;
+      const PRECIP_META_TTL_MS = 5 * 60 * 1000;
+      const PRECIP_PROVIDERS = [
+        { id: "librewxr", name: "LibreWXR", url: "https://api.librewxr.net/public/weather-maps.json", maxZoom: 10 },
+        { id: "rainviewer", name: "RainViewer", url: "https://api.rainviewer.com/public/weather-maps.json", maxZoom: 7 }
+      ];
+      const precipTileCache = new Map();
+      const MAX_PRECIP_TILES = 160;
+      const MAX_PRECIP_INFLIGHT = 6;
+      let precipInflightCount = 0;
+      const precipPendingQueue = [];
+      let precipOffCanvas = null;
+      let precipOffCtx = null;
+      let precipWorkCanvas = null;
+      let precipWorkCtx = null;
+
+      function hasActiveRoute() {
+        return Boolean(state.route && Array.isArray(state.route.coords) && state.route.coords.length > 1);
+      }
+
+      function isPrecipLayerVisible() {
+        return Boolean(state.precip.enabled && hasActiveRoute() && state.mode !== "compass");
+      }
+
+      function updatePrecipUI() {
+        const visible = isPrecipLayerVisible();
+        const waiting = Boolean(state.precip.enabled && !visible);
+        if (el.precipBtn) {
+          el.precipBtn.classList.toggle("active", visible);
+          el.precipBtn.classList.toggle("waiting", waiting);
+          el.precipBtn.setAttribute("aria-pressed", state.precip.enabled ? "true" : "false");
+          el.precipBtn.title = visible
+            ? "Sademete radarikiht: SEES (500 km marsruudist)"
+            : (waiting
+              ? "Sademekiht ootab marsruudi valimist"
+              : "Lülita sademete radarikiht sisse (500 km marsruudist)");
+        }
+        if (el.precipLegend) {
+          el.precipLegend.classList.toggle("show", visible);
+          el.precipLegend.setAttribute("aria-hidden", visible ? "false" : "true");
+        }
+        if (el.precipTime) {
+          if (state.precip.frameTimeSec > 0) {
+            el.precipTime.textContent = formatClockTime(state.precip.frameTimeSec * 1000);
+          } else if (state.precip.fetchingMeta) {
+            el.precipTime.textContent = "laen...";
+          } else {
+            el.precipTime.textContent = "--:--";
+          }
+        }
+      }
+
+      function estimatePrecipIntensity(r, g, b) {
+        const rn = r / 255;
+        const gn = g / 255;
+        const bn = b / 255;
+        const maxC = Math.max(rn, gn, bn);
+        const minC = Math.min(rn, gn, bn);
+        const d = maxC - minC;
+        const lum = (maxC + minC) * 0.5;
+        const sat = maxC > 0 ? d / maxC : 0;
+
+        if (d < 0.04) {
+          return Math.max(0.05, Math.min(0.95, lum));
+        }
+
+        let h;
+        if (maxC === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+        else if (maxC === gn) h = ((bn - rn) / d + 2) * 60;
+        else h = ((rn - gn) / d + 4) * 60;
+
+        // Magenta / lilla = ekstreemne paduvihm / äike
+        if (h >= 270 && h <= 335) return Math.min(1.0, 0.88 + (1 - lum) * 0.14);
+        // Punane = väga tugev sadu
+        if (h < 18 || h > 335) return Math.min(0.94, 0.78 + (1 - lum) * 0.16);
+        // Oranž = tugev sadu
+        if (h < 42) return Math.min(0.80, 0.62 + ((42 - h) / 24) * 0.16);
+        // Kollane / oliiv (Universal Blue tugev vihm vs RainViewer tasuta oliiv)
+        if (h < 82) {
+          if (sat > 0.52) return Math.min(0.66, 0.52 + ((82 - h) / 40) * 0.14);
+          return Math.max(0.10, Math.min(0.56, 0.14 + (1 - lum) * 0.65));
+        }
+        // Roheline = kerge kuni mõõdukas sadu
+        if (h < 165) return Math.max(0.16, Math.min(0.48, 0.18 + (1 - lum) * 0.45));
+        // Tsüaan / helesinine (Universal Blue nõrk -> mõõdukas)
+        if (h < 215) return Math.max(0.06, Math.min(0.54, 0.06 + (1 - lum) * 0.68));
+        // Sügav sinine / indigo (mõõdukas -> tugev)
+        return Math.max(0.36, Math.min(0.72, 0.36 + (1 - lum) * 0.46));
+      }
+
+      const PRECIP_COLOR_STOPS = [
+        { t: 0.00, r: 125, g: 211, b: 252, a: 0.40 }, // #7dd3fc (nõrk)
+        { t: 0.30, r: 59,  g: 130, b: 246, a: 0.58 }, // #3b82f6 (mõõdukas)
+        { t: 0.58, r: 79,  g: 70,  b: 229, a: 0.72 }, // #4f46e5 (tugev indigo)
+        { t: 0.80, r: 124, g: 58,  b: 237, a: 0.82 }, // #7c3aed (väga tugev violetne)
+        { t: 1.00, r: 192, g: 38,  b: 211, a: 0.90 }  // #c026d3 (paduvihm / lilla)
+      ];
+
+      function precipIntensityToRgba(tRaw) {
+        const t = Math.max(0, Math.min(1, tRaw));
+        for (let i = 0; i < PRECIP_COLOR_STOPS.length - 1; i++) {
+          const c0 = PRECIP_COLOR_STOPS[i];
+          const c1 = PRECIP_COLOR_STOPS[i + 1];
+          if (t <= c1.t) {
+            const f = (t - c0.t) / Math.max(1e-6, c1.t - c0.t);
+            return [
+              Math.round(c0.r + (c1.r - c0.r) * f),
+              Math.round(c0.g + (c1.g - c0.g) * f),
+              Math.round(c0.b + (c1.b - c0.b) * f),
+              c0.a + (c1.a - c0.a) * f
+            ];
+          }
+        }
+        const last = PRECIP_COLOR_STOPS[PRECIP_COLOR_STOPS.length - 1];
+        return [last.r, last.g, last.b, last.a];
+      }
+
+      function recolorPrecipTileImage(img) {
+        const w = img.naturalWidth || 256;
+        const h = img.naturalHeight || 256;
+        if (!precipWorkCanvas) {
+          precipWorkCanvas = document.createElement("canvas");
+          precipWorkCtx = precipWorkCanvas.getContext("2d", { willReadFrequently: true });
+        }
+        if (precipWorkCanvas.width !== w || precipWorkCanvas.height !== h) {
+          precipWorkCanvas.width = w;
+          precipWorkCanvas.height = h;
+        }
+        precipWorkCtx.clearRect(0, 0, w, h);
+        precipWorkCtx.drawImage(img, 0, 0, w, h);
+        let imgData;
+        try {
+          imgData = precipWorkCtx.getImageData(0, 0, w, h);
+        } catch (_) {
+          // Kui brauser blokeerib pikslilugemise, kasuta toorplaati
+          return { canvas: img, empty: false };
+        }
+        const data = imgData.data;
+        let nonZero = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const srcA = data[i + 3];
+          if (srcA < 10) {
+            data[i + 3] = 0;
+            continue;
+          }
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          // Eemalda tume müra / raam
+          if (r < 12 && g < 12 && b < 12) {
+            data[i + 3] = 0;
+            continue;
+          }
+          const intensity = estimatePrecipIntensity(r, g, b);
+          const rgba = precipIntensityToRgba(intensity);
+          data[i] = rgba[0];
+          data[i + 1] = rgba[1];
+          data[i + 2] = rgba[2];
+          data[i + 3] = Math.round(rgba[3] * srcA);
+          nonZero++;
+        }
+        if (nonZero === 0) {
+          return { canvas: null, empty: true };
+        }
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = w;
+        outCanvas.height = h;
+        outCanvas.getContext("2d").putImageData(imgData, 0, 0);
+        return { canvas: outCanvas, empty: false };
+      }
+
+      function getRoutePrecipInfo(route) {
+        if (!route || !Array.isArray(route.coords) || route.coords.length < 2) return null;
+        if (route._precipInfo) return route._precipInfo;
+        const coords = route.coords;
+        const samples = [coords[0]];
+        let accM = 0;
+        let minLat = coords[0].lat, maxLat = coords[0].lat;
+        let minLon = coords[0].lon, maxLon = coords[0].lon;
+        for (let i = 1; i < coords.length; i++) {
+          const p = coords[i];
+          if (p.lat < minLat) minLat = p.lat;
+          if (p.lat > maxLat) maxLat = p.lat;
+          if (p.lon < minLon) minLon = p.lon;
+          if (p.lon > maxLon) maxLon = p.lon;
+          accM += distanceMeters(coords[i - 1], p);
+          if (accM >= 35000 || i === coords.length - 1) {
+            samples.push(p);
+            accM = 0;
+          }
+        }
+        const padLat = PRECIP_CORRIDOR_M / 111320;
+        const midLat = (minLat + maxLat) * 0.5;
+        const padLon = PRECIP_CORRIDOR_M / (111320 * Math.max(0.2, Math.cos(toRad(midLat))));
+        const info = {
+          samples,
+          minLat: minLat - padLat,
+          maxLat: maxLat + padLat,
+          minLon: minLon - padLon,
+          maxLon: maxLon + padLon
+        };
+        route._precipInfo = info;
+        return info;
+      }
+
+      function isPrecipTileNearRoute(z, wrapX, ty, routeInfo) {
+        if (!routeInfo) return false;
+        const nw = tileXYToLatLon(wrapX, ty, z);
+        const se = tileXYToLatLon(wrapX + 1, ty + 1, z);
+        if (!nw || !se) return false;
+        if (nw.lat < routeInfo.minLat || se.lat > routeInfo.maxLat || se.lon < routeInfo.minLon || nw.lon > routeInfo.maxLon) {
+          return false;
+        }
+        const center = { lat: (nw.lat + se.lat) * 0.5, lon: (nw.lon + se.lon) * 0.5 };
+        const halfDiagM = distanceMeters(nw, se) * 0.5;
+        const limitM = PRECIP_CORRIDOR_M + halfDiagM + 25000;
+        const samples = routeInfo.samples;
+        for (let i = 0; i < samples.length; i++) {
+          if (distanceMeters(center, samples[i]) <= limitM) return true;
+        }
+        return false;
+      }
+
+      function drainPrecipQueue() {
+        while (precipInflightCount < MAX_PRECIP_INFLIGHT && precipPendingQueue.length > 0) {
+          const entry = precipPendingQueue.shift();
+          entry.queued = false;
+          if (entry.ready || entry.loading || entry.path !== state.precip.path) continue;
+          startPrecipTileLoad(entry);
+        }
+      }
+
+      function startPrecipTileLoad(entry) {
+        entry.loading = true;
+        entry.failed = false;
+        precipInflightCount++;
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.referrerPolicy = "strict-origin-when-cross-origin";
+        let settled = false;
+        let timer = null;
+
+        const finish = () => {
+          if (timer) { clearTimeout(timer); timer = null; }
+          img.onload = null;
+          img.onerror = null;
+          entry.loading = false;
+          precipInflightCount = Math.max(0, precipInflightCount - 1);
+          drainPrecipQueue();
+        };
+
+        const onFail = () => {
+          if (settled) return;
+          settled = true;
+          try { img.src = ""; } catch (_) {}
+          entry.failed = true;
+          entry.failedAt = Date.now();
+          finish();
+        };
+
+        img.onload = () => {
+          if (settled) return;
+          settled = true;
+          if (!img.naturalWidth || !img.naturalHeight) {
+            entry.failed = true;
+            entry.failedAt = Date.now();
+            finish();
+            return;
+          }
+          const rec = recolorPrecipTileImage(img);
+          entry.canvas = rec.canvas;
+          entry.empty = rec.empty;
+          entry.ready = true;
+          entry.failed = false;
+          finish();
+          if (!rec.empty) state.needsRedraw = true;
+        };
+        img.onerror = onFail;
+        timer = setTimeout(onFail, 6500);
+        img.src = entry.url;
+      }
+
+      function peekPrecipTile(z, tx, ty) {
+        if (!state.precip.path || z < 2 || z > state.precip.maxZoom) return null;
+        const maxT = Math.pow(2, z);
+        const wrapX = ((tx % maxT) + maxT) % maxT;
+        if (ty < 0 || ty >= maxT) return null;
+        const key = `${state.precip.path}/${z}/${wrapX}/${ty}`;
+        return precipTileCache.get(key) || null;
+      }
+
+      function getPrecipTile(z, tx, ty, routeInfo) {
+        if (!state.precip.host || !state.precip.path || z < 2 || z > state.precip.maxZoom) return null;
+        const maxT = Math.pow(2, z);
+        const wrapX = ((tx % maxT) + maxT) % maxT;
+        if (ty < 0 || ty >= maxT) return null;
+        if (routeInfo && !isPrecipTileNearRoute(z, wrapX, ty, routeInfo)) return null;
+
+        const key = `${state.precip.path}/${z}/${wrapX}/${ty}`;
+        const existing = precipTileCache.get(key);
+        if (existing) {
+          precipTileCache.delete(key);
+          precipTileCache.set(key, existing);
+          if (existing.failed && !existing.loading && !existing.queued && Date.now() - existing.failedAt >= 15000) {
+            existing.queued = true;
+            precipPendingQueue.push(existing);
+            drainPrecipQueue();
+          }
+          return existing;
+        }
+
+        evictCacheEntry(precipTileCache, MAX_PRECIP_TILES, 12);
+        const url = `${state.precip.host}${state.precip.path}/256/${z}/${wrapX}/${ty}/2/1_1.png`;
+        const entry = {
+          path: state.precip.path,
+          z,
+          tx: wrapX,
+          ty,
+          url,
+          canvas: null,
+          empty: false,
+          ready: false,
+          failed: false,
+          loading: false,
+          queued: true,
+          failedAt: 0
+        };
+        precipTileCache.set(key, entry);
+        precipPendingQueue.push(entry);
+        drainPrecipQueue();
+        return entry;
+      }
+
+      async function ensurePrecipMetadata(force) {
+        if (!isPrecipLayerVisible() && !force) return false;
+        const now = Date.now();
+        if (state.precip.fetchingMeta) return false;
+        if (!force && state.precip.path && (now - state.precip.fetchedAt) < PRECIP_META_TTL_MS) {
+          return true;
+        }
+        if (!force && state.precip.lastErrorAt && (now - state.precip.lastErrorAt) < 30000) {
+          return false;
+        }
+        state.precip.fetchingMeta = true;
+        updatePrecipUI();
+        try {
+          for (let i = 0; i < PRECIP_PROVIDERS.length; i++) {
+            const prov = PRECIP_PROVIDERS[i];
+            try {
+              const res = await fetchWithTimeout(prov.url, { method: "GET" }, 5500);
+              if (!res.ok) continue;
+              const data = await res.json();
+              const past = data && data.radar && Array.isArray(data.radar.past) ? data.radar.past : [];
+              if (!data || !data.host || !past.length) continue;
+              const latest = past[past.length - 1];
+              if (!latest || !latest.path) continue;
+              const changed = state.precip.path !== latest.path || state.precip.host !== data.host;
+              state.precip.host = data.host;
+              state.precip.path = latest.path;
+              state.precip.frameTimeSec = Number(latest.time) || Math.floor(Date.now() / 1000);
+              state.precip.maxZoom = prov.maxZoom;
+              state.precip.provider = prov.name;
+              state.precip.fetchedAt = Date.now();
+              state.precip.lastErrorAt = 0;
+              if (changed) {
+                precipTileCache.clear();
+                precipPendingQueue.length = 0;
+              }
+              addLog(`Sademeradar (${prov.name}): ${formatClockTime(state.precip.frameTimeSec * 1000)}`);
+              state.needsRedraw = true;
+              return true;
+            } catch (_) {}
+          }
+          state.precip.lastErrorAt = Date.now();
+          addLog("Sademeradari laadimine ebaõnnestus");
+          return false;
+        } finally {
+          state.precip.fetchingMeta = false;
+          updatePrecipUI();
+        }
+      }
+
+      function togglePrecipLayer() {
+        state.precip.enabled = !state.precip.enabled;
+        try { localStorage.setItem("motonav_precip_on", state.precip.enabled ? "1" : "0"); } catch (_) {}
+        updatePrecipUI();
+        if (state.precip.enabled) {
+          if (hasActiveRoute()) {
+            showToast(state.mode === "compass" ? "Sademekiht: SEES (nähtav TEEKOND vaates)" : "Sademekiht: SEES (500 km)", 2000);
+            ensurePrecipMetadata(false);
+          } else {
+            showToast("Sademekiht: SEES (kuvatakse marsruudi valimisel)", 2400);
+          }
+        } else {
+          showToast("Sademekiht: VÄLJAS", 1600);
+        }
+        state.needsRedraw = true;
+      }
+
       /* ===================== KÕRVALTEED (KIIRE OVERPASS VEKTORKIHT) ===================== */
 
       async function fetchNearbyRoads(force) {
@@ -4469,6 +4958,9 @@
         state.offRouteHits = 0;
         state.offRouteSinceMs = 0;
         state.distToNextTurnM = null;
+        state.lastRemSec = null;
+        updateClockUI();
+        updatePrecipUI();
         el.clearBtn.style.display = "inline-block";
 
         const mgrsLabel = dest.isMgrs ? dest.name : latLonToMGRS(dest.lat, dest.lon);
@@ -5400,6 +5892,8 @@
           if (!built || built.coords.length < 2) throw new Error("Teekonda ei leitud.");
 
           state.route = built;
+          updatePrecipUI();
+          if (isPrecipLayerVisible()) ensurePrecipMetadata(false);
           state.riderGeomIdx = 0;
           state.riderProj = null;
           state.liveRiderProj = null;
@@ -7117,6 +7611,171 @@
             }
           }
 
+          // B) SADEMETE RADARIKIHT (AINULT AKTIIVSE MARSRUUDIGA, 500 KM KORIDOR, SININE-VIOLETNE)
+          if (isPrecipLayerVisible()) {
+            const routeInfo = getRoutePrecipInfo(state.route);
+            if (!state.precip.path || (Date.now() - state.precip.fetchedAt) >= PRECIP_META_TTL_MS) {
+              ensurePrecipMetadata(false);
+            }
+            if (state.precip.path && routeInfo) {
+              const radarZ = Math.max(2, Math.min(state.precip.maxZoom || 7, Math.round(exactZ)));
+              const radarTileSizePx = (40075016.68557849 * cosLat / Math.pow(2, radarZ)) * pxPerM;
+              const radarCenterTile = radarZ === z ? centerTile : latLonToTileXY(center.lat, center.lon, radarZ);
+              const isDrawablePrecip = (e) => Boolean(e && e.ready && !e.empty && e.canvas);
+
+              const drawPrecipOnCtx = (tCtx, reachPx, shiftFwdPx) => {
+                const shiftX = shiftFwdPx * sinH;
+                const shiftY = -shiftFwdPx * cosH;
+                const reachSq = reachPx * reachPx;
+                const pBaseTx = Math.floor(radarCenterTile.x + shiftX / radarTileSizePx);
+                const pBaseTy = Math.floor(radarCenterTile.y + shiftY / radarTileSizePx);
+                const pSpan = Math.min(6, Math.ceil(reachPx / radarTileSizePx) + 1);
+
+                tCtx.save();
+                // 500 km koridori mask valitud marsruudi ümber (ringide ühend nonzero reegliga)
+                const clipR = PRECIP_CORRIDOR_M * pxPerM;
+                let needClip = true;
+                if (clipR > reachPx * 4) {
+                  for (let si = 0; si < routeInfo.samples.length; si++) {
+                    if (distanceMeters(center, routeInfo.samples[si]) <= PRECIP_CORRIDOR_M - state.radarRadiusM * 2) {
+                      needClip = false;
+                      break;
+                    }
+                  }
+                }
+                if (needClip) {
+                  tCtx.beginPath();
+                  for (let si = 0; si < routeInfo.samples.length; si++) {
+                    const mp = toMapXY(routeInfo.samples[si]);
+                    tCtx.moveTo(mp.x + clipR, mp.y);
+                    tCtx.arc(mp.x, mp.y, clipR, 0, Math.PI * 2);
+                  }
+                  tCtx.clip("nonzero");
+                }
+
+                tCtx.imageSmoothingEnabled = true;
+                tCtx.globalAlpha = state.dayMode ? 0.86 : 0.82;
+
+                const pTiles = [];
+                for (let dxT = -pSpan; dxT <= pSpan; dxT++) {
+                  for (let dyT = -pSpan; dyT <= pSpan; dyT++) {
+                    const tx = pBaseTx + dxT;
+                    const ty = pBaseTy + dyT;
+                    const drawX = (tx - radarCenterTile.x) * radarTileSizePx;
+                    const drawY = (ty - radarCenterTile.y) * radarTileSizePx;
+                    const nearX = Math.max(drawX - shiftX, 0, shiftX - (drawX + radarTileSizePx));
+                    const nearY = Math.max(drawY - shiftY, 0, shiftY - (drawY + radarTileSizePx));
+                    if (nearX * nearX + nearY * nearY > reachSq) continue;
+                    const mdx = (drawX + radarTileSizePx * 0.5) - shiftX;
+                    const mdy = (drawY + radarTileSizePx * 0.5) - shiftY;
+                    pTiles.push({ tx, ty, drawX, drawY, distSq: mdx * mdx + mdy * mdy });
+                  }
+                }
+                pTiles.sort((a, b) => a.distSq - b.distSq);
+
+                let drewAnyPrecip = false;
+                for (let pi = 0; pi < pTiles.length; pi++) {
+                  const pt = pTiles[pi];
+                  const entry = getPrecipTile(radarZ, pt.tx, pt.ty, routeInfo);
+                  if (!entry) continue;
+                  if (isDrawablePrecip(entry)) {
+                    tCtx.drawImage(entry.canvas, pt.drawX, pt.drawY, radarTileSizePx + 0.8, radarTileSizePx + 0.8);
+                    drewAnyPrecip = true;
+                  } else if (!entry.ready) {
+                    for (let dz = 1; dz <= 4; dz++) {
+                      const pz = radarZ - dz;
+                      if (pz < 2) break;
+                      const scale = Math.pow(2, dz);
+                      const parent = peekPrecipTile(pz, Math.floor(pt.tx / scale), Math.floor(pt.ty / scale));
+                      if (isDrawablePrecip(parent)) {
+                        const subX = ((pt.tx % scale) + scale) % scale;
+                        const subY = ((pt.ty % scale) + scale) % scale;
+                        const pw = parent.canvas.width || parent.canvas.naturalWidth || 256;
+                        const ph = parent.canvas.height || parent.canvas.naturalHeight || 256;
+                        const sw = pw / scale;
+                        const sh = ph / scale;
+                        tCtx.drawImage(
+                          parent.canvas,
+                          subX * sw, subY * sh, sw, sh,
+                          pt.drawX, pt.drawY, radarTileSizePx + 0.8, radarTileSizePx + 0.8
+                        );
+                        drewAnyPrecip = true;
+                        break;
+                      }
+                    }
+                  }
+                }
+                tCtx.restore();
+                return drewAnyPrecip;
+              };
+
+              if (!cam.is3d) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(-hdgRad);
+                const maxReachPx = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
+                drawPrecipOnCtx(ctx, maxReachPx, 0);
+                ctx.restore();
+              } else {
+                const offW = Math.min(960, Math.max(720, Math.round(w * 2.1)));
+                const offH = Math.min(1080, Math.max(760, Math.round(h * 1.9)));
+                if (!precipOffCanvas) {
+                  precipOffCanvas = document.createElement("canvas");
+                  precipOffCtx = precipOffCanvas.getContext("2d");
+                }
+                if (precipOffCanvas.width !== offW || precipOffCanvas.height !== offH) {
+                  precipOffCanvas.width = offW;
+                  precipOffCanvas.height = offH;
+                }
+                const offCx = offW * 0.5;
+                const offCy = offH * 0.80;
+                const offScale = 0.56;
+
+                precipOffCtx.setTransform(1, 0, 0, 1, 0, 0);
+                precipOffCtx.clearRect(0, 0, offW, offH);
+                precipOffCtx.save();
+                precipOffCtx.translate(offCx, offCy);
+                precipOffCtx.scale(offScale, offScale);
+                precipOffCtx.rotate(-hdgRad);
+                const drew3d = drawPrecipOnCtx(precipOffCtx, (offH * 0.55) / offScale, (offH * 0.30) / offScale);
+                precipOffCtx.restore();
+
+                if (drew3d) {
+                  const startY = Math.max(0, Math.floor(Math.max(cam.horizonY + 24, h * 0.11)));
+                  const stripH = 4;
+                  for (let sy = startY; sy < h; sy += stripH) {
+                    const pTop = cam.unprojectScreen(cx, sy);
+                    const pBot = cam.unprojectScreen(cx, sy + stripH);
+                    if (!pTop || !pBot) continue;
+                    const zMid = cam.F - ((pTop.ry + pBot.ry) * 0.5) * cam.sinA;
+                    if (zMid <= 10) continue;
+                    const halfSpanRx = (w * 0.5) * (zMid / cam.F);
+                    let sx0 = offCx - halfSpanRx * offScale;
+                    let sw0 = (halfSpanRx * 2) * offScale;
+                    let dx0 = 0, dw0 = w;
+                    if (sx0 < 0) {
+                      const cut = -sx0 / sw0;
+                      dx0 += cut * dw0; dw0 -= cut * dw0;
+                      sw0 += sx0; sx0 = 0;
+                    }
+                    if (sx0 + sw0 > offW) {
+                      const cut = (sx0 + sw0 - offW) / sw0;
+                      dw0 -= cut * dw0;
+                      sw0 = offW - sx0;
+                    }
+                    if (sw0 <= 0.5 || dw0 <= 0.5) continue;
+                    const rawSy = offCy + pTop.ry * offScale;
+                    const rawSh = Math.max(0.5, (pBot.ry - pTop.ry) * offScale);
+                    const sy0 = Math.max(0, rawSy);
+                    const sh0 = Math.min(offH, rawSy + rawSh) - sy0;
+                    if (sh0 <= 0.2) continue;
+                    ctx.drawImage(precipOffCanvas, sx0, sy0, sw0, sh0, dx0, sy, dw0, stripH + 0.7);
+                  }
+                }
+              }
+            }
+          }
+
           // C) AKTIIVNE MARSRUUT (2D JA 3D PERSPEKTIIV-LAIUSEGA; KOMPASSIVAATES PÕHITEE + PÖÖRDEPUNKTIDE HARUTEED)
           if (state.route && state.route.coords.length > 1) {
             const coords = state.route.coords;
@@ -8113,6 +8772,7 @@
         el.turnDist.textContent = "--"; el.turnDist.className = "turn-dist";
         el.remDistVal.textContent = "--"; el.etaVal.textContent = "--";
         updateClockUI();
+        updatePrecipUI();
         if (state.autoZoom && state.followGps) state.targetRadiusM = computeAutoZoomTarget();
         updateGpsUI();
         updateNavigation();
@@ -8129,9 +8789,12 @@
         }
         if (state.destination && !state.route && hasValidGps()) calculateRoute();
         else updateNavigation();
+        updatePrecipUI();
+        if (isPrecipLayerVisible()) ensurePrecipMetadata(false);
         if (state.autoZoom && state.followGps) state.targetRadiusM = computeAutoZoomTarget();
         state.needsRedraw = true;
       });
+      el.precipBtn.addEventListener("click", togglePrecipLayer);
       el.zoomInBtn.addEventListener("click", () => {
         const curIdx = findNearestZoomIndex(state.targetRadiusM);
         setManualRadius(state.zoomLevels[Math.max(0, curIdx - 1)], false);
@@ -8252,6 +8915,7 @@
       window.addEventListener("online", () => {
         resetFailedTiles(false);
         initOpenFreeMapTileJson();
+        if (isPrecipLayerVisible()) ensurePrecipMetadata(true);
         addLog("Võrguühendus taastus — aluskaardid laetakse uuesti");
       });
       async function reacquireWakeLockIfNeeded() {
@@ -8269,6 +8933,7 @@
           state.needsRedraw = true;
           reacquireWakeLockIfNeeded();
           updateClockUI();
+          if (isPrecipLayerVisible()) ensurePrecipMetadata(false);
         }
       });
       window.addEventListener("focus", () => {
@@ -8281,6 +8946,7 @@
       let savedProfile = "direct";
       let savedSearchOpen = false;
       let savedControlsOpen = false;
+      let savedPrecipOn = false;
       try {
         const stored = localStorage.getItem("motonav_basemap_v2");
         if (stored === "hybrid") savedBaseMap = "osm";
@@ -8290,13 +8956,16 @@
         if (storedProf && ROUTE_PROFILES[storedProf]) savedProfile = storedProf;
         savedSearchOpen = localStorage.getItem("motonav_search_open") === "1";
         savedControlsOpen = localStorage.getItem("motonav_controls_open") === "1";
+        savedPrecipOn = localStorage.getItem("motonav_precip_on") === "1";
       } catch (_) {}
+      state.precip.enabled = savedPrecipOn;
       applyBaseMapMode(savedBaseMap, false);
       applyView3dMode(savedView3d, false, true);
       applyRouteProfile(savedProfile, false, false);
       setSearchPanelOpen(savedSearchOpen, false);
       setMapControlsOpen(savedControlsOpen, false);
       updateWaypointBadge();
+      updatePrecipUI();
       initOpenFreeMapTileJson();
       renderManeuverIcon("straight");
       resizeCanvas();
@@ -8304,6 +8973,9 @@
       updateGpsUI();
       updateClockUI();
       setInterval(updateClockUI, 1000);
+      setInterval(() => {
+        if (!document.hidden && isPrecipLayerVisible()) ensurePrecipMetadata(false);
+      }, 60000);
       requestAnimationFrame(renderLoop);
       try { initCompassListener(); } catch (_) {}
       try {
