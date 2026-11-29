@@ -637,7 +637,7 @@
 
         <div class="canvas-overlay-top">
           <div id="headingBadge" class="badge">Suund: 0° (Põhi)</div>
-          <button id="scaleBadge" class="badge badge-btn auto-on" type="button" title="Puuduta automaatse suumi lülitamiseks">AUTO · 90 m</button>
+          <button id="scaleBadge" class="badge badge-btn auto-on" type="button" title="Puuduta automaatse suumi lülitamiseks">AUTO · 30 m</button>
         </div>
 
         <div id="poiToast" class="poi-toast"></div>
@@ -1346,9 +1346,9 @@
         wakeDesired: false,
         wakeBusy: false,
         zoomLevels: [30, 50, 75, 110, 175, 300, 500, 800, 1500, 3000, 6000, 15000, 40000, 100000, 250000, 500000, 1000000],
-        zoomIndex: 3,
-        radarRadiusM: 90,
-        targetRadiusM: 90,
+        zoomIndex: 0,
+        radarRadiusM: 30,
+        targetRadiusM: 30,
         currentTileZ: null,
         canvasW: 0,
         canvasH: 0,
@@ -1553,9 +1553,9 @@
       function computeAutoZoomTarget() {
         const kmh = state.gps.smoothSpeedKmh || 0;
         let target;
-        if (kmh <= 10) target = 90;
-        else if (kmh <= 30) target = 90 + ((kmh - 10) / 20) * 90;       // 90 m -> 180 m
-        else if (kmh <= 55) target = 180 + ((kmh - 30) / 25) * 240;     // 180 m -> 420 m (linnasõit)
+        if (kmh <= 10) target = 30;
+        else if (kmh <= 30) target = 30 + ((kmh - 10) / 20) * 120;      // 30 m -> 150 m
+        else if (kmh <= 55) target = 150 + ((kmh - 30) / 25) * 270;     // 150 m -> 420 m (linnasõit)
         else if (kmh <= 75) target = 420 + ((kmh - 55) / 20) * 380;     // 420 m -> 800 m
         else if (kmh <= 100) target = 800 + ((kmh - 75) / 25) * 650;    // 800 m -> 1450 m (maantee)
         else if (kmh <= 130) target = 1450 + ((kmh - 100) / 30) * 750;  // 1450 m -> 2200 m (kiirtee)
@@ -1563,11 +1563,11 @@
 
         if (state.route && !state.offRoute && Number.isFinite(state.distToNextTurnM)) {
           const d = state.distToNextTurnM;
-          if (d <= 120) target = Math.min(target, 85);
-          else if (d <= 350) target = Math.min(target, 85 + ((d - 120) / 230) * 155);
-          else if (d <= 650) target = Math.min(target, 240 + ((d - 350) / 300) * 240);
+          if (d <= 80) target = Math.min(target, 45);
+          else if (d <= 250) target = Math.min(target, 45 + ((d - 80) / 170) * 145);
+          else if (d <= 600) target = Math.min(target, 190 + ((d - 250) / 350) * 290);
         }
-        return Math.round(Math.max(80, Math.min(2200, target)));
+        return Math.round(Math.max(30, Math.min(2200, target)));
       }
 
       function updateScaleBadge() {
