@@ -3697,15 +3697,44 @@
                 const tier = mvtRoadTier(props.class);
                 if (tier < 2) continue;
                 const lines = mvtDecodeGeometry(buf, geomStart, geomEnd);
-                if (!lines.length || lines[0].length < 4) continue;
-                const pts = lines[0];
-                const midIdx = ((pts.length / 2) >> 1) * 2;
-                result.streetLabels.push({
-                  x: pts[midIdx],
-                  y: pts[midIdx + 1],
-                  text: String(text),
-                  tier
-                });
+                if (!lines.length) continue;
+                const txtStr = String(text);
+                let bestPts = null;
+                let bestLen = 0;
+                for (let li = 0; li < lines.length; li++) {
+                  const pts = lines[li];
+                  if (pts.length < 4) continue;
+                  let lineLen = 0;
+                  for (let pi = 2; pi < pts.length; pi += 2) {
+                    lineLen += Math.hypot(pts[pi] - pts[pi - 2], pts[pi + 1] - pts[pi - 1]);
+                  }
+                  if (lineLen >= 35) {
+                    const midIdx = ((pts.length / 2) >> 1) * 2;
+                    result.streetLabels.push({
+                      x: pts[midIdx],
+                      y: pts[midIdx + 1],
+                      pts,
+                      len: lineLen,
+                      text: txtStr,
+                      tier
+                    });
+                  }
+                  if (lineLen > bestLen) {
+                    bestLen = lineLen;
+                    bestPts = pts;
+                  }
+                }
+                if (bestPts && bestLen < 35) {
+                  const midIdx = ((bestPts.length / 2) >> 1) * 2;
+                  result.streetLabels.push({
+                    x: bestPts[midIdx],
+                    y: bestPts[midIdx + 1],
+                    pts: bestPts,
+                    len: bestLen,
+                    text: txtStr,
+                    tier
+                  });
+                }
               } else if (layerName === "place" && geomType === 1) {
                 const text = props["name:et"] || props.name || props["name:latin"];
                 if (!text) continue;
@@ -6929,6 +6958,261 @@
         }
       }
 
+      const streetLabelFlipCache = new Map();
+
+      function clipSegmentToRect(x0, y0, x1, y1, minX, minY, maxX, maxY) {
+        let t0 = 0, t1 = 1;
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const p = [-dx, dx, -dy, dy];
+        const q = [x0 - minX, maxX - x0, y0 - minY, maxY - y0];
+        for (let i = 0; i < 4; i++) {
+          if (Math.abs(p[i]) < 1e-9) {
+            if (q[i] < 0) return null;
+          } else {
+            const t = q[i] / p[i];
+            if (p[i] < 0) {
+              if (t > t1) return null;
+              if (t > t0) t0 = t;
+            } else {
+              if (t < t0) return null;
+              if (t < t1) t1 = t;
+            }
+          }
+        }
+        return [t0, t1];
+      }
+
+      function sampleScreenRunAtArc(run, targetArc) {
+        if (targetArc <= 0) return run[0];
+        const last = run[run.length - 1];
+        if (targetArc >= last.arc) return last;
+        for (let i = 1; i < run.length; i++) {
+          if (run[i].arc >= targetArc) {
+            const a = run[i - 1], b = run[i];
+            const seg = b.arc - a.arc;
+            const t = seg > 1e-6 ? (targetArc - a.arc) / seg : 0;
+            return {
+              sx: a.sx + (b.sx - a.sx) * t,
+              sy: a.sy + (b.sy - a.sy) * t,
+              k: a.k + (b.k - a.k) * t,
+              mx: a.mx + (b.mx - a.mx) * t,
+              my: a.my + (b.my - a.my) * t
+            };
+          }
+        }
+        return last;
+      }
+
+      function computeStreetLabelPlacement(pts, ox, oy, s, clipX, clipY, clipSize, cosH, sinH, cam, w, h, minLblY) {
+        if (!pts || pts.length < 4) return null;
+        const padX = 24;
+        const maxX = w - padX;
+        const maxY = h - 22;
+        if (maxX <= padX || maxY <= minLblY) return null;
+
+        const maxRy3d = cam.is3d ? cam.maxRy * 0.76 : Infinity;
+        const minRy3d = cam.is3d ? cam.minRy * 0.54 : -Infinity;
+        const clipMaxX = clipX + clipSize;
+        const clipMaxY = clipY + clipSize;
+
+        let bestRun = null;
+        let bestRunLen = 0;
+        let curRun = null;
+
+        const finishRun = () => {
+          if (curRun && curRun.length >= 2) {
+            const len = curRun[curRun.length - 1].arc;
+            if (len > bestRunLen) {
+              bestRunLen = len;
+              bestRun = curRun;
+            }
+          }
+          curRun = null;
+        };
+
+        for (let pi = 2; pi < pts.length; pi += 2) {
+          let mx0 = ox + pts[pi - 2] * s;
+          let my0 = oy + pts[pi - 1] * s;
+          let mx1 = ox + pts[pi] * s;
+          let my1 = oy + pts[pi + 1] * s;
+
+          let rx0 = mx0 * cosH + my0 * sinH;
+          let ry0 = -mx0 * sinH + my0 * cosH;
+          let rx1 = mx1 * cosH + my1 * sinH;
+          let ry1 = -mx1 * sinH + my1 * cosH;
+
+          if (cam.is3d) {
+            if ((ry0 > maxRy3d && ry1 > maxRy3d) || (ry0 < minRy3d && ry1 < minRy3d)) {
+              finishRun();
+              continue;
+            }
+            const dry = ry1 - ry0;
+            let u0 = 0, u1 = 1;
+            if (Math.abs(dry) > 1e-6) {
+              if (ry0 > maxRy3d) u0 = Math.max(u0, (maxRy3d - ry0) / dry);
+              if (ry1 > maxRy3d) u1 = Math.min(u1, (maxRy3d - ry0) / dry);
+              if (ry0 < minRy3d) u0 = Math.max(u0, (minRy3d - ry0) / dry);
+              if (ry1 < minRy3d) u1 = Math.min(u1, (minRy3d - ry0) / dry);
+            }
+            if (u0 >= u1) {
+              finishRun();
+              continue;
+            }
+            if (u0 > 0 || u1 < 1) {
+              const nMx0 = mx0 + (mx1 - mx0) * u0, nMy0 = my0 + (my1 - my0) * u0;
+              const nMx1 = mx0 + (mx1 - mx0) * u1, nMy1 = my0 + (my1 - my0) * u1;
+              const nRx0 = rx0 + (rx1 - rx0) * u0, nRy0 = ry0 + (ry1 - ry0) * u0;
+              const nRx1 = rx0 + (rx1 - rx0) * u1, nRy1 = ry0 + (ry1 - ry0) * u1;
+              mx0 = nMx0; my0 = nMy0; mx1 = nMx1; my1 = nMy1;
+              rx0 = nRx0; ry0 = nRy0; rx1 = nRx1; ry1 = nRy1;
+            }
+          }
+
+          const p0 = cam.projectRot(rx0, ry0);
+          const p1 = cam.projectRot(rx1, ry1);
+          const clipped = clipSegmentToRect(p0.sx, p0.sy, p1.sx, p1.sy, padX, minLblY, maxX, maxY);
+          if (!clipped) {
+            finishRun();
+            continue;
+          }
+
+          const t0 = clipped[0], t1 = clipped[1];
+          const sx0 = p0.sx + (p1.sx - p0.sx) * t0;
+          const sy0 = p0.sy + (p1.sy - p0.sy) * t0;
+          const sx1 = p0.sx + (p1.sx - p0.sx) * t1;
+          const sy1 = p0.sy + (p1.sy - p0.sy) * t1;
+          const segLen = Math.hypot(sx1 - sx0, sy1 - sy0);
+          if (segLen < 0.5) {
+            if (t1 < 1) finishRun();
+            continue;
+          }
+
+          const k0 = p0.k + (p1.k - p0.k) * t0;
+          const k1 = p0.k + (p1.k - p0.k) * t1;
+          const cmx0 = mx0 + (mx1 - mx0) * t0, cmy0 = my0 + (my1 - my0) * t0;
+          const cmx1 = mx0 + (mx1 - mx0) * t1, cmy1 = my0 + (my1 - my0) * t1;
+
+          if (!curRun || t0 > 1e-4) {
+            finishRun();
+            curRun = [{ sx: sx0, sy: sy0, k: k0, mx: cmx0, my: cmy0, arc: 0 }];
+          } else {
+            const prev = curRun[curRun.length - 1];
+            if (Math.hypot(prev.sx - sx0, prev.sy - sy0) > 2) {
+              finishRun();
+              curRun = [{ sx: sx0, sy: sy0, k: k0, mx: cmx0, my: cmy0, arc: 0 }];
+            }
+          }
+
+          const prevArc = curRun[curRun.length - 1].arc;
+          curRun.push({ sx: sx1, sy: sy1, k: k1, mx: cmx1, my: cmy1, arc: prevArc + segLen });
+          if (t1 < 1 - 1e-4) finishRun();
+        }
+        finishRun();
+
+        if (!bestRun || bestRunLen < 24) return null;
+
+        const midArc = bestRunLen * 0.5;
+        const pMid = sampleScreenRunAtArc(bestRun, midArc);
+        const span = Math.min(46, bestRunLen * 0.36);
+        const pA = sampleScreenRunAtArc(bestRun, midArc - span);
+        const pB = sampleScreenRunAtArc(bestRun, midArc + span);
+        const dx = pB.sx - pA.sx;
+        const dy = pB.sy - pA.sy;
+        const chord = Math.hypot(dx, dy);
+
+        let sx = pMid.sx, sy = pMid.sy, k = pMid.k, anchorMx = pMid.mx, anchorMy = pMid.my;
+        let angle = Math.atan2(dy, dx);
+        let fitLen = bestRunLen;
+
+        // Kui keskpunkti ümbruses on järsk kurv, paiguta silt pikimale sirgele lõigule
+        if (chord < 2 * span * 0.85) {
+          let longestSeg = 0;
+          let bestIdx = -1;
+          for (let i = 1; i < bestRun.length; i++) {
+            const slen = bestRun[i].arc - bestRun[i - 1].arc;
+            if (slen > longestSeg) {
+              longestSeg = slen;
+              bestIdx = i;
+            }
+          }
+          if (bestIdx < 1 || longestSeg < 20) return null;
+          const a = bestRun[bestIdx - 1], b = bestRun[bestIdx];
+          sx = (a.sx + b.sx) * 0.5;
+          sy = (a.sy + b.sy) * 0.5;
+          k = (a.k + b.k) * 0.5;
+          anchorMx = (a.mx + b.mx) * 0.5;
+          anchorMy = (a.my + b.my) * 0.5;
+          angle = Math.atan2(b.sy - a.sy, b.sx - a.sx);
+          fitLen = longestSeg;
+        }
+
+        if (anchorMx < clipX || anchorMx > clipMaxX || anchorMy < clipY || anchorMy > clipMaxY) {
+          return null;
+        }
+        return { sx, sy, k, angle, fitLen, visLen: bestRunLen };
+      }
+
+      function normalizeReadableLabelAngle(rawAngle, normKey) {
+        let a = rawAngle;
+        while (a > Math.PI) a -= Math.PI * 2;
+        while (a <= -Math.PI) a += Math.PI * 2;
+        let aFwd = a;
+        if (aFwd > Math.PI / 2) aFwd -= Math.PI;
+        else if (aFwd < -Math.PI / 2) aFwd += Math.PI;
+
+        // 8° hüsterees püstiste (±90°) tänavate juures, et silt sõidu ajal ei vilguks edasi-tagasi
+        const distFromVert = Math.abs(Math.abs(aFwd) - Math.PI / 2);
+        let chosen = aFwd;
+        if (distFromVert < 0.14 && streetLabelFlipCache.has(normKey)) {
+          const prev = streetLabelFlipCache.get(normKey);
+          const alt = aFwd >= 0 ? aFwd - Math.PI : aFwd + Math.PI;
+          if (Math.abs(alt - prev) < Math.abs(aFwd - prev)) {
+            chosen = alt;
+          }
+        }
+        if (streetLabelFlipCache.size > 300) streetLabelFlipCache.clear();
+        streetLabelFlipCache.set(normKey, chosen);
+        return chosen;
+      }
+
+      function buildLabelCollisionShape(sx, sy, halfW, halfH, angle) {
+        const r = Math.max(5, halfH);
+        const ux = Math.cos(angle);
+        const uy = Math.sin(angle);
+        const span = Math.max(0, halfW - r * 0.55);
+        const count = span <= 1 ? 1 : Math.min(7, Math.max(2, Math.ceil((2 * span) / Math.max(8, r * 1.35)) + 1));
+        const discs = [];
+        if (count === 1) {
+          discs.push({ x: sx, y: sy, r });
+        } else {
+          for (let i = 0; i < count; i++) {
+            const off = -span + (2 * span * i) / (count - 1);
+            discs.push({ x: sx + ux * off, y: sy + uy * off, r });
+          }
+        }
+        return { sx, sy, reach: halfW + r, discs };
+      }
+
+      function labelShapesCollide(a, b) {
+        const cdx = a.sx - b.sx;
+        const cdy = a.sy - b.sy;
+        const maxR = a.reach + b.reach;
+        if (cdx * cdx + cdy * cdy >= maxR * maxR) return false;
+        const da = a.discs, db = b.discs;
+        for (let i = 0; i < da.length; i++) {
+          const p = da[i];
+          for (let j = 0; j < db.length; j++) {
+            const q = db[j];
+            const dx = p.x - q.x;
+            const dy = p.y - q.y;
+            const rr = p.r + q.r;
+            if (dx * dx + dy * dy < rr * rr) return true;
+          }
+        }
+        return false;
+      }
+
       function drawRadar() {
         const w = state.canvasW, h = state.canvasH;
         if (w <= 0 || h <= 0) return;
@@ -7372,11 +7656,13 @@
               }
             }
 
-            // 3) PÜSTIPIDISED LINNA-, ASULA- JA TÄNAVANIMED (KATTUMISE VÄLTIMISEGA, 2D JA 3D)
+            // 3) ASULA- (HORISONTAALSED) JA TÄNAVANIMED (PARALLEELSELT TÄNAVA PEAL, 2D JA 3D)
             const candidates = [];
             const showMinorNames = state.radarRadiusM <= 1100;
             const showMainNames = state.radarRadiusM <= 3500;
             const minPlacePrio = state.radarRadiusM > 25000 ? 3 : (state.radarRadiusM > 6000 ? 2 : 1);
+            const minLblY = cam.is3d ? Math.max(cam.horizonY + 46, h * 0.18) : 44;
+            const minStreetLblY = cam.is3d ? Math.max(cam.horizonY + 58, h * 0.28) : 44;
 
             for (let ti = 0; ti < drawTiles.length; ti++) {
               const dt = drawTiles[ti];
@@ -7390,67 +7676,108 @@
                 const mx = ox + pl.x * s;
                 const my = oy + pl.y * s;
                 if (mx < dt.clipX || mx > dt.clipX + dt.clipSize || my < dt.clipY || my > dt.clipY + dt.clipSize) continue;
-                candidates.push({ mx, my, text: pl.text, isPlace: true, prio: 10 + pl.prio });
+                const rx = mx * cosH + my * sinH;
+                const ry = -mx * sinH + my * cosH;
+                if (cam.is3d && (ry > cam.maxRy * 0.72 || ry < cam.minRy * 0.58)) continue;
+                const proj = cam.projectRot(rx, ry);
+                if (proj.sx < 36 || proj.sx > w - 36 || proj.sy < minLblY || proj.sy > h - 26) continue;
+                candidates.push({
+                  sx: proj.sx, sy: proj.sy, k: proj.k,
+                  text: pl.text, isPlace: true, prio: 10 + pl.prio
+                });
               }
 
               if (showMainNames) {
                 for (let i = 0; i < d.streetLabels.length; i++) {
                   const sl = d.streetLabels[i];
                   if (sl.tier <= 2 && !showMinorNames) continue;
-                  const mx = ox + sl.x * s;
-                  const my = oy + sl.y * s;
-                  if (mx < dt.clipX || mx > dt.clipX + dt.clipSize || my < dt.clipY || my > dt.clipY + dt.clipSize) continue;
-                  candidates.push({ mx, my, text: sl.text, isPlace: false, prio: sl.tier });
+                  if (!sl.pts || sl.pts.length < 4) continue;
+                  const plm = computeStreetLabelPlacement(
+                    sl.pts, ox, oy, s, dt.clipX, dt.clipY, dt.clipSize,
+                    cosH, sinH, cam, w, h, minStreetLblY
+                  );
+                  if (!plm) continue;
+                  candidates.push({
+                    sx: plm.sx, sy: plm.sy, k: plm.k,
+                    angle: plm.angle, fitLen: plm.fitLen, visLen: plm.visLen,
+                    tier: sl.tier, text: sl.text, isPlace: false,
+                    prio: sl.tier + Math.min(0.95, plm.visLen / 400)
+                  });
                 }
               }
             }
 
             candidates.sort((a, b) => b.prio - a.prio);
-            const placedBoxes = [];
+            const placedShapes = [];
             const seenTexts = new Set();
-            const minLblY = cam.is3d ? Math.max(cam.horizonY + 46, h * 0.18) : 44;
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             ctx.lineJoin = "round";
+            ctx.miterLimit = 2;
 
-            for (let i = 0; i < candidates.length && placedBoxes.length < 28; i++) {
+            for (let i = 0; i < candidates.length && placedShapes.length < 30; i++) {
               const c = candidates[i];
               const normTxt = c.text.toLowerCase();
               if (seenTexts.has(normTxt)) continue;
 
-              const rx = c.mx * cosH + c.my * sinH;
-              const ry = -c.mx * sinH + c.my * cosH;
-              if (cam.is3d && (ry > cam.maxRy * 0.72 || ry < cam.minRy * 0.58)) continue;
-
-              const proj = cam.projectRot(rx, ry);
-              const sx = proj.sx, sy = proj.sy;
-              if (sx < 36 || sx > w - 36 || sy < minLblY || sy > h - 26) continue;
-
-              const baseFs = c.isPlace ? (c.prio >= 13 ? 13 : 11) : 10;
+              const baseFs = c.isPlace
+                ? (c.prio >= 13 ? 13 : 11)
+                : (state.radarRadiusM <= 200 ? (c.tier >= 3 ? 12 : 11) : 10);
               const fontSize = cam.is3d
-                ? Math.max(9, Math.round(baseFs * Math.max(0.76, Math.min(1.12, proj.k * 1.05))))
+                ? Math.max(9, Math.round(baseFs * Math.max(0.76, Math.min(1.12, c.k * 1.05))))
                 : baseFs;
-              const halfW = Math.min(72, c.text.length * fontSize * 0.34) + 8;
-              const halfH = fontSize * 0.75 + 6;
+
+              ctx.font = `${c.isPlace ? 800 : 700} ${fontSize}px system-ui, sans-serif`;
+              const textW = ctx.measureText(c.text).width;
+
+              let angle = 0;
+              let halfW = textW * 0.5 + 7;
+              let halfH = fontSize * 0.72 + 5;
+
+              if (!c.isPlace) {
+                const minFitRatio = c.tier >= 3 ? 0.72 : 0.80;
+                if (c.fitLen < textW * minFitRatio) continue;
+                angle = normalizeReadableLabelAngle(c.angle, normTxt);
+                halfW = textW * 0.5 + 5;
+                halfH = fontSize * 0.62 + 3.5;
+
+                const ex = Math.cos(angle) * halfW;
+                const ey = Math.sin(angle) * halfW;
+                const xA = c.sx - ex, yA = c.sy - ey;
+                const xB = c.sx + ex, yB = c.sy + ey;
+                if (xA < 10 || xA > w - 10 || xB < 10 || xB > w - 10) continue;
+                if (yA < minStreetLblY - 8 || yA > h - 10 || yB < minStreetLblY - 8 || yB > h - 10) continue;
+              }
+
+              const shape = buildLabelCollisionShape(c.sx, c.sy, halfW, halfH, angle);
               let overlaps = false;
-              for (let j = 0; j < placedBoxes.length; j++) {
-                const b = placedBoxes[j];
-                if (Math.abs(sx - b.sx) < halfW + b.halfW && Math.abs(sy - b.sy) < halfH + b.halfH) {
+              for (let j = 0; j < placedShapes.length; j++) {
+                if (labelShapesCollide(shape, placedShapes[j])) {
                   overlaps = true;
                   break;
                 }
               }
               if (overlaps) continue;
 
-              placedBoxes.push({ sx, sy, halfW, halfH });
+              placedShapes.push(shape);
               seenTexts.add(normTxt);
 
-              ctx.font = `${c.isPlace ? 800 : 700} ${fontSize}px system-ui, sans-serif`;
               ctx.strokeStyle = pal.labelHalo;
-              ctx.lineWidth = 3.2;
-              ctx.strokeText(c.text, sx, sy);
-              ctx.fillStyle = c.isPlace ? pal.labelPlace : pal.labelStreet;
-              ctx.fillText(c.text, sx, sy);
+              if (c.isPlace) {
+                ctx.lineWidth = 3.2;
+                ctx.strokeText(c.text, c.sx, c.sy);
+                ctx.fillStyle = pal.labelPlace;
+                ctx.fillText(c.text, c.sx, c.sy);
+              } else {
+                ctx.save();
+                ctx.translate(c.sx, c.sy);
+                ctx.rotate(angle);
+                ctx.lineWidth = 3.6;
+                ctx.strokeText(c.text, 0, 0);
+                ctx.fillStyle = pal.labelStreet;
+                ctx.fillText(c.text, 0, 0);
+                ctx.restore();
+              }
             }
           }
 
