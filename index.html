@@ -991,7 +991,8 @@
           accent: "#ffaa00", route: "#00e676", passed: "#555555",
           waterFill: "#0e4d92", waterStroke: "#2176d2", waterwayMajor: "#3395ff", waterwayMinor: "#1f7ae0",
           roadHighway: "#f2f6fa", roadMain: "#cfd8e3", roadMinor: "#9aa8b8", roadService: "#738291", roadTrack: "#5d6b7a", roadPath: "#52606e",
-          labelPlace: "#e8eef5", labelStreet: "#cbd5e1", labelHalo: "#000000",
+          labelPlace: "#e8eef5", labelStreet: "#ffffff", labelHalo: "#000000",
+          streetPillBg: "rgba(8, 12, 18, 0.84)", streetPillBorder: "rgba(255, 255, 255, 0.22)",
           cardBg: "rgba(0,0,0,0.88)"
         },
         day: {
@@ -999,7 +1000,8 @@
           accent: "#d96b00", route: "#0066cc", passed: "#999999",
           waterFill: "#7ec4ff", waterStroke: "#3b8de0", waterwayMajor: "#1a73e8", waterwayMinor: "#3b8de0",
           roadHighway: "#111827", roadMain: "#2b3648", roadMinor: "#4b5563", roadService: "#6b7280", roadTrack: "#808b99", roadPath: "#94a0ad",
-          labelPlace: "#0f172a", labelStreet: "#1f2937", labelHalo: "#ffffff",
+          labelPlace: "#0f172a", labelStreet: "#0f172a", labelHalo: "#ffffff",
+          streetPillBg: "rgba(255, 255, 255, 0.90)", streetPillBorder: "rgba(15, 23, 42, 0.22)",
           cardBg: "rgba(255,255,255,0.92)"
         }
       };
@@ -8174,9 +8176,9 @@
 
               const baseFs = c.isPlace
                 ? (c.prio >= 13 ? 13 : 11)
-                : (state.radarRadiusM <= 200 ? (c.tier >= 3 ? 12 : 11) : 10);
+                : (state.radarRadiusM <= 200 ? (c.tier >= 3 ? 13 : 12) : 11);
               const fontSize = cam.is3d
-                ? Math.max(9, Math.round(baseFs * Math.max(0.76, Math.min(1.12, c.k * 1.05))))
+                ? Math.max(10, Math.round(baseFs * Math.max(0.78, Math.min(1.12, c.k * 1.05))))
                 : baseFs;
 
               ctx.font = `${c.isPlace ? 800 : 700} ${fontSize}px system-ui, sans-serif`;
@@ -8185,13 +8187,17 @@
               let angle = 0;
               let halfW = textW * 0.5 + 7;
               let halfH = fontSize * 0.72 + 5;
+              let pillW = 0;
+              let pillH = 0;
 
               if (!c.isPlace) {
                 const minFitRatio = c.tier >= 3 ? 0.72 : 0.80;
                 if (c.fitLen < textW * minFitRatio) continue;
                 angle = normalizeReadableLabelAngle(c.angle, normTxt);
-                halfW = textW * 0.5 + 5;
-                halfH = fontSize * 0.62 + 3.5;
+                pillW = textW + 10;
+                pillH = fontSize + 5;
+                halfW = pillW * 0.5 + 3;
+                halfH = pillH * 0.5 + 2.5;
 
                 const ex = Math.cos(angle) * halfW;
                 const ey = Math.sin(angle) * halfW;
@@ -8214,20 +8220,37 @@
               placedShapes.push(shape);
               seenTexts.add(normTxt);
 
-              ctx.strokeStyle = pal.labelHalo;
               if (c.isPlace) {
+                ctx.strokeStyle = pal.labelHalo;
                 ctx.lineWidth = 3.2;
                 ctx.strokeText(c.text, c.sx, c.sy);
                 ctx.fillStyle = pal.labelPlace;
                 ctx.fillText(c.text, c.sx, c.sy);
               } else {
+                const rx0 = -pillW * 0.5;
+                const ry0 = -pillH * 0.5;
+                const rr = Math.min(4.5, pillH * 0.36);
                 ctx.save();
                 ctx.translate(c.sx, c.sy);
                 ctx.rotate(angle);
-                ctx.lineWidth = 3.8;
-                ctx.strokeText(c.text, 0, 0);
+                ctx.beginPath();
+                ctx.moveTo(rx0 + rr, ry0);
+                ctx.lineTo(rx0 + pillW - rr, ry0);
+                ctx.quadraticCurveTo(rx0 + pillW, ry0, rx0 + pillW, ry0 + rr);
+                ctx.lineTo(rx0 + pillW, ry0 + pillH - rr);
+                ctx.quadraticCurveTo(rx0 + pillW, ry0 + pillH, rx0 + pillW - rr, ry0 + pillH);
+                ctx.lineTo(rx0 + rr, ry0 + pillH);
+                ctx.quadraticCurveTo(rx0, ry0 + pillH, rx0, ry0 + pillH - rr);
+                ctx.lineTo(rx0, ry0 + rr);
+                ctx.quadraticCurveTo(rx0, ry0, rx0 + rr, ry0);
+                ctx.closePath();
+                ctx.fillStyle = pal.streetPillBg;
+                ctx.fill();
+                ctx.strokeStyle = pal.streetPillBorder;
+                ctx.lineWidth = 1;
+                ctx.stroke();
                 ctx.fillStyle = pal.labelStreet;
-                ctx.fillText(c.text, 0, 0);
+                ctx.fillText(c.text, 0, 0.5);
                 ctx.restore();
               }
             }
