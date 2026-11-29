@@ -345,18 +345,43 @@
     body.day .osm-credit { background: rgba(255, 255, 255, 0.7); }
 
     .bottombar {
-      display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px;
-      padding: 8px 10px; background: var(--surface);
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px;
+      padding: 7px 10px; background: var(--surface);
       border-top: 2px solid var(--border); flex-shrink: 0; align-items: center;
     }
-    .stat { display: flex; flex-direction: column; }
-    .stat-val { font-size: 24px; font-weight: 900; line-height: 1.05; }
-    .stat-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .stat { display: flex; flex-direction: column; min-width: 0; }
+    .stat-val {
+      font-size: 21px; font-weight: 900; line-height: 1.05;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .stat-lbl { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-top: 1px; }
+    .stat-arrival .stat-val { color: var(--accent); }
+    .bottombar .stat-speed { grid-column: 1; grid-row: 1; }
+    .bottombar .stat-rem { grid-column: 2; grid-row: 1; }
+    .bottombar .mode-btn { grid-column: 3; grid-row: 1; }
+    .bottombar .stat-eta { grid-column: 1; grid-row: 2; }
+    .bottombar .stat-arrival { grid-column: 2; grid-row: 2; }
+    .bottombar .stat-clock { grid-column: 3; grid-row: 2; }
 
     .mode-btn {
-      min-height: 50px; padding: 0 12px; border-radius: 12px;
+      min-height: 44px; padding: 0 10px; border-radius: 12px;
       border: 2px solid var(--accent); background: var(--surface-2);
       color: var(--text); font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+
+    @media (min-width: 680px) and (orientation: portrait) {
+      .bottombar {
+        grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+        gap: 8px; padding: 8px 10px;
+      }
+      .bottombar .stat-speed,
+      .bottombar .stat-rem,
+      .bottombar .stat-eta,
+      .bottombar .stat-arrival,
+      .bottombar .stat-clock,
+      .bottombar .mode-btn { grid-column: auto; grid-row: auto; }
+      .stat-val { font-size: 23px; }
+      .mode-btn { min-height: 50px; padding: 0 12px; }
     }
 
     .modal-backdrop {
@@ -544,7 +569,7 @@
         min-height: 0;
       }
 
-      /* Parem paneel: kiirus, jäänud vahemaa, aeg ja TEEKOND/KOMPASS lüliti */
+      /* Parem paneel: kiirus, jäänud vahemaa, aeg, kohalejõudmine, kell ja TEEKOND/KOMPASS lüliti */
       .bottombar {
         grid-column: 3;
         grid-row: 1 / -1;
@@ -552,8 +577,8 @@
         flex-direction: column;
         justify-content: space-between;
         align-items: stretch;
-        gap: 6px;
-        padding: 8px 6px;
+        gap: 4px;
+        padding: 6px;
         border-top: none;
         border-left: 2px solid var(--border);
       }
@@ -561,14 +586,14 @@
         background: var(--bg);
         border: 1px solid var(--border);
         border-radius: 10px;
-        padding: 6px 4px;
+        padding: 4px 4px;
         align-items: center;
         text-align: center;
       }
-      .stat-val { font-size: 22px; }
-      .stat-lbl { font-size: 10px; margin-top: 2px; }
+      .stat-val { font-size: 19px; }
+      .stat-lbl { font-size: 9px; margin-top: 1px; }
       .mode-btn {
-        min-height: 44px; padding: 0 6px; font-size: 12px; width: 100%;
+        min-height: 40px; padding: 0 6px; font-size: 12px; width: 100%;
       }
     }
 
@@ -582,9 +607,11 @@
       .badge { padding: 3px 7px; font-size: 11px; }
       .maneuver-icon { width: 40px; height: 40px; }
       .turn-dist { font-size: 23px; }
-      .stat { padding: 4px; }
-      .stat-val { font-size: 19px; }
-      .mode-btn { min-height: 38px; font-size: 11px; }
+      .bottombar { gap: 3px; padding: 4px 5px; }
+      .stat { padding: 2px 3px; border-radius: 8px; }
+      .stat-val { font-size: 16px; }
+      .stat-lbl { font-size: 9px; margin-top: 0; }
+      .mode-btn { min-height: 34px; font-size: 11px; }
     }
   </style>
 </head>
@@ -681,9 +708,11 @@
     </div>
 
     <div class="bottombar">
-      <div class="stat"><span id="speedVal" class="stat-val">0</span><span class="stat-lbl">km/h</span></div>
-      <div class="stat"><span id="remDistVal" class="stat-val">--</span><span class="stat-lbl">Jäänud</span></div>
-      <div class="stat"><span id="etaVal" class="stat-val">--</span><span class="stat-lbl">Aeg</span></div>
+      <div class="stat stat-speed"><span id="speedVal" class="stat-val">0</span><span class="stat-lbl">km/h</span></div>
+      <div class="stat stat-rem"><span id="remDistVal" class="stat-val">--</span><span class="stat-lbl">Jäänud</span></div>
+      <div class="stat stat-eta"><span id="etaVal" class="stat-val">--</span><span class="stat-lbl">Aeg</span></div>
+      <div class="stat stat-arrival"><span id="arrivalVal" class="stat-val">--</span><span class="stat-lbl">Kohal</span></div>
+      <div class="stat stat-clock"><span id="clockVal" class="stat-val">--:--</span><span class="stat-lbl">Kell</span></div>
       <button id="modeBtn" class="mode-btn" type="button">TEEKOND</button>
     </div>
   </div>
@@ -806,6 +835,7 @@
         offrouteBanner: $("offrouteBanner"), recalcBtn: $("recalcBtn"),
         recenterBtn: $("recenterBtn"), zoomInBtn: $("zoomInBtn"), zoomOutBtn: $("zoomOutBtn"),
         speedVal: $("speedVal"), remDistVal: $("remDistVal"), etaVal: $("etaVal"),
+        arrivalVal: $("arrivalVal"), clockVal: $("clockVal"),
         modeBtn: $("modeBtn"),
         poiModal: $("poiModal"), poiModalSub: $("poiModalSub"), poiCatGrid: $("poiCatGrid"),
         poiRadiusRow: $("poiRadiusRow"), poiList: $("poiList"),
@@ -1405,6 +1435,7 @@
         riderProj: null,
         liveRiderProj: null,
         distToNextTurnM: null,
+        lastRemSec: null,
         offRoute: false,
         offRouteHits: 0,
         offRouteSinceMs: 0,
@@ -2123,6 +2154,30 @@
         if (!Number.isFinite(s)) return "--";
         const mins = Math.max(1, Math.round(s / 60));
         return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}t ${mins % 60}m`;
+      }
+
+      function formatClockTime(dateOrMs) {
+        const d = dateOrMs instanceof Date ? dateOrMs : new Date(dateOrMs);
+        if (!Number.isFinite(d.getTime())) return "--:--";
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+
+      function updateClockUI() {
+        const nowMs = Date.now();
+        const clockStr = formatClockTime(nowMs);
+        if (el.clockVal && el.clockVal.textContent !== clockStr) {
+          el.clockVal.textContent = clockStr;
+        }
+        if (el.arrivalVal) {
+          const arrStr = (state.route && Number.isFinite(state.lastRemSec))
+            ? formatClockTime(nowMs + Math.max(0, state.lastRemSec) * 1000)
+            : "--";
+          if (el.arrivalVal.textContent !== arrStr) {
+            el.arrivalVal.textContent = arrStr;
+          }
+        }
       }
 
       /* ===================== SÕRMEGA LOHISTAMINE, SUUM JA PIKK VAJUTUS ===================== */
@@ -5449,13 +5504,17 @@
           const legLenM = Math.max(0, stepAlongM - cumDist[steps[prevTurnIdx].geomIdx]);
           checkVoiceTurnPrompts(step, nextIdx, distToTurn, speedMps, legLenM);
         }
+        state.lastRemSec = remSec;
         el.remDistVal.textContent = formatDistance(remDist);
         el.etaVal.textContent = formatDuration(remSec);
+        updateClockUI();
       }
 
       function updateNavigation() {
         if (!hasValidGps()) {
           state.distToNextTurnM = null;
+          state.lastRemSec = null;
+          updateClockUI();
           el.turnDesc.textContent = state.mode === "compass" ? "Kompassirežiim (ootan GPS-i)" : "Teekonnarežiim (ootan GPS-i)";
           el.turnStreet.textContent = state.destination ? `Sihtkoht: ${state.destination.name}` : "Käivita GPS, otsi koht või hoia sõrme kaardil";
           renderManeuverIcon(state.mode === "compass" ? "compass" : "straight");
@@ -5487,6 +5546,7 @@
 
         if (state.mode === "compass" && !state.route) {
           state.distToNextTurnM = null;
+          state.lastRemSec = null;
           el.offrouteBanner.classList.remove("show");
           if (!state.destination) {
             el.turnDist.textContent = "--";
@@ -5494,6 +5554,7 @@
             el.turnStreet.textContent = "Sisesta sihtkoht vaates TEEKOND";
             el.remDistVal.textContent = "--";
             el.etaVal.textContent = "--";
+            updateClockUI();
             renderManeuverIcon("compass");
             return;
           }
@@ -5507,12 +5568,15 @@
             : state.destination.name;
           el.remDistVal.textContent = formatDistance(d);
           el.etaVal.textContent = "OTSE";
+          updateClockUI();
           renderManeuverIcon("compass");
           return;
         }
 
         if (!state.route) {
           state.distToNextTurnM = null;
+          state.lastRemSec = null;
+          updateClockUI();
           renderManeuverIcon("straight");
           return;
         }
@@ -8043,10 +8107,12 @@
         state.riderProj = null; state.liveRiderProj = null;
         state.offRoute = false; state.offRouteHits = 0; state.offRouteSinceMs = 0;
         state.distToNextTurnM = null;
+        state.lastRemSec = null;
         el.searchInput.value = ""; el.clearBtn.style.display = "none";
         el.offrouteBanner.classList.remove("show");
         el.turnDist.textContent = "--"; el.turnDist.className = "turn-dist";
         el.remDistVal.textContent = "--"; el.etaVal.textContent = "--";
+        updateClockUI();
         if (state.autoZoom && state.followGps) state.targetRadiusM = computeAutoZoomTarget();
         updateGpsUI();
         updateNavigation();
@@ -8202,6 +8268,7 @@
           resetFailedTiles(false);
           state.needsRedraw = true;
           reacquireWakeLockIfNeeded();
+          updateClockUI();
         }
       });
       window.addEventListener("focus", () => {
@@ -8235,6 +8302,8 @@
       resizeCanvas();
       updateScaleBadge();
       updateGpsUI();
+      updateClockUI();
+      setInterval(updateClockUI, 1000);
       requestAnimationFrame(renderLoop);
       try { initCompassListener(); } catch (_) {}
       try {
