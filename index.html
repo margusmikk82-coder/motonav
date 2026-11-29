@@ -1650,6 +1650,8 @@
         lastScaleText: "",
         displayHeading: 0,
         ctaDismissed: false,
+        railAlertHistory: [],
+        lastRailCheckMs: 0,
         logs: [],
 
         gps: {
@@ -3946,6 +3948,8 @@
           waterwayMinor: [],
           roads: [[], [], [], [], []],
           railways: [],
+          surfaceRailways: [],
+          roadBrunnels: [],
           streetLabels: [],
           placeLabels: []
         };
@@ -4048,10 +4052,14 @@
                   if (lines[li].length >= 4) target.push(lines[li]);
                 }
               } else if (layerName === "transportation" && geomType === 2) {
+                const isBrunnel = props.brunnel === "bridge" || props.brunnel === "tunnel";
                 if (props.class === "rail") {
                   const lines = mvtDecodeGeometry(buf, geomStart, geomEnd);
                   for (let li = 0; li < lines.length; li++) {
-                    if (lines[li].length >= 4) result.railways.push(lines[li]);
+                    if (lines[li].length >= 4) {
+                      result.railways.push(lines[li]);
+                      if (!isBrunnel) result.surfaceRailways.push(lines[li]);
+                    }
                   }
                   continue;
                 }
@@ -4060,7 +4068,10 @@
                 const lines = mvtDecodeGeometry(buf, geomStart, geomEnd);
                 const bucket = result.roads[tier];
                 for (let li = 0; li < lines.length; li++) {
-                  if (lines[li].length >= 4) bucket.push(lines[li]);
+                  if (lines[li].length >= 4) {
+                    bucket.push(lines[li]);
+                    if (isBrunnel && tier >= 1) result.roadBrunnels.push(lines[li]);
+                  }
                 }
               } else if (layerName === "transportation_name" && geomType === 2) {
                 const text = props["name:et"] || props.name || props["name:latin"] || props.ref;
@@ -6455,6 +6466,7 @@
           }
           const legLenM = Math.max(0, stepAlongM - cumDist[steps[prevTurnIdx].geomIdx]);
           checkVoiceTurnPrompts(step, nextIdx, distToTurn, speedMps, legLenM);
+          checkRailwayCrossingAlert(pos, proj, speedMps);
         }
         state.lastRemSec = remSec;
         el.remDistVal.textContent = formatDistance(remDist);
@@ -6508,6 +6520,7 @@
             el.etaVal.textContent = "--";
             updateClockUI();
             renderManeuverIcon("compass");
+            checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
             return;
           }
           const d = distanceMeters(pos, state.destination);
@@ -6522,6 +6535,7 @@
           el.etaVal.textContent = "DIRECT";
           updateClockUI();
           renderManeuverIcon("compass");
+          checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
           return;
         }
 
@@ -6530,6 +6544,7 @@
           state.lastRemSec = null;
           updateClockUI();
           renderManeuverIcon("straight");
+          checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
           return;
         }
 
@@ -9091,6 +9106,213 @@
         } catch (_) {}
       }
 
+      /* ===================== RAUDTEEÜLESÕIDU HOIATUSSIGNAAL (150 M ENNE) ===================== */
+
+      let railVoiceTimer = null;
+
+      function playRailwayCrossingAlert() {
+        if (!state.soundOn) return;
+        try {
+          const ctx = getSharedAudioCtx();
+          if (!ctx) return;
+          const baseNow = ctx.currentTime + 0.01;
+          // 3 eristatavat metalse kõlaga raudteekella lööki (DING - DING - DING)
+          const strikeOffsets = [0, 0.24, 0.48];
+          const partials = [
+            { freq: 1318.5, type: "triangle", gain: 0.22 }, // E6 põhitoon
+            { freq: 1975.5, type: "sine",     gain: 0.14 }, // B6 kellaharmoonik
+            { freq: 2637.0, type: "sine",     gain: 0.07 }  // E7 hele ülemtoon
+          ];
+          for (let si = 0; si < strikeOffsets.length; si++) {
+            const t0 = baseNow + strikeOffsets[si];
+            for (let pi = 0; pi < partials.length; pi++) {
+              const p = partials[pi];
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = p.type;
+              osc.frequency.setValueAtTime(p.freq, t0);
+              g.gain.setValueAtTime(0.0001, t0);
+              g.gain.linearRampToValueAtTime(p.gain, t0 + 0.007);
+              g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.21);
+              osc.connect(g);
+              g.connect(ctx.destination);
+              osc.start(t0);
+              osc.stop(t0 + 0.22);
+            }
+          }
+        } catch (_) {}
+      }
+
+      function segmentIntersectionFrac(ax, ay, bx, by, cx, cy, dx, dy) {
+        const rx = bx - ax, ry = by - ay;
+        const sx = dx - cx, sy = dy - cy;
+        const denom = rx * sy - ry * sx;
+        if (Math.abs(denom) < 1e-9) return null;
+        const qpx = cx - ax, qpy = cy - ay;
+        const u = (qpx * sy - qpy * sx) / denom;
+        if (u < 0 || u > 1) return null;
+        const v = (qpx * ry - qpy * rx) / denom;
+        if (v < 0 || v > 1) return null;
+        return u;
+      }
+
+      function pointNearAnyPolyline(px, py, polylines, tolU) {
+        if (!polylines || !polylines.length) return false;
+        const tolSq = tolU * tolU;
+        for (let li = 0; li < polylines.length; li++) {
+          const pts = polylines[li];
+          for (let pi = 2; pi < pts.length; pi += 2) {
+            const x0 = pts[pi - 2], y0 = pts[pi - 1];
+            const x1 = pts[pi], y1 = pts[pi + 1];
+            const dx = x1 - x0, dy = y1 - y0;
+            const lenSq = dx * dx + dy * dy;
+            let t = 0;
+            if (lenSq > 1e-6) {
+              t = ((px - x0) * dx + (py - y0) * dy) / lenSq;
+              if (t < 0) t = 0;
+              else if (t > 1) t = 1;
+            }
+            const ex = x0 + dx * t - px;
+            const ey = y0 + dy * t - py;
+            if (ex * ex + ey * ey <= tolSq) return true;
+          }
+        }
+        return false;
+      }
+
+      function checkRailwayCrossingAlert(pos, proj, speedMps) {
+        if (!pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lon)) return;
+        const nowMs = Date.now();
+        if (nowMs - state.lastRailCheckMs < 350) return;
+        state.lastRailCheckMs = nowMs;
+
+        const spd = Number.isFinite(speedMps) ? speedMps : 0;
+        const hasActiveRoute = Boolean(state.route && !state.offRoute && proj && state.route.coords.length > 1);
+        if (hasActiveRoute && spd < 0.6) return;   // Seistes (>= 2 km/h) ei häiri parklas
+        if (!hasActiveRoute && spd < 2.0) return;  // Vabal sõidul nõua selget liikumissuunda (>= 7 km/h)
+
+        const LOOKAHEAD_M = 240;
+        const TRIGGER_MAX_M = 165; // Käivitub ~150 m enne ülesõitu (ka maanteekiirusel)
+        const TRIGGER_MIN_M = 15;
+        const pathPts = [];
+
+        if (hasActiveRoute) {
+          const coords = state.route.coords;
+          const startPt = proj.point || pos;
+          pathPts.push({ lat: startPt.lat, lon: startPt.lon, distM: 0 });
+          let accM = 0;
+          let prev = startPt;
+          for (let i = proj.segIdx + 1; i < coords.length && accM < LOOKAHEAD_M; i++) {
+            const cur = coords[i];
+            const segM = distanceMeters(prev, cur);
+            if (segM < 0.3) continue;
+            if (accM + segM > LOOKAHEAD_M) {
+              const f = (LOOKAHEAD_M - accM) / segM;
+              pathPts.push({
+                lat: prev.lat + (cur.lat - prev.lat) * f,
+                lon: prev.lon + (cur.lon - prev.lon) * f,
+                distM: LOOKAHEAD_M
+              });
+              accM = LOOKAHEAD_M;
+              break;
+            }
+            accM += segM;
+            pathPts.push({ lat: cur.lat, lon: cur.lon, distM: accM });
+            prev = cur;
+          }
+        } else {
+          const mvHdg = getMovementHeadingDeg();
+          if (mvHdg === null) return;
+          pathPts.push({ lat: pos.lat, lon: pos.lon, distM: 0 });
+          const endPt = advanceCoordByHeading(pos, mvHdg, 200);
+          pathPts.push({ lat: endPt.lat, lon: endPt.lon, distM: 200 });
+        }
+        if (pathPts.length < 2) return;
+
+        const vz = 14;
+        const cosLat = Math.cos(toRad(pos.lat));
+        const mPerTile = (40075016.68557849 * cosLat) / 16384;
+        const tilePts = pathPts.map((p) => {
+          const t = latLonToTileXY(p.lat, p.lon, vz);
+          return { tx: t.x, ty: t.y, distM: p.distM };
+        });
+
+        let nearest = null;
+        for (let si = 1; si < tilePts.length; si++) {
+          const p0 = tilePts[si - 1], p1 = tilePts[si];
+          const segDistM = p1.distM - p0.distM;
+          if (segDistM < 0.3) continue;
+          const minTx = Math.floor(Math.min(p0.tx, p1.tx));
+          const maxTx = Math.floor(Math.max(p0.tx, p1.tx));
+          const minTy = Math.floor(Math.min(p0.ty, p1.ty));
+          const maxTy = Math.floor(Math.max(p0.ty, p1.ty));
+
+          for (let ix = minTx; ix <= maxTx; ix++) {
+            for (let iy = minTy; iy <= maxTy; iy++) {
+              const entry = getVectorTile(vz, ix, iy);
+              if (!entry || !entry.ready || !entry.data) continue;
+              const rails = entry.data.surfaceRailways;
+              if (!rails || !rails.length) continue;
+              const ext = entry.data.extent || 4096;
+              const ax = (p0.tx - ix) * ext, ay = (p0.ty - iy) * ext;
+              const bx = (p1.tx - ix) * ext, by = (p1.ty - iy) * ext;
+              const segMinX = Math.min(ax, bx), segMaxX = Math.max(ax, bx);
+              const segMinY = Math.min(ay, by), segMaxY = Math.max(ay, by);
+              const brunnelTolU = (12 / mPerTile) * ext;
+
+              for (let ri = 0; ri < rails.length; ri++) {
+                const rpts = rails[ri];
+                for (let pi = 2; pi < rpts.length; pi += 2) {
+                  const cx = rpts[pi - 2], cy = rpts[pi - 1];
+                  const dx = rpts[pi], dy = rpts[pi + 1];
+                  if (Math.max(cx, dx) < segMinX || Math.min(cx, dx) > segMaxX) continue;
+                  if (Math.max(cy, dy) < segMinY || Math.min(cy, dy) > segMaxY) continue;
+                  const u = segmentIntersectionFrac(ax, ay, bx, by, cx, cy, dx, dy);
+                  if (u === null) continue;
+                  const crossDistM = p0.distM + u * segDistM;
+                  if (crossDistM < TRIGGER_MIN_M || crossDistM > TRIGGER_MAX_M) continue;
+                  if (nearest && crossDistM >= nearest.distM) continue;
+
+                  const px = ax + (bx - ax) * u;
+                  const py = ay + (by - ay) * u;
+                  // Väldi valehäiret viaduktil/tunnelis, kus maantee läheb raudtee alt või pealt läbi
+                  if (pointNearAnyPolyline(px, py, entry.data.roadBrunnels, brunnelTolU)) continue;
+
+                  const ll = tileXYToLatLon(ix + px / ext, iy + py / ext, vz);
+                  nearest = { distM: crossDistM, lat: ll.lat, lon: ll.lon };
+                }
+              }
+            }
+          }
+        }
+
+        if (!nearest) return;
+
+        // Puhasta vanad hoiatused (> 90 s) ja väldi kordamist sama mitmerööpmelise ülesõidu juures (< 65 m / 60 s)
+        state.railAlertHistory = state.railAlertHistory.filter((h) => (nowMs - h.ts) < 90000);
+        for (let i = 0; i < state.railAlertHistory.length; i++) {
+          const prevAlert = state.railAlertHistory[i];
+          if ((nowMs - prevAlert.ts) < 60000 && distanceMeters(nearest, prevAlert) < 65) {
+            return;
+          }
+        }
+
+        state.railAlertHistory.push({ lat: nearest.lat, lon: nearest.lon, ts: nowMs });
+        const dispDist = Math.max(20, Math.round(nearest.distM / 10) * 10);
+        addLog(`Railway crossing ahead (~${dispDist} m)`);
+        showToast(`⚠ Railway crossing · ${formatDistance(dispDist)}`, 4200);
+        playRailwayCrossingAlert();
+        if (state.soundOn) {
+          if (railVoiceTimer) clearTimeout(railVoiceTimer);
+          railVoiceTimer = setTimeout(() => {
+            railVoiceTimer = null;
+            if (state.soundOn) {
+              speakNavigationPrompt("Caution, railway crossing ahead.", false, true, true);
+            }
+          }, 780);
+        }
+      }
+
       /* ===================== HÄÄLJUHTIMISKÄSKLUSED (1 KM + 300 M) ===================== */
 
       let cachedEnglishVoice = null;
@@ -9156,6 +9378,10 @@
 
       function stopVoiceSpeech() {
         clearVoiceTimers();
+        if (railVoiceTimer) {
+          clearTimeout(railVoiceTimer);
+          railVoiceTimer = null;
+        }
         voicePendingPrompt = null;
         voiceIsSpeaking = false;
         activeVoiceUtterance = null;
