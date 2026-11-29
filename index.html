@@ -1853,19 +1853,18 @@
       function computeAutoZoomTarget() {
         const kmh = state.gps.smoothSpeedKmh || 0;
         let target;
-        if (kmh <= 10) target = 30;
-        else if (kmh <= 30) target = 30 + ((kmh - 10) / 20) * 120;      // 30 m -> 150 m
-        else if (kmh <= 55) target = 150 + ((kmh - 30) / 25) * 270;     // 150 m -> 420 m (linnasõit)
-        else if (kmh <= 75) target = 420 + ((kmh - 55) / 20) * 380;     // 420 m -> 800 m
-        else if (kmh <= 100) target = 800 + ((kmh - 75) / 25) * 650;    // 800 m -> 1450 m (maantee)
-        else if (kmh <= 130) target = 1450 + ((kmh - 100) / 30) * 750;  // 1450 m -> 2200 m (kiirtee)
+        if (kmh <= 50) target = 30;                                     // 0–50 km/h: 30 m (linnasõit, max detailid)
+        else if (kmh <= 70) target = 30 + ((kmh - 50) / 20) * 70;       // 50–70 km/h: sujuvalt 30 m -> 100 m
+        else if (kmh <= 80) target = 100 + ((kmh - 70) / 10) * 320;     // 70–80 km/h: sujuvalt 100 m -> 420 m
+        else if (kmh <= 90) target = 420 + ((kmh - 80) / 10) * 380;     // 80–90 km/h: sujuvalt 420 m -> 800 m
+        else if (kmh <= 130) target = 800 + ((kmh - 90) / 40) * 1400;   // 90–130 km/h: sujuvalt 800 m -> 2200 m
         else target = 2200;
 
         if (state.route && !state.offRoute && Number.isFinite(state.distToNextTurnM)) {
           const d = state.distToNextTurnM;
-          if (d <= 80) target = Math.min(target, 45);
-          else if (d <= 250) target = Math.min(target, 45 + ((d - 80) / 170) * 145);
-          else if (d <= 600) target = Math.min(target, 190 + ((d - 250) / 350) * 290);
+          if (d <= 80) target = Math.min(target, 30);                                // <= 80 m: max 30 m
+          else if (d <= 250) target = Math.min(target, 30 + ((d - 80) / 170) * 70);  // 80–250 m: 30 m -> 100 m
+          else if (d <= 600) target = Math.min(target, 100 + ((d - 250) / 350) * 50);// 250–600 m: 100 m -> 150 m
         }
         return Math.round(Math.max(30, Math.min(2200, target)));
       }
