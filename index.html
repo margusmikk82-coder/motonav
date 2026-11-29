@@ -229,7 +229,7 @@
       color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer;
     }
 
-    .main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .main { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 
     .maneuver-box {
       display: flex; align-items: center; gap: 12px; padding: 8px 12px;
@@ -328,7 +328,69 @@
       min-width: 92px; text-align: center;
     }
     .landscape-panel-btn {
-      display: none; text-align: center; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center;
+      text-align: center; white-space: nowrap;
+    }
+
+    /* PEIDETUD ÜLEMINE MENÜÜ/OTSING PÜSTVAATES: MAKSIMAALNE KAARDIRUUM + PÖÖRDE INFO ÜLAL PAREMAS NURGAS */
+    body.landscape-panel-hidden .topbar,
+    body.landscape-panel-hidden .search-wrap,
+    body.landscape-panel-hidden .mgrs-bar {
+      display: none;
+    }
+    body.landscape-panel-hidden .maneuver-box {
+      position: absolute;
+      top: calc(env(safe-area-inset-top, 0px) + 8px);
+      right: calc(env(safe-area-inset-right, 0px) + 8px);
+      left: auto;
+      width: auto;
+      max-width: min(260px, 64vw);
+      min-height: 0;
+      gap: 8px;
+      padding: 6px 10px;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      background: rgba(18, 18, 18, 0.88);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      z-index: 20;
+    }
+    body.day.landscape-panel-hidden .maneuver-box {
+      background: rgba(242, 242, 242, 0.93);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+    }
+    body.landscape-panel-hidden .maneuver-icon {
+      width: 44px; height: 44px;
+    }
+    body.landscape-panel-hidden .turn-dist {
+      font-size: 23px;
+    }
+    body.landscape-panel-hidden .turn-desc {
+      font-size: 13px; line-height: 1.2;
+    }
+    body.landscape-panel-hidden .turn-street {
+      font-size: 11px; line-height: 1.2;
+    }
+    body.landscape-panel-hidden .canvas-overlay-top {
+      top: calc(env(safe-area-inset-top, 0px) + 8px);
+      left: 8px;
+      right: auto;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+    }
+    body.landscape-panel-hidden .precip-legend {
+      top: calc(env(safe-area-inset-top, 0px) + 66px);
+      left: 8px;
+      right: auto;
+    }
+    body.landscape-panel-hidden .poi-toast {
+      top: auto;
+      bottom: 52px;
+    }
+    body.landscape-panel-hidden .wp-pick-banner {
+      top: auto;
+      bottom: 54px;
     }
 
     .canvas-controls-right {
@@ -680,6 +742,7 @@
         position: absolute;
         top: 8px;
         left: calc(env(safe-area-inset-left, 0px) + 8px);
+        right: auto;
         width: auto;
         max-width: min(310px, 48vw);
         min-height: 0;
@@ -695,8 +758,23 @@
         background: rgba(242, 242, 242, 0.93);
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
       }
+      body.landscape-panel-hidden .maneuver-icon { width: 46px; height: 46px; }
+      body.landscape-panel-hidden .turn-dist { font-size: 26px; }
+      body.landscape-panel-hidden .turn-desc { font-size: 14px; }
+      body.landscape-panel-hidden .turn-street { font-size: 12px; }
       body.landscape-panel-hidden .canvas-overlay-top {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        flex-direction: row;
+        align-items: center;
         justify-content: flex-end;
+        gap: 8px;
+      }
+      body.landscape-panel-hidden .precip-legend {
+        top: 40px;
+        right: 8px;
+        left: auto;
       }
       body.landscape-panel-hidden .poi-toast {
         top: auto;
@@ -738,14 +816,15 @@
       .map-chip { min-height: 28px; padding: 0 7px; font-size: 11px; border-radius: 8px; }
       .fab { min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
       .fab.precip-fab { font-size: 10px; }
-      .precip-legend { top: 34px; width: 142px; padding: 4px 6px; }
+      .precip-legend, body.landscape-panel-hidden .precip-legend { top: 34px; width: 142px; padding: 4px 6px; }
       .osm-credit { right: 54px; font-size: 9px; }
       .badge { padding: 3px 7px; font-size: 11px; }
-      .maneuver-icon { width: 40px; height: 40px; }
-      .turn-dist { font-size: 23px; }
+      .maneuver-icon, body.landscape-panel-hidden .maneuver-icon { width: 40px; height: 40px; }
+      .turn-dist, body.landscape-panel-hidden .turn-dist { font-size: 23px; }
       body.landscape-panel-hidden .maneuver-box {
         top: 6px;
         left: calc(env(safe-area-inset-left, 0px) + 6px);
+        right: auto;
         max-width: min(265px, 46vw);
         padding: 4px 8px;
         gap: 6px;
@@ -862,7 +941,7 @@
           </div>
           <div class="controls-toggle-row">
             <button id="mapControlsToggleBtn" class="map-chip controls-toggle" type="button" aria-expanded="false">MENU ▴</button>
-            <button id="landscapePanelBtn" class="map-chip landscape-panel-btn" type="button" aria-expanded="false" title="Show or hide left search panel">▶ SEARCH</button>
+            <button id="landscapePanelBtn" class="map-chip landscape-panel-btn" type="button" aria-expanded="false" title="Show or hide search panel">▼ SEARCH</button>
           </div>
         </div>
 
@@ -5296,7 +5375,7 @@
         el.results.classList.remove("open");
         el.searchInput.value = dest.name;
         setSearchPanelOpen(false, true);
-        if (isLandscapeViewport()) setLandscapePanelHidden(true, true);
+        setLandscapePanelHidden(true, true);
         state.destination = dest;
         state.route = null;
         state.riderProj = null;
@@ -9714,14 +9793,21 @@
         return typeof window !== "undefined" && window.matchMedia && window.matchMedia("(orientation: landscape) and (min-width: 560px)").matches;
       }
 
+      function updatePanelToggleBtnLabel() {
+        if (!el.landscapePanelBtn) return;
+        const isHidden = document.body.classList.contains("landscape-panel-hidden");
+        const ls = isLandscapeViewport();
+        el.landscapePanelBtn.classList.toggle("accent", !isHidden);
+        el.landscapePanelBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
+        el.landscapePanelBtn.textContent = ls
+          ? (isHidden ? "▶ SEARCH" : "◀ HIDE")
+          : (isHidden ? "▼ SEARCH" : "▲ HIDE");
+      }
+
       function setLandscapePanelHidden(hidden, saveToStorage) {
         const isHidden = Boolean(hidden);
         document.body.classList.toggle("landscape-panel-hidden", isHidden);
-        if (el.landscapePanelBtn) {
-          el.landscapePanelBtn.classList.toggle("accent", !isHidden);
-          el.landscapePanelBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
-          el.landscapePanelBtn.textContent = isHidden ? "▶ SEARCH" : "◀ HIDE";
-        }
+        updatePanelToggleBtnLabel();
         if (saveToStorage) {
           try { localStorage.setItem("motonav_ls_panel_hidden", isHidden ? "1" : "0"); } catch (_) {}
         }
@@ -9747,6 +9833,7 @@
       el.gpsPill.addEventListener("click", () => { updateGpsUI(); el.diagModal.classList.add("open"); });
       el.closeDiagBtn.addEventListener("click", () => el.diagModal.classList.remove("open"));
       function scheduleResizeCanvas() {
+        updatePanelToggleBtnLabel();
         resizeCanvas();
         setTimeout(resizeCanvas, 160);
       }
