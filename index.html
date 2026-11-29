@@ -6037,7 +6037,7 @@
           renderManeuverIcon("arrive");
           if (!state.announcedPrompts.has("arrived")) {
             state.announcedPrompts.add("arrived");
-            speakNavigationPrompt("Oled sihtkohas.", true, true);
+            speakNavigationPrompt("You have arrived at your destination.", true, true);
           }
         } else {
           const soonDist = Math.max(200, Math.min(350, (speedMps || 0) * 10));
@@ -8200,19 +8200,19 @@
 
       /* ===================== HÄÄLJUHTIMISKÄSKLUSED (1 KM + 300 M) ===================== */
 
-      let cachedEstonianVoice = null;
+      let cachedEnglishVoice = null;
       let voiceSpeakTimer = null;
 
-      function pickEstonianVoice() {
-        if (cachedEstonianVoice) return cachedEstonianVoice;
+      function pickEnglishVoice() {
+        if (cachedEnglishVoice) return cachedEnglishVoice;
         if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
         try {
           const voices = window.speechSynthesis.getVoices() || [];
           if (!voices.length) return null;
-          const exactEt = voices.find((v) => v.lang && v.lang.toLowerCase() === "et-ee");
-          const anyEt = exactEt || voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("et"));
-          if (anyEt) cachedEstonianVoice = anyEt;
-          return cachedEstonianVoice;
+          const exactEn = voices.find((v) => v.lang && (v.lang.toLowerCase() === "en-us" || v.lang.toLowerCase() === "en-gb"));
+          const anyEn = exactEn || voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
+          if (anyEn) cachedEnglishVoice = anyEn;
+          return cachedEnglishVoice;
         } catch (_) {
           return null;
         }
@@ -8224,10 +8224,10 @@
         getSharedAudioCtx();
         if (typeof window !== "undefined" && "speechSynthesis" in window) {
           try {
-            pickEstonianVoice();
+            pickEnglishVoice();
             if (typeof SpeechSynthesisUtterance !== "undefined") {
               const u = new SpeechSynthesisUtterance("");
-              u.lang = "et-EE";
+              u.lang = "en-US";
               u.volume = 0;
               window.speechSynthesis.speak(u);
             }
@@ -8259,48 +8259,48 @@
 
       function formatSpokenRoundaboutExit(exitNum) {
         const ordinals = {
-          1: "esimene", 2: "teine", 3: "kolmas", 4: "neljas",
-          5: "viies", 6: "kuues", 7: "seitsmes", 8: "kaheksas"
+          1: "first", 2: "second", 3: "third", 4: "fourth",
+          5: "fifth", 6: "sixth", 7: "seventh", 8: "eighth"
         };
-        return ordinals[exitNum] || `${exitNum}.`;
+        return ordinals[exitNum] || `${exitNum}th`;
       }
 
       function getLaneChangeVoiceHint(step) {
         if (!step || step.type === "arrive") return "";
-        if (step.laneSide === "left") return "võta vasakusse ritta";
-        if (step.laneSide === "right") return "võta paremasse ritta";
-        if (step.laneSide === "center") return "hoia keskmisesse ritta";
+        if (step.laneSide === "left") return "move to the left lane";
+        if (step.laneSide === "right") return "move to the right lane";
+        if (step.laneSide === "center") return "stay in the center lane";
         const t = step.type || "";
         const m = step.modifier || "";
         if (m === "left" || m === "sharp left" || m === "uturn") {
-          return "vajadusel reastu vasakule";
+          return "move left if needed";
         }
         if ((t === "off ramp" || t === "fork") && (m === "right" || m === "sharp right" || m === "slight right")) {
-          return "vajadusel reastu paremale";
+          return "move right if needed";
         }
         if ((t === "off ramp" || t === "fork") && m === "slight left") {
-          return "vajadusel reastu vasakule";
+          return "move left if needed";
         }
         return "";
       }
 
       function speakableManeuverAction(step, isFinal) {
-        if (!step) return "sõida otse";
+        if (!step) return "go straight";
         const t = step.type || "";
         const m = step.modifier || "";
-        if (t === "arrive") return isFinal ? "oled sihtkohas" : "jõuad sihtkohta";
+        if (t === "arrive") return isFinal ? "you have arrived at your destination" : "you will reach your destination";
         if (t === "roundabout" || t === "rotary" || t === "roundabout turn") {
-          return step.exit ? `ringteelt ${formatSpokenRoundaboutExit(step.exit)} mahasõit` : "ringteelt maha";
+          return step.exit ? `take the ${formatSpokenRoundaboutExit(step.exit)} exit at the roundabout` : "exit the roundabout";
         }
-        if (m === "uturn") return "tee tagasipööre";
-        if (m === "sharp left") return "järsk pööre vasakule";
-        if (m === "sharp right") return "järsk pööre paremale";
-        if (m === "left") return "pööra vasakule";
-        if (m === "right") return "pööra paremale";
-        if (m === "slight left") return "hoia vasakule";
-        if (m === "slight right") return "hoia paremale";
-        if (t === "off ramp") return "võta mahasõit";
-        return "sõida otse";
+        if (m === "uturn") return "make a U-turn";
+        if (m === "sharp left") return "turn sharp left";
+        if (m === "sharp right") return "turn sharp right";
+        if (m === "left") return "turn left";
+        if (m === "right") return "turn right";
+        if (m === "slight left") return "keep left";
+        if (m === "slight right") return "keep right";
+        if (t === "off ramp") return "take the exit";
+        return "go straight";
       }
 
       function buildVoiceInstruction(step, stage, distM) {
@@ -8309,27 +8309,27 @@
           const action = speakableManeuverAction(step, false);
           const laneHint = getLaneChangeVoiceHint(step);
           return laneHint
-            ? `Ühe kilomeetri pärast ${action}, ${laneHint}.`
-            : `Ühe kilomeetri pärast ${action}.`;
+            ? `In one kilometer, ${action}, ${laneHint}.`
+            : `In one kilometer, ${action}.`;
         }
         if (stage === "immediate") {
-          if (step.type === "arrive") return "Sihtkoht on kohe ees.";
+          if (step.type === "arrive") return "Your destination is right ahead.";
           const action = speakableManeuverAction(step, true);
-          return `Nüüd ${action}.`;
+          return `Now, ${action}.`;
         }
-        const action = speakableManeuverAction(step, true);
-        let distPrefix = "Kolmesaja meetri pärast";
+        const action = speakableManeuverAction(step, false);
+        let distPrefix = "In three hundred meters";
         if (Number.isFinite(distM)) {
-          if (distM <= 120) distPrefix = "Saja meetri pärast";
-          else if (distM <= 170) distPrefix = "Saja viiekümne meetri pärast";
-          else if (distM <= 240) distPrefix = "Kahesaja meetri pärast";
+          if (distM <= 120) distPrefix = "In one hundred meters";
+          else if (distM <= 170) distPrefix = "In one hundred fifty meters";
+          else if (distM <= 240) distPrefix = "In two hundred meters";
         }
-        return `${distPrefix} ${action}.`;
+        return `${distPrefix}, ${action}.`;
       }
 
       function speakNavigationPrompt(text, withChime, interrupt) {
         if (!state.soundOn || !text) return;
-        addLog(`Hääl: ${text}`);
+        addLog(`Voice: ${text}`);
         if (withChime) playTurnChime();
         if (typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
           return;
@@ -8340,9 +8340,9 @@
           try {
             if (interrupt) window.speechSynthesis.cancel();
             const u = new SpeechSynthesisUtterance(text);
-            u.lang = "et-EE";
-            const etVoice = pickEstonianVoice();
-            if (etVoice) u.voice = etVoice;
+            const enVoice = pickEnglishVoice();
+            u.lang = (enVoice && enVoice.lang) ? enVoice.lang : "en-US";
+            if (enVoice) u.voice = enVoice;
             u.rate = 1.0;
             u.pitch = 1.0;
             u.volume = 1.0;
@@ -8873,7 +8873,7 @@
         if (state.soundOn) {
           state.voiceUnlocked = true;
           getSharedAudioCtx();
-          speakNavigationPrompt("Hääljuhtimine sees.", true, true);
+          speakNavigationPrompt("Voice guidance enabled.", true, true);
         } else {
           stopVoiceSpeech();
         }
@@ -8881,10 +8881,10 @@
       window.addEventListener("pointerdown", unlockVoiceAudio, { once: true, passive: true });
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         try {
-          pickEstonianVoice();
+          pickEnglishVoice();
           window.speechSynthesis.addEventListener("voiceschanged", () => {
-            cachedEstonianVoice = null;
-            pickEstonianVoice();
+            cachedEnglishVoice = null;
+            pickEnglishVoice();
           });
         } catch (_) {}
       }
