@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="et">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -738,25 +738,25 @@
     <div class="topbar">
       <button id="gpsPill" class="gps-pill" type="button">
         <span id="gpsDot" class="dot"></span>
-        <span id="gpsSummary">GPS: ootel</span>
+        <span id="gpsSummary">GPS: idle</span>
       </button>
-      <button id="searchToggleBtn" class="icon-btn" type="button" aria-expanded="false" title="Ava või peida otsing">OTSI</button>
-      <button id="wakeBtn" class="icon-btn" type="button" aria-pressed="false" title="Hoia ekraan ärkvel">ÄRKVEL</button>
-      <button id="soundBtn" class="icon-btn active" type="button">HELI</button>
-      <button id="themeBtn" class="icon-btn" type="button">ÖÖ</button>
+      <button id="searchToggleBtn" class="icon-btn" type="button" aria-expanded="false" title="Show or hide search">SEARCH</button>
+      <button id="wakeBtn" class="icon-btn" type="button" aria-pressed="false" title="Keep screen awake">AWAKE</button>
+      <button id="soundBtn" class="icon-btn active" type="button">SOUND</button>
+      <button id="themeBtn" class="icon-btn" type="button">NIGHT</button>
     </div>
 
     <div id="searchWrap" class="search-wrap collapsed">
       <div class="search-row">
-        <input id="searchInput" class="search-input" type="search" placeholder="Sisesta aadress või kohanimi (alates 3 tähest)" autocomplete="off" />
-        <button id="searchBtn" class="btn-primary" type="button">OTSI</button>
-        <button id="wpBtn" class="icon-btn wp-btn" type="button" title="Lisa või muuda vahepeatusi">+ PEATUS</button>
+        <input id="searchInput" class="search-input" type="search" placeholder="Enter address or place (3+ chars)" autocomplete="off" />
+        <button id="searchBtn" class="btn-primary" type="button">GO</button>
+        <button id="wpBtn" class="icon-btn wp-btn" type="button" title="Add or edit waypoints">+ STOP</button>
         <button id="clearBtn" class="icon-btn" type="button" style="display:none;">✕</button>
       </div>
-      <div id="routeProfileRow" class="route-profile-row" role="group" aria-label="Marsruudi tüüp">
-        <button class="profile-btn active" data-profile="direct" type="button">OTSE</button>
-        <button class="profile-btn" data-profile="curvy" type="button">KURVILINE</button>
-        <button class="profile-btn" data-profile="gravel" type="button">PINNAS</button>
+      <div id="routeProfileRow" class="route-profile-row" role="group" aria-label="Route type">
+        <button class="profile-btn active" data-profile="direct" type="button">DIRECT</button>
+        <button class="profile-btn" data-profile="curvy" type="button">CURVY</button>
+        <button class="profile-btn" data-profile="gravel" type="button">GRAVEL</button>
       </div>
       <div id="results" class="results"></div>
     </div>
@@ -766,75 +766,75 @@
         <div id="maneuverIcon" class="maneuver-icon"></div>
         <div class="maneuver-text">
           <div id="turnDist" class="turn-dist">--</div>
-          <div id="turnDesc" class="turn-desc">Valmis alustamiseks</div>
-          <div id="turnStreet" class="turn-street">Käivita GPS, otsi koht või hoia sõrme kaardil</div>
+          <div id="turnDesc" class="turn-desc">Ready to navigate</div>
+          <div id="turnStreet" class="turn-street">Start GPS, search a place, or long-press the map</div>
         </div>
       </div>
 
       <div class="mgrs-bar">
-        <button id="mgrsLive" class="mgrs-val" type="button" title="Puuduta MGRS-i kopeerimiseks">MGRS: --</button>
-        <span id="roadsStatus" class="roads-status">Teed: --</span>
+        <button id="mgrsLive" class="mgrs-val" type="button" title="Tap to copy MGRS">MGRS: --</button>
+        <span id="roadsStatus" class="roads-status">Roads: --</span>
       </div>
 
       <div class="canvas-wrap">
         <canvas id="radarCanvas"></canvas>
 
         <div class="canvas-overlay-top">
-          <div id="headingBadge" class="badge">Suund: 0° (Põhi)</div>
-          <button id="scaleBadge" class="badge badge-btn auto-on" type="button" title="Puuduta automaatse suumi lülitamiseks">AUTO · 30 m</button>
+          <div id="headingBadge" class="badge">Heading: 0° (North)</div>
+          <button id="scaleBadge" class="badge badge-btn auto-on" type="button" title="Tap to toggle Auto Zoom">AUTO · 30 m</button>
         </div>
 
         <div id="precipLegend" class="precip-legend" aria-hidden="true">
           <div class="precip-legend-head">
-            <span>SAJU (500 km)</span>
+            <span>RAIN (500 km)</span>
             <span id="precipTime" class="precip-legend-time">--:--</span>
           </div>
           <div class="precip-legend-bar"></div>
           <div class="precip-legend-labels">
-            <span>Nõrk</span>
-            <span>Mõõdukas</span>
-            <span>Tugev</span>
+            <span>Light</span>
+            <span>Moderate</span>
+            <span>Heavy</span>
           </div>
         </div>
 
         <div id="poiToast" class="poi-toast"></div>
         <div id="wpPickBanner" class="wp-pick-banner">
-          <span>Puuduta kaardil vahepeatust</span>
-          <button id="wpPickCancelBtn" type="button">LOOBU</button>
+          <span>Tap a waypoint on the map</span>
+          <button id="wpPickCancelBtn" type="button">CANCEL</button>
         </div>
 
         <div id="gpsCta" class="gps-cta">
-          <p id="gpsCtaText">Vajuta «KÄIVITA GPS» (õues) või «VÕRGU-GPS» (siseruumides).</p>
+          <p id="gpsCtaText">Tap «START GPS» (outdoors) or «NET GPS» (indoors).</p>
           <div class="cta-row">
-            <button id="startGpsDirectBtn" class="btn-primary" type="button">KÄIVITA GPS</button>
-            <button id="startNetGpsBtn" class="icon-btn" type="button">VÕRGU-GPS</button>
-            <button id="hideCtaBtn" class="icon-btn" type="button">PEIDA</button>
+            <button id="startGpsDirectBtn" class="btn-primary" type="button">START GPS</button>
+            <button id="startNetGpsBtn" class="icon-btn" type="button">NET GPS</button>
+            <button id="hideCtaBtn" class="icon-btn" type="button">HIDE</button>
           </div>
         </div>
 
         <div class="canvas-controls-left">
           <div id="mapControlsList" class="map-controls-list collapsed">
-            <button id="poiMenuBtn" class="map-chip" type="button">HUVIPUNKTID</button>
-            <button id="autoZoomBtn" class="map-chip active" type="button">SUUM: AUTO</button>
-            <button id="orientBtn" class="map-chip" type="button">SUUND ÜLES</button>
-            <button id="view3dBtn" class="map-chip" type="button">VAADE: 2D</button>
-            <button id="baseMapBtn" class="map-chip" type="button">ALUS: GRAAFIKA</button>
+            <button id="poiMenuBtn" class="map-chip" type="button">POIs</button>
+            <button id="autoZoomBtn" class="map-chip active" type="button">ZOOM: AUTO</button>
+            <button id="orientBtn" class="map-chip" type="button">HEADING UP</button>
+            <button id="view3dBtn" class="map-chip" type="button">VIEW: 2D</button>
+            <button id="baseMapBtn" class="map-chip" type="button">MAP: GRAPHIC</button>
           </div>
           <div class="controls-toggle-row">
-            <button id="mapControlsToggleBtn" class="map-chip controls-toggle" type="button" aria-expanded="false">SEADED ▴</button>
-            <button id="landscapePanelBtn" class="map-chip landscape-panel-btn" type="button" aria-expanded="false" title="Ava või peida vasak otsingupaneel">▶ OTSI</button>
+            <button id="mapControlsToggleBtn" class="map-chip controls-toggle" type="button" aria-expanded="false">MENU ▴</button>
+            <button id="landscapePanelBtn" class="map-chip landscape-panel-btn" type="button" aria-expanded="false" title="Show or hide left search panel">▶ SEARCH</button>
           </div>
         </div>
 
         <div id="offrouteBanner" class="offroute-banner">
-          <button id="recalcBtn" class="btn-primary" type="button">UUS TEE</button>
+          <button id="recalcBtn" class="btn-primary" type="button">REROUTE</button>
         </div>
 
         <div id="mapCredit" class="osm-credit">© OpenFreeMap · OpenStreetMap</div>
 
         <div class="canvas-controls-right">
-          <button id="recenterBtn" class="fab recenter" type="button" title="Tagasi minu asukohta">◎</button>
-          <button id="precipBtn" class="fab precip-fab" type="button" aria-pressed="false" title="Sademete radarikiht (500 km marsruudist)">SAJU</button>
+          <button id="recenterBtn" class="fab recenter" type="button" title="Recenter to my location">◎</button>
+          <button id="precipBtn" class="fab precip-fab" type="button" aria-pressed="false" title="Precipitation radar layer (500 km around route)">RAIN</button>
           <button id="zoomInBtn" class="fab" type="button">+</button>
           <button id="zoomOutBtn" class="fab" type="button">−</button>
         </div>
@@ -843,19 +843,19 @@
 
     <div class="bottombar">
       <div class="stat stat-speed"><span id="speedVal" class="stat-val">0</span><span class="stat-lbl">km/h</span></div>
-      <div class="stat stat-rem"><span id="remDistVal" class="stat-val">--</span><span class="stat-lbl">Jäänud</span></div>
-      <div class="stat stat-eta"><span id="etaVal" class="stat-val">--</span><span class="stat-lbl">Aeg</span></div>
-      <div class="stat stat-arrival"><span id="arrivalVal" class="stat-val">--</span><span class="stat-lbl">Kohal</span></div>
-      <div class="stat stat-clock"><span id="clockVal" class="stat-val">--:--</span><span class="stat-lbl">Kell</span></div>
-      <button id="modeBtn" class="mode-btn" type="button">TEEKOND</button>
+      <div class="stat stat-rem"><span id="remDistVal" class="stat-val">--</span><span class="stat-lbl">Left</span></div>
+      <div class="stat stat-eta"><span id="etaVal" class="stat-val">--</span><span class="stat-lbl">Time</span></div>
+      <div class="stat stat-arrival"><span id="arrivalVal" class="stat-val">--</span><span class="stat-lbl">ETA</span></div>
+      <div class="stat stat-clock"><span id="clockVal" class="stat-val">--:--</span><span class="stat-lbl">Clock</span></div>
+      <button id="modeBtn" class="mode-btn" type="button">ROUTE</button>
     </div>
   </div>
 
-  <!-- Huvipunktide (POI) menüü -->
+  <!-- Points of Interest (POI) menu -->
   <div id="poiModal" class="modal-backdrop">
     <div class="modal">
-      <h2>Huvipunktid ringi sees</h2>
-      <p id="poiModalSub" class="modal-sub">Vali kategooria ja raadius (kuni 100 km). Puuduta punkti kaardil või nimekirjas marsruudi loomiseks.</p>
+      <h2>Points of Interest in Range</h2>
+      <p id="poiModalSub" class="modal-sub">Select a category and radius (up to 100 km). Tap a place on the map or list to navigate.</p>
 
       <div id="poiCatGrid" class="poi-cat-grid"></div>
 
@@ -868,62 +868,62 @@
       </div>
 
       <div id="poiList" class="poi-list">
-        <div class="poi-list-empty">Vali ülevalt huvipunkti kategooria.</div>
+        <div class="poi-list-empty">Select a POI category above.</div>
       </div>
 
       <div class="modal-actions">
-        <button id="poiShowMapBtn" class="primary" type="button">NÄITA RINGIS</button>
-        <button id="poiRefreshBtn" type="button">OTSI UUESTI</button>
-        <button id="poiClearBtn" type="button">LÜLITA VÄLJA</button>
+        <button id="poiShowMapBtn" class="primary" type="button">SHOW ON MAP</button>
+        <button id="poiRefreshBtn" type="button">REFRESH</button>
+        <button id="poiClearBtn" type="button">TURN OFF</button>
       </div>
     </div>
   </div>
 
-  <!-- Vahepeatuste (marsruudi kujundamise) menüü -->
+  <!-- Waypoints menu -->
   <div id="wpModal" class="modal-backdrop">
     <div class="modal">
-      <h2>Vahepeatused enne sihtkohta</h2>
-      <p class="modal-sub">Kujunda oma teekond lisades vahepeatusi aadressi järgi (alates 3 tähest) või otse kaardilt.</p>
+      <h2>Waypoints Before Destination</h2>
+      <p class="modal-sub">Shape your route by adding stops by address (3+ chars) or directly from the map.</p>
 
       <div class="wp-search-box">
         <div class="search-row">
-          <input id="wpSearchInput" class="search-input" type="search" placeholder="Lisa vahepeatuse aadress (alates 3 tähest)" autocomplete="off" />
-          <button id="wpSearchBtn" class="btn-primary" type="button">OTSI</button>
+          <input id="wpSearchInput" class="search-input" type="search" placeholder="Add waypoint address (3+ chars)" autocomplete="off" />
+          <button id="wpSearchBtn" class="btn-primary" type="button">GO</button>
         </div>
         <div id="wpSearchResults" class="wp-results"></div>
       </div>
 
       <div id="wpList" class="wp-list">
-        <div class="poi-list-empty">Vahepeatusi pole lisatud.</div>
+        <div class="poi-list-empty">No waypoints added.</div>
       </div>
 
       <div class="modal-actions">
-        <button id="wpPickMapBtn" class="primary" type="button">VALI KAARDILT</button>
-        <button id="wpClearAllBtn" type="button">TÜHJENDA</button>
-        <button id="wpCloseBtn" type="button">SULGE</button>
+        <button id="wpPickMapBtn" class="primary" type="button">PICK ON MAP</button>
+        <button id="wpClearAllBtn" type="button">CLEAR ALL</button>
+        <button id="wpCloseBtn" type="button">CLOSE</button>
       </div>
     </div>
   </div>
 
-  <!-- GPS Diagnostika -->
+  <!-- GPS Diagnostics -->
   <div id="diagModal" class="modal-backdrop">
     <div class="modal">
-      <h2>GPS, MGRS ja süsteemi logi</h2>
+      <h2>GPS, MGRS &amp; System Log</h2>
       <div class="diag-grid">
-        <div class="diag-card span2"><div class="k">Asukoht (MGRS)</div><div id="dMgrsPos" class="v">--</div></div>
-        <div class="diag-card span2"><div class="k">Sihtkoht (MGRS)</div><div id="dMgrsDest" class="v">--</div></div>
-        <div class="diag-card"><div class="k">Täpsus / Režiim</div><div id="dAcc" class="v">--</div></div>
-        <div class="diag-card"><div class="k">Kiirus / Suund</div><div id="dSpdHdg" class="v">--</div></div>
-        <div class="diag-card"><div class="k">Keskkond</div><div id="dEnv" class="v">--</div></div>
-        <div class="diag-card"><div class="k">Kõrvalteed / Luba</div><div id="dPerm" class="v">--</div></div>
+        <div class="diag-card span2"><div class="k">Position (MGRS)</div><div id="dMgrsPos" class="v">--</div></div>
+        <div class="diag-card span2"><div class="k">Destination (MGRS)</div><div id="dMgrsDest" class="v">--</div></div>
+        <div class="diag-card"><div class="k">Accuracy / Mode</div><div id="dAcc" class="v">--</div></div>
+        <div class="diag-card"><div class="k">Speed / Heading</div><div id="dSpdHdg" class="v">--</div></div>
+        <div class="diag-card"><div class="k">Environment</div><div id="dEnv" class="v">--</div></div>
+        <div class="diag-card"><div class="k">Roads / POIs</div><div id="dPerm" class="v">--</div></div>
       </div>
       <div id="diagLog" class="diag-log"></div>
       <div class="modal-actions">
-        <button id="retryGpsBtn" class="primary" type="button">TÄPNE GPS</button>
-        <button id="retryNetBtn" type="button">VÕRGU-GPS</button>
-        <button id="reloadRoadsBtn" type="button">LAE TEED</button>
-        <button id="compassPermBtn" type="button">KOMPASS</button>
-        <button id="closeDiagBtn" type="button">SULGE</button>
+        <button id="retryGpsBtn" class="primary" type="button">HIGH-ACC GPS</button>
+        <button id="retryNetBtn" type="button">NET GPS</button>
+        <button id="reloadRoadsBtn" type="button">RELOAD ROADS</button>
+        <button id="compassPermBtn" type="button">COMPASS</button>
+        <button id="closeDiagBtn" type="button">CLOSE</button>
       </div>
     </div>
   </div>
@@ -937,10 +937,10 @@
       }
     }
     window.onerror = function (msg, src, line) {
-      showTopErr("JS viga (rida " + line + "): " + msg);
+      showTopErr("JS error (line " + line + "): " + msg);
     };
     window.onunhandledrejection = function (e) {
-      showTopErr("Viga: " + (e && e.reason ? (e.reason.message || e.reason) : "tundmatu"));
+      showTopErr("Error: " + (e && e.reason ? (e.reason.message || e.reason) : "unknown"));
     };
 
     (function () {
@@ -1019,7 +1019,7 @@
 
       const POI_CATEGORIES = [
         {
-          id: "fuel", label: "Tanklad", code: "T", color: "#ff5252",
+          id: "fuel", label: "Fuel", code: "F", color: "#ff5252",
           overpass: ['["amenity"="fuel"]'],
           photonTags: ["amenity:fuel"],
           photonQueries: ["tankla", "Olerex", "Circle K", "Alexela", "Neste", "Terminal", "Jetoil", "Krooning", "Hepa"],
@@ -1027,7 +1027,7 @@
           matchValues: ["fuel"]
         },
         {
-          id: "food", label: "Söögikohad", code: "S", color: "#ff9800",
+          id: "food", label: "Food", code: "R", color: "#ff9800",
           includeCafeVerified: true,
           overpass: [
             '["amenity"~"^(restaurant|cafe|fast_food|pub|bar|biergarten|food_court|bistro|ice_cream)$"]',
@@ -1039,7 +1039,7 @@
           matchValues: ["restaurant", "cafe", "fast_food", "pub", "bar", "biergarten", "food_court", "bistro", "ice_cream", "bakery", "pastry", "coffee", "confectionery", "tea"]
         },
         {
-          id: "cafe", label: "Kohvikud", code: "K", color: "#c084fc",
+          id: "cafe", label: "Cafés", code: "C", color: "#c084fc",
           overpass: [
             '["amenity"~"^(cafe|ice_cream)$"]',
             '["shop"~"^(bakery|pastry|coffee|confectionery|tea)$"]',
@@ -1051,7 +1051,7 @@
           matchValues: ["cafe", "bakery", "pastry", "coffee", "confectionery", "tea", "ice_cream"]
         },
         {
-          id: "sleep", label: "Majutus", code: "M", color: "#29b6f6",
+          id: "sleep", label: "Lodging", code: "H", color: "#29b6f6",
           overpass: [
             '["tourism"~"^(hotel|motel|guest_house|camp_site|hostel|chalet|apartment|caravan_site|wilderness_hut|alpine_hut)$"]',
             '["leisure"="resort"]'
@@ -1369,8 +1369,8 @@
       const BASE_MAPS = {
         graphic: {
           id: "graphic",
-          label: "ALUS: GRAAFIKA",
-          shortStatus: "Kaart: Graafiline",
+          label: "MAP: GRAPHIC",
+          shortStatus: "Map: Graphic",
           credit: "© OpenFreeMap · OpenStreetMap",
           isVectorGraphic: true,
           maxZoom: 14,
@@ -1380,8 +1380,8 @@
         },
         maaamet: {
           id: "maaamet",
-          label: "ALUS: EESTI ETAK",
-          shortStatus: "Kaart: Maa- ja Ruumiamet",
+          label: "MAP: ESTONIA ETAK",
+          shortStatus: "Map: Estonia ETAK",
           credit: "© Maa- ja Ruumiamet · OpenStreetMap",
           isVectorGraphic: false,
           maxZoom: 18,
@@ -1407,8 +1407,8 @@
         },
         osm: {
           id: "osm",
-          label: "ALUS: OSM KAART",
-          shortStatus: "Kaart: OpenStreetMap",
+          label: "MAP: OSM",
+          shortStatus: "Map: OpenStreetMap",
           credit: "© OpenStreetMap contributors",
           isVectorGraphic: false,
           maxZoom: 19,
@@ -1431,8 +1431,8 @@
         },
         topo: {
           id: "topo",
-          label: "ALUS: TOPO",
-          shortStatus: "Kaart: OpenTopoMap",
+          label: "MAP: TOPO",
+          shortStatus: "Map: OpenTopoMap",
           credit: "© OpenMaps.fr · OpenTopoMap (CC-BY-SA) · OSM · SRTM",
           isVectorGraphic: false,
           maxZoom: 18,
@@ -1489,9 +1489,9 @@
       const VALHALLA_ENDPOINT = "https://valhalla1.openstreetmap.de/route";
       const AUTO_REROUTE_COOLDOWN_MS = 6500;
       const ROUTE_PROFILES = {
-        direct: { id: "direct", label: "OTSE", desc: "kiireim otsetee" },
-        curvy:  { id: "curvy",  label: "KURVILINE", desc: "kurviline mootorrattatee" },
-        gravel: { id: "gravel", label: "PINNAS", desc: "kruusa- ja pinnasteed" }
+        direct: { id: "direct", label: "DIRECT", desc: "fastest direct route" },
+        curvy:  { id: "curvy",  label: "CURVY", desc: "curvy motorcycle route" },
+        gravel: { id: "gravel", label: "GRAVEL", desc: "gravel and dirt roads" }
       };
 
       const state = {
@@ -1619,11 +1619,11 @@
 
       function updateMgrsBar() {
         if (!state.followGps && state.viewCenter) {
-          el.mgrsLive.textContent = "KAART: " + latLonToMGRS(state.viewCenter.lat, state.viewCenter.lon);
+          el.mgrsLive.textContent = "MAP: " + latLonToMGRS(state.viewCenter.lat, state.viewCenter.lon);
         } else if (hasValidGps()) {
           el.mgrsLive.textContent = latLonToMGRS(state.gps.lat, state.gps.lon);
         } else {
-          el.mgrsLive.textContent = "MGRS: ootan GPS-i";
+          el.mgrsLive.textContent = "MGRS: waiting for GPS";
         }
       }
 
@@ -1715,7 +1715,7 @@
             json = await raceOverpassEndpoints(OVERPASS_ENDPOINTS.slice(2), body, 8500, shouldCancel);
           }
           if (!json && !(typeof shouldCancel === "function" && shouldCancel())) {
-            addLog(`${tag}: serverid ei vastanud`);
+            addLog(`${tag}: servers did not respond`);
           }
           lastOverpassEndMs = Date.now();
           return json;
@@ -1776,7 +1776,7 @@
         else if (state.radarRadiusM < 100000) rounded = Math.round(state.radarRadiusM / 1000) * 1000;
         else rounded = Math.round(state.radarRadiusM / 10000) * 10000;
 
-        const prefix = state.autoZoom ? "AUTO" : "KÄSI";
+        const prefix = state.autoZoom ? "AUTO" : "MANUAL";
         const txt = `${prefix} · ${formatDistance(rounded)}`;
         if (txt !== state.lastScaleText) {
           state.lastScaleText = txt;
@@ -1799,7 +1799,7 @@
         } else if (isExplicit) {
           state.autoZoomUserOff = true;
         }
-        el.autoZoomBtn.textContent = state.autoZoom ? "SUUM: AUTO" : "SUUM: KÄSI";
+        el.autoZoomBtn.textContent = state.autoZoom ? "ZOOM: AUTO" : "ZOOM: MANUAL";
         el.autoZoomBtn.classList.toggle("active", state.autoZoom);
         updateScaleBadge();
         state.needsRedraw = true;
@@ -1941,22 +1941,22 @@
       function parseMGRS(raw) {
         const clean = raw.trim().toUpperCase().replace(/[\s\-_]+/g, "");
         const m = /^(\d{1,2})([C-HJ-NP-X])([A-HJ-NP-Z])([A-HJ-NP-V])(\d*)$/.exec(clean);
-        if (!m) return { error: "Vigane MGRS-vorming. Kasuta kuju nt 35V NF 24105 81230." };
+        if (!m) return { error: "Invalid MGRS format. Example: 35V NF 24105 81230." };
 
         const zone = parseInt(m[1], 10);
         const band = m[2], colLetter = m[3], rowLetter = m[4], digits = m[5];
 
-        if (zone < 1 || zone > 60) return { error: `Vigane UTM tsoon (${zone}).` };
+        if (zone < 1 || zone > 60) return { error: `Invalid UTM zone (${zone}).` };
         if (digits.length % 2 !== 0 || digits.length > 10) {
-          return { error: `MGRS numbrite arv peab olema paaris (4, 6, 8 või 10), sisestati ${digits.length}.` };
+          return { error: `MGRS digit count must be even (4, 6, 8, or 10), got ${digits.length}.` };
         }
 
         const colSet = MGRS_COL_SETS[(zone - 1) % 3];
         const colIdx = colSet.indexOf(colLetter);
-        if (colIdx === -1) return { error: `Veerutäht «${colLetter}» ei sobi tsooniga ${zone}.` };
+        if (colIdx === -1) return { error: `Column letter "${colLetter}" is invalid for zone ${zone}.` };
 
         const rowIdx = MGRS_ROW_LETTERS.indexOf(rowLetter);
-        if (rowIdx === -1) return { error: `Reatäht «${rowLetter}» ei ole lubatud.` };
+        if (rowIdx === -1) return { error: `Row letter "${rowLetter}" is not allowed.` };
 
         const half = digits.length / 2;
         const scale = Math.pow(10, 5 - half);
@@ -1985,7 +1985,7 @@
             break;
           }
         }
-        if (!matched) return { error: `Reatäht «${rowLetter}» ei lange kokku vööndiga ${zone}${band}.` };
+        if (!matched) return { error: `Row letter "${rowLetter}" does not match grid band ${zone}${band}.` };
 
         const formatted = half > 0
           ? `${zone}${band} ${colLetter}${rowLetter} ${eRawStr} ${nRawStr}`
@@ -2263,31 +2263,31 @@
       }
 
       function getActiveHeading() {
-        if (state.orientMode === "north") return { deg: 0, source: "Põhi üles" };
+        if (state.orientMode === "north") return { deg: 0, source: "North up" };
 
         const speedKmh = state.gps.smoothSpeedKmh || 0;
         const movedRecently = Date.now() - state.gps.lastMoveMs < 25000;
 
         if (speedKmh >= 3.5 && Number.isFinite(state.gps.gpsHeading)) {
-          return { deg: state.gps.gpsHeading, source: "Liikumine" };
+          return { deg: state.gps.gpsHeading, source: "Moving" };
         }
         if (movedRecently && Number.isFinite(state.gps.derivedHeading)) {
-          return { deg: state.gps.derivedHeading, source: "Liikumine" };
+          return { deg: state.gps.derivedHeading, source: "Moving" };
         }
 
         if (state.orientMode === "gps_only") {
-          if (Number.isFinite(state.gps.derivedHeading)) return { deg: state.gps.derivedHeading, source: "GPS-suund" };
-          if (Number.isFinite(state.gps.gpsHeading)) return { deg: state.gps.gpsHeading, source: "GPS-suund" };
+          if (Number.isFinite(state.gps.derivedHeading)) return { deg: state.gps.derivedHeading, source: "GPS" };
+          if (Number.isFinite(state.gps.gpsHeading)) return { deg: state.gps.gpsHeading, source: "GPS" };
           const routeBrg = getRouteForwardBearing();
-          if (routeBrg !== null) return { deg: routeBrg, source: "Teekond" };
-          return { deg: 0, source: "Ootan liikumist" };
+          if (routeBrg !== null) return { deg: routeBrg, source: "Route" };
+          return { deg: 0, source: "Waiting" };
         }
 
-        if (Number.isFinite(state.gps.compassHeading)) return { deg: state.gps.compassHeading, source: "Kompass" };
-        if (Number.isFinite(state.gps.derivedHeading)) return { deg: state.gps.derivedHeading, source: "Liikumine" };
+        if (Number.isFinite(state.gps.compassHeading)) return { deg: state.gps.compassHeading, source: "Compass" };
+        if (Number.isFinite(state.gps.derivedHeading)) return { deg: state.gps.derivedHeading, source: "Moving" };
         const routeBrg = getRouteForwardBearing();
-        if (routeBrg !== null) return { deg: routeBrg, source: "Teekond" };
-        return { deg: 0, source: "Põhi" };
+        if (routeBrg !== null) return { deg: routeBrg, source: "Route" };
+        return { deg: 0, source: "North" };
       }
 
       function formatDistance(m) {
@@ -2300,7 +2300,7 @@
       function formatDuration(s) {
         if (!Number.isFinite(s)) return "--";
         const mins = Math.max(1, Math.round(s / 60));
-        return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}t ${mins % 60}m`;
+        return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`;
       }
 
       function formatClockTime(dateOrMs) {
@@ -2498,8 +2498,8 @@
           playShortConfirmBeep();
 
           const mgrs = latLonToMGRS(pt.lat, pt.lon);
-          addLog(`Pikk vajutus kaardil: ${mgrs}`);
-          showToast(`Marsruut -> ${mgrs}`, 2800);
+          addLog(`Long-press on map: ${mgrs}`);
+          showToast(`Route → ${mgrs}`, 2800);
           setDestination({
             lat: pt.lat,
             lon: pt.lon,
@@ -2710,7 +2710,7 @@
       function updatePoiButtonLabel() {
         const cat = getPoiCat(state.pois.activeCatId);
         if (!cat) {
-          el.poiMenuBtn.textContent = "HUVIPUNKTID";
+          el.poiMenuBtn.textContent = "POIs";
           el.poiMenuBtn.classList.remove("accent");
           return;
         }
@@ -2740,16 +2740,16 @@
         const cat = getPoiCat(state.pois.activeCatId);
         const curR = Math.round(state.targetRadiusM);
         el.poiModalSub.textContent = cat
-          ? `${cat.label} · raadius ${formatDistance(curR)}${state.pois.sourceNote ? " (" + state.pois.sourceNote + ")" : ""}`
-          : `Vali kategooria ja raadius (hetkel ${formatDistance(curR)}, kuni 100 km).`;
+          ? `${cat.label} · radius ${formatDistance(curR)}${state.pois.sourceNote ? " (" + state.pois.sourceNote + ")" : ""}`
+          : `Select a category and radius (current ${formatDistance(curR)}, up to 100 km).`;
 
         const center = getMapCenter();
         if (!center) {
-          el.poiList.innerHTML = `<div class="poi-list-empty">Käivita esmalt GPS, et otsida ümbruse huvipunkte.</div>`;
+          el.poiList.innerHTML = `<div class="poi-list-empty">Start GPS first to search nearby POIs.</div>`;
           return;
         }
         if (!cat) {
-          el.poiList.innerHTML = `<div class="poi-list-empty">Vali ülevalt huvipunkti kategooria.</div>`;
+          el.poiList.innerHTML = `<div class="poi-list-empty">Select a POI category above.</div>`;
           return;
         }
 
@@ -2760,8 +2760,8 @@
 
         if (visible.length === 0) {
           el.poiList.innerHTML = state.pois.fetching
-            ? `<div class="poi-list-empty">Otsin «${escapeHtml(cat.label)}» raadiuses ${formatDistance(curR)}...</div>`
-            : `<div class="poi-list-empty">Raadiuses ${formatDistance(curR)} huvipunkte ei leitud. Proovi suuremat raadiust (25–100 km).</div>`;
+            ? `<div class="poi-list-empty">Searching «${escapeHtml(cat.label)}» within ${formatDistance(curR)}...</div>`
+            : `<div class="poi-list-empty">No POIs found within ${formatDistance(curR)}. Try a larger radius (25–100 km).</div>`;
           return;
         }
 
@@ -3284,7 +3284,7 @@
         const center = getMapCenter();
         if (!center) {
           renderPoiModalContent();
-          showToast("Käivita esmalt GPS!", 2500);
+          showToast("Start GPS first!", 2500);
           return;
         }
 
@@ -3298,11 +3298,11 @@
           state.pois.center = center;
           state.pois.radiusM = reqRadius;
           state.pois.fetching = false;
-          state.pois.sourceNote = "kaardistus on piiratud Eestiga";
+          state.pois.sourceNote = "POI coverage is currently Estonia only";
           updatePoiButtonLabel();
           renderPoiModalContent();
           state.needsRedraw = true;
-          showToast("Huvipunktide kaardistus on hetkel piiratud Eestiga", 2800);
+          showToast("POI coverage is currently limited to Estonia", 2800);
           return;
         }
 
@@ -3328,7 +3328,7 @@
             state.pois.radiusM = cached.radiusM;
             state.pois.fetching = false;
             const cnt = countPoisInCircle();
-            state.pois.sourceNote = cnt > 0 ? `${cnt} punkti (Eesti · puhver)` : "tulemusi ei leitud";
+            state.pois.sourceNote = cnt > 0 ? `${cnt} found (Estonia · cached)` : "no results";
             updatePoiButtonLabel();
             renderPoiModalContent();
             state.needsRedraw = true;
@@ -3351,7 +3351,7 @@
         const isCancelled = () => mySeq !== state.pois.reqSeq;
         state.pois.fetching = true;
         state.pois.lastAttemptMs = Date.now();
-        state.pois.sourceNote = "otsin (Eesti allikad)...";
+        state.pois.sourceNote = "searching (Estonia sources)...";
 
         // 0 ms kohene kuva Eesti võrdlusmeetodil kontrollitud baasnimistust (nt Võru linn)
         const verifiedSeed = getVerifiedEstoniaPois(cat, center, reqRadius);
@@ -3359,13 +3359,13 @@
           state.pois.items = mergePoiItems(state.pois.items, verifiedSeed, center, reqRadius);
           state.pois.center = center;
           state.pois.radiusM = Math.max(state.pois.radiusM, reqRadius);
-          state.pois.sourceNote = `${verifiedSeed.length} kontrollitud, võrdlen avaandmeid...`;
+          state.pois.sourceNote = `${verifiedSeed.length} verified, checking open data...`;
           state.needsRedraw = true;
         }
 
         updatePoiButtonLabel();
         renderPoiModalContent();
-        addLog(`POI otsing (EE): ${cat.label} (${formatDistance(reqRadius)})`);
+        addLog(`POI search (EE): ${cat.label} (${formatDistance(reqRadius)})`);
 
         const applyBatch = (incoming, noteLabel) => {
           if (isCancelled() || !incoming || incoming.length === 0) return;
@@ -3380,14 +3380,14 @@
 
         // 1. Photon (kiire OSM otsing, Eesti filter)
         const photonPromise = fetchPoisFromPhoton(cat, center, reqRadius, (batch) => {
-          applyBatch(batch, "võrdlen allikaid (Photon + OSM + In-ADS)...");
+          applyBatch(batch, "merging sources (Photon + OSM + In-ADS)...");
         });
 
         // 2. Overpass OSM (node + way + relation, Eesti filter)
         const overpassPromise = fetchPoisFromOverpass(cat, center, reqRadius, isCancelled).then((ovItems) => {
           if (isCancelled()) return;
           if (ovItems && ovItems.length > 0) {
-            applyBatch(ovItems, "OSM Overpass võrreldud...");
+            applyBatch(ovItems, "OSM Overpass merged...");
             addLog(`Overpass POI: +${ovItems.length} (${cat.label})`);
           }
         });
@@ -3415,7 +3415,7 @@
           if (isCancelled()) return;
           if (extraNm.length > 0) {
             state.pois.items = mergePoiItems(state.pois.items, extraNm, center, reqRadius);
-            addLog(`Nominatim POI (laiendatud): +${extraNm.length} (${cat.label})`);
+            addLog(`Nominatim POI (extended): +${extraNm.length} (${cat.label})`);
           }
         }
 
@@ -3431,24 +3431,24 @@
           });
         }
         const cnt = countPoisInCircle();
-        state.pois.sourceNote = cnt > 0 ? `${cnt} punkti ringis (Eesti)` : "tulemusi ei leitud";
+        state.pois.sourceNote = cnt > 0 ? `${cnt} in range (Estonia)` : "no results";
         updatePoiButtonLabel();
         renderPoiModalContent();
         state.needsRedraw = true;
 
         if (cnt > 0) {
-          showToast(`${cat.label}: ${cnt} tk ringis`, 2400);
+          showToast(`${cat.label}: ${cnt} in range`, 2400);
         } else {
-          showToast(`${cat.label}: 0 tk (${formatDistance(reqRadius)}) — suurenda raadiust`, 2800);
+          showToast(`${cat.label}: 0 found (${formatDistance(reqRadius)}) — increase radius`, 2800);
         }
       }
 
       function routeToPoi(poi) {
         if (state.mode !== "route") {
           state.mode = "route";
-          el.modeBtn.textContent = "TEEKOND";
+          el.modeBtn.textContent = "ROUTE";
         }
-        showToast(`Marsruut: ${poi.name}`, 2500);
+        showToast(`Route: ${poi.name}`, 2500);
         setDestination({
           lat: poi.lat, lon: poi.lon, name: poi.name,
           isMgrs: false, poiId: poi.id
@@ -4238,10 +4238,10 @@
           el.precipBtn.classList.toggle("waiting", waiting);
           el.precipBtn.setAttribute("aria-pressed", state.precip.enabled ? "true" : "false");
           el.precipBtn.title = visible
-            ? "Sademete radarikiht: SEES (500 km marsruudist)"
+            ? "Precipitation radar: ON (500 km around route)"
             : (waiting
-              ? "Sademekiht ootab marsruudi valimist"
-              : "Lülita sademete radarikiht sisse (500 km marsruudist)");
+              ? "Precipitation layer waiting for a route"
+              : "Toggle precipitation radar layer (500 km around route)");
         }
         if (el.precipLegend) {
           el.precipLegend.classList.toggle("show", visible);
@@ -4251,7 +4251,7 @@
           if (state.precip.frameTimeSec > 0) {
             el.precipTime.textContent = formatClockTime(state.precip.frameTimeSec * 1000);
           } else if (state.precip.fetchingMeta) {
-            el.precipTime.textContent = "laen...";
+            el.precipTime.textContent = "loading...";
           } else {
             el.precipTime.textContent = "--:--";
           }
@@ -4572,13 +4572,13 @@
                 precipTileCache.clear();
                 precipPendingQueue.length = 0;
               }
-              addLog(`Sademeradar (${prov.name}): ${formatClockTime(state.precip.frameTimeSec * 1000)}`);
+              addLog(`Rain radar (${prov.name}): ${formatClockTime(state.precip.frameTimeSec * 1000)}`);
               state.needsRedraw = true;
               return true;
             } catch (_) {}
           }
           state.precip.lastErrorAt = Date.now();
-          addLog("Sademeradari laadimine ebaõnnestus");
+          addLog("Failed to load rain radar");
           return false;
         } finally {
           state.precip.fetchingMeta = false;
@@ -4592,13 +4592,13 @@
         updatePrecipUI();
         if (state.precip.enabled) {
           if (hasActiveRoute()) {
-            showToast(state.mode === "compass" ? "Sademekiht: SEES (nähtav TEEKOND vaates)" : "Sademekiht: SEES (500 km)", 2000);
+            showToast(state.mode === "compass" ? "Rain layer: ON (visible in ROUTE view)" : "Rain layer: ON (500 km)", 2000);
             ensurePrecipMetadata(false);
           } else {
-            showToast("Sademekiht: SEES (kuvatakse marsruudi valimisel)", 2400);
+            showToast("Rain layer: ON (shown once a route is selected)", 2400);
           }
         } else {
-          showToast("Sademekiht: VÄLJAS", 1600);
+          showToast("Rain layer: OFF", 1600);
         }
         state.needsRedraw = true;
       }
@@ -4635,7 +4635,7 @@
 
         state.roads.fetching = true;
         state.roads.lastFetchMs = now;
-        el.roadsStatus.textContent = "Teed: laen...";
+        el.roadsStatus.textContent = "Roads: loading...";
 
         const dLat = halfSpanM / 111320;
         const dLon = halfSpanM / (111320 * Math.max(0.2, Math.cos(toRad(center.lat))));
@@ -4649,11 +4649,11 @@
           `way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|path)$"](${s},${w},${n},${e});` +
           `out geom qt;`;
 
-        const data = await enqueueOverpass(query, "Teed-Overpass");
+        const data = await enqueueOverpass(query, "Roads-Overpass");
         state.roads.fetching = false;
 
         if (!data || !Array.isArray(data.elements)) {
-          el.roadsStatus.textContent = state.roads.ways.length ? `Teed: ${state.roads.ways.length}` : "Teed: OSM";
+          el.roadsStatus.textContent = state.roads.ways.length ? `Roads: ${state.roads.ways.length}` : "Roads: OSM";
           if (!state.roads.retryScheduled && state.roads.ways.length === 0) {
             state.roads.retryScheduled = true;
             setTimeout(() => {
@@ -4691,8 +4691,8 @@
         state.roads.ways = ways;
         state.roads.center = center;
         state.roads.radiusM = halfSpanM;
-        el.roadsStatus.textContent = `Teed: ${ways.length}`;
-        addLog(`Kõrvalteed OK: ${ways.length} lõiku (±${halfSpanM} m)`);
+        el.roadsStatus.textContent = `Roads: ${ways.length}`;
+        addLog(`Side roads OK: ${ways.length} segments (±${halfSpanM} m)`);
         updateGpsUI();
         state.needsRedraw = true;
       }
@@ -4717,29 +4717,29 @@
 
         if (!("geolocation" in navigator)) {
           state.gps.status = "error";
-          state.gps.errorText = "See brauser ei toeta Geolocation API-t.";
-          addLog("VIGA: geolocation puudub");
+          state.gps.errorText = "This browser does not support Geolocation API.";
+          addLog("ERROR: geolocation unavailable");
           updateGpsUI();
           return;
         }
 
-        const label = useLowAccuracy ? "VÕRGU-GPS" : "TÄPNE GPS";
+        const label = useLowAccuracy ? "NET GPS" : "HIGH-ACC GPS";
         state.gps.status = "init";
-        state.gps.errorText = `Küsin asukohta (${label})... oota kuni 8 s.`;
-        addLog(`Käivitan: ${label}`);
+        state.gps.errorText = `Requesting location (${label})... wait up to 8 s.`;
+        addLog(`Starting: ${label}`);
         updateGpsUI();
 
         state.gps.watchdogId = setTimeout(() => {
           if (!hasValidGps() && state.gps.status === "init") {
             if (!useLowAccuracy) {
-              addLog("8 s vastuseta -> proovin võrgu-GPS-i");
+              addLog("8 s timeout -> trying NET GPS");
               startGps(true);
             } else {
               state.gps.status = "error";
               state.gps.errorText = isAndroidWebView
-                ? "Acode WebView blokeerib GPS-i. Ava Chrome'is (HTTPS / localhost)."
-                : "Asukoht ei vastanud 8 s jooksul. Kontrolli telefoni Location-seadet ja brauseri luba.";
-              addLog("VALVE: GPS ei vastanud");
+                ? "Acode WebView blocks GPS. Open in Chrome (HTTPS / localhost)."
+                : "Location timed out after 8 s. Check device Location setting and browser permission.";
+              addLog("WATCHDOG: GPS no response");
               updateGpsUI();
             }
           }
@@ -4757,7 +4757,7 @@
             if (state.gps.watchId === null) {
               state.gps.watchId = navigator.geolocation.watchPosition(
                 onGpsSuccess,
-                (wErr) => addLog(`watchPosition hoiatus (${wErr.code})`),
+                (wErr) => addLog(`watchPosition warning (${wErr.code})`),
                 { enableHighAccuracy: !useLowAccuracy, timeout: 15000, maximumAge: 0 }
               );
             }
@@ -4851,7 +4851,7 @@
         state.gps.errorText = "";
 
         if (wasEmpty) {
-          addLog(`Asukoht: ${latLonToMGRS(coord.lat, coord.lon)} (±${Math.round(acc || 0)}m)`);
+          addLog(`Position: ${latLonToMGRS(coord.lat, coord.lon)} (±${Math.round(acc || 0)}m)`);
         }
 
         updateGpsUI();
@@ -4900,7 +4900,7 @@
           clearTimeout(state.gps.watchdogId);
           state.gps.watchdogId = null;
         }
-        addLog(`GPS viga (${err.code}): ${err.message || ""}`);
+        addLog(`GPS error (${err.code}): ${err.message || ""}`);
 
         if ((err.code === 2 || err.code === 3) && !wasLowAccuracy) {
           startGps(true);
@@ -4910,14 +4910,14 @@
         state.gps.status = "error";
         if (err.code === 1) {
           state.gps.errorText = isAndroidWebView
-            ? "Acode WebView keelas GPS-i. Muuda Settings -> Preview Settings -> Preview Mode = Browser."
-            : "Asukoha luba keelatud. Luba brauseri aadressiribal Asukoht (Location) ja proovi uuesti.";
+            ? "Acode WebView denied GPS. Set Settings -> Preview Settings -> Preview Mode = Browser."
+            : "Location permission denied. Allow Location in the browser address bar and try again.";
         } else if (err.code === 2) {
-          state.gps.errorText = "Asukoht pole kättesaadav. Kontrolli, et telefoni Location oleks sees.";
+          state.gps.errorText = "Location unavailable. Check that device Location is enabled.";
         } else if (err.code === 3) {
-          state.gps.errorText = "GPS aegus. Proovi «VÕRGU-GPS» või astu õue.";
+          state.gps.errorText = "GPS timed out. Try «NET GPS» or move outdoors.";
         } else {
-          state.gps.errorText = `GPS viga (${err.code})`;
+          state.gps.errorText = `GPS error (${err.code})`;
         }
         updateGpsUI();
       }
@@ -4963,8 +4963,8 @@
         const g = state.gps;
         el.dEnv.textContent = isAndroidWebView
           ? "Acode WebView"
-          : (window.isSecureContext ? "Brauser OK (HTTPS)" : "Pole HTTPS/localhost");
-        el.dPerm.textContent = `${state.roads.ways.length} teed · ${state.pois.items.length} POI`;
+          : (window.isSecureContext ? "Browser OK (HTTPS)" : "Not HTTPS/localhost");
+        el.dPerm.textContent = `${state.roads.ways.length} roads · ${state.pois.items.length} POIs`;
         el.dMgrsDest.textContent = state.destination
           ? (state.destination.isMgrs
               ? state.destination.name
@@ -4979,7 +4979,7 @@
 
           el.gpsCta.classList.add("hidden");
           const acc = g.accuracy !== null ? Math.round(g.accuracy) : null;
-          const lbl = g.lowAccuracyMode ? "Võrk" : "GPS";
+          const lbl = g.lowAccuracyMode ? "Net" : "GPS";
           el.gpsDot.className = "dot " + (acc !== null && acc <= 35 ? "ok" : "warn");
           el.gpsSummary.textContent = acc !== null ? `${lbl} ±${acc} m` : `${lbl} OK`;
           el.dAcc.textContent = acc !== null ? `±${acc} m (${lbl})` : lbl;
@@ -4987,17 +4987,17 @@
           el.dSpdHdg.textContent = `${kmh} km/h · ${Math.round(getActiveHeading().deg)}°`;
           el.speedVal.textContent = String(kmh);
           if (!state.destination) {
-            el.turnDesc.textContent = state.mode === "compass" ? "Kompass valmis" : "Asukoht lukustatud";
-            el.turnStreet.textContent = "Otsi koht, vali POI või hoia sõrme kaardil";
+            el.turnDesc.textContent = state.mode === "compass" ? "Compass ready" : "Position locked";
+            el.turnStreet.textContent = "Search a place, pick a POI, or long-press the map";
           }
         } else {
           el.dMgrsPos.textContent = "--";
           el.gpsCta.classList.toggle("hidden", state.ctaDismissed);
           el.gpsDot.className = "dot " + (g.status === "init" ? "warn" : "");
-          el.gpsSummary.textContent = g.status === "init" ? "GPS: otsin..." : (g.status === "error" ? "GPS: viga" : "GPS: ootel");
+          el.gpsSummary.textContent = g.status === "init" ? "GPS: searching..." : (g.status === "error" ? "GPS: error" : "GPS: idle");
           el.dAcc.textContent = "--";
           el.dSpdHdg.textContent = "--";
-          el.gpsCtaText.textContent = g.errorText || "Vajuta «KÄIVITA GPS» (õues) või «VÕRGU-GPS» (siseruumides).";
+          el.gpsCtaText.textContent = g.errorText || "Tap «START GPS» (outdoors) or «NET GPS» (indoors).";
         }
       }
 
@@ -5022,14 +5022,14 @@
         el.clearBtn.style.display = "inline-block";
 
         const mgrsLabel = dest.isMgrs ? dest.name : latLonToMGRS(dest.lat, dest.lon);
-        addLog(`Sihtkoht: ${dest.name}${dest.isMgrs ? "" : " (" + mgrsLabel + ")"}`);
+        addLog(`Destination: ${dest.name}${dest.isMgrs ? "" : " (" + mgrsLabel + ")"}`);
         updateGpsUI();
 
         if (!hasValidGps()) {
           el.turnDist.textContent = "GPS?";
           el.turnDist.className = "turn-dist";
-          el.turnDesc.textContent = dest.isMgrs ? "MGRS sihtkoht lukustatud" : "Sihtkoht lukustatud";
-          el.turnStreet.textContent = `${dest.name} — käivita GPS`;
+          el.turnDesc.textContent = dest.isMgrs ? "MGRS destination set" : "Destination set";
+          el.turnStreet.textContent = `${dest.name} — start GPS`;
           state.ctaDismissed = false;
           updateGpsUI();
         } else {
@@ -5320,20 +5320,20 @@
           const parsed = parseMGRS(q);
           if (parsed.error) {
             if (!isAutocomplete) {
-              el.results.innerHTML = `<div class="result-item"><strong>MGRS viga</strong><small>${escapeHtml(parsed.error)}</small></div>`;
+              el.results.innerHTML = `<div class="result-item"><strong>MGRS error</strong><small>${escapeHtml(parsed.error)}</small></div>`;
               el.results.classList.add("open");
-              addLog(`MGRS viga: ${parsed.error}`);
+              addLog(`MGRS error: ${parsed.error}`);
             }
             return;
           }
           if (isAutocomplete) {
             renderSearchResults([{
               lat: parsed.lat, lon: parsed.lon,
-              title: parsed.mgrs, sub: "MGRS koordinaat", fullAddress: parsed.mgrs, isMgrs: true
+              title: parsed.mgrs, sub: "MGRS coordinate", fullAddress: parsed.mgrs, isMgrs: true
             }]);
             return;
           }
-          addLog(`MGRS sihtkoht: ${parsed.mgrs}`);
+          addLog(`MGRS destination: ${parsed.mgrs}`);
           setDestination({ lat: parsed.lat, lon: parsed.lon, name: parsed.mgrs, isMgrs: true });
           return;
         }
@@ -5355,11 +5355,11 @@
 
         if (!isAutocomplete) {
           el.searchBtn.disabled = true;
-          el.results.innerHTML = `<div class="result-item">Otsin «${escapeHtml(q)}»...</div>`;
+          el.results.innerHTML = `<div class="result-item">Searching «${escapeHtml(q)}»...</div>`;
           el.results.classList.add("open");
-          addLog(`Otsin: ${q}`);
+          addLog(`Searching: ${q}`);
         } else if (!el.results.classList.contains("open")) {
-          el.results.innerHTML = `<div class="result-item">Otsin aadresse...</div>`;
+          el.results.innerHTML = `<div class="result-item">Searching addresses...</div>`;
           el.results.classList.add("open");
         }
 
@@ -5389,7 +5389,7 @@
         }
 
         if (items.length === 0) {
-          renderSearchResults([], isAutocomplete ? "" : "Aadressi ei leitud. Täpsusta tänava nime või linna.");
+          renderSearchResults([], isAutocomplete ? "" : "Address not found. Try refining the street or city name.");
           return;
         }
 
@@ -5448,10 +5448,10 @@
         if (!el.wpBtn) return;
         const activeCount = getActiveWaypoints().length;
         if (activeCount > 0) {
-          el.wpBtn.textContent = `PEATUS (${activeCount})`;
+          el.wpBtn.textContent = `STOPS (${activeCount})`;
           el.wpBtn.classList.add("has-wp");
         } else {
-          el.wpBtn.textContent = "+ PEATUS";
+          el.wpBtn.textContent = "+ STOP";
           el.wpBtn.classList.remove("has-wp");
         }
       }
@@ -5461,14 +5461,14 @@
         if (el.wpPickBanner) el.wpPickBanner.classList.toggle("show", state.pickingWaypoint);
         if (state.pickingWaypoint) {
           if (el.wpModal) el.wpModal.classList.remove("open");
-          showToast("Puuduta kaardil vahepeatuse asukohta", 2400);
+          showToast("Tap a waypoint location on the map", 2400);
         }
       }
 
       function renderWaypointModal() {
         if (!el.wpList) return;
         if (!state.waypoints.length) {
-          el.wpList.innerHTML = `<div class="poi-list-empty">Vahepeatusi pole lisatud.${state.destination ? " Sihtkoht: " + escapeHtml(state.destination.name) : ""}</div>`;
+          el.wpList.innerHTML = `<div class="poi-list-empty">No waypoints added.${state.destination ? " Destination: " + escapeHtml(state.destination.name) : ""}</div>`;
           return;
         }
         el.wpList.innerHTML = "";
@@ -5479,9 +5479,9 @@
             `<span class="wp-num">${idx + 1}</span>` +
             `<span class="wp-item-name" title="${escapeHtml(wp.name)}">${escapeHtml(wp.name)}</span>` +
             `<div class="wp-item-btns">` +
-            `<button type="button" class="wp-mini-btn" data-act="up" title="Üles">↑</button>` +
-            `<button type="button" class="wp-mini-btn" data-act="down" title="Alla">↓</button>` +
-            `<button type="button" class="wp-mini-btn" data-act="del" title="Eemalda">✕</button>` +
+            `<button type="button" class="wp-mini-btn" data-act="up" title="Move up">↑</button>` +
+            `<button type="button" class="wp-mini-btn" data-act="down" title="Move down">↓</button>` +
+            `<button type="button" class="wp-mini-btn" data-act="del" title="Remove">✕</button>` +
             `</div>`;
           row.querySelector('[data-act="up"]').addEventListener("click", () => {
             if (idx === 0) return;
@@ -5517,14 +5517,14 @@
           destRow.className = "wp-item";
           destRow.innerHTML =
             `<span class="wp-num" style="background:var(--ok);">◎</span>` +
-            `<span class="wp-item-name">Lõpp: ${escapeHtml(state.destination.name)}</span>`;
+            `<span class="wp-item-name">Finish: ${escapeHtml(state.destination.name)}</span>`;
           el.wpList.appendChild(destRow);
         }
       }
 
       async function reverseGeocodeLabel(lat, lon) {
         try {
-          const url = `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&accept-language=et&lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`;
+          const url = `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&accept-language=en&lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`;
           const res = await fetchWithTimeout(url, { method: "GET" }, 3500);
           if (!res.ok) return null;
           const data = await res.json();
@@ -5543,18 +5543,18 @@
           id: `wp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           lat: c.lat,
           lon: c.lon,
-          name: wp.name || `Vahepeatus ${state.waypoints.length + 1}`,
+          name: wp.name || `Stop ${state.waypoints.length + 1}`,
           passed: false
         };
         state.waypoints.push(item);
         updateWaypointBadge();
         renderWaypointModal();
-        addLog(`Vahepeatus lisatud: ${item.name}`);
-        showToast(`Vahepeatus ${state.waypoints.length}: ${item.name}`, 2400);
+        addLog(`Waypoint added: ${item.name}`);
+        showToast(`Stop ${state.waypoints.length}: ${item.name}`, 2400);
         if (state.destination && hasValidGps()) {
           calculateRoute({ isAutoReroute: false, preferHeading: false });
         } else if (!state.destination) {
-          showToast("Vali nüüd ka lõpp-sihtkoht!", 2600);
+          showToast("Now select a final destination!", 2600);
         }
         state.needsRedraw = true;
         return item;
@@ -5841,7 +5841,7 @@
             data.alternates.forEach((a) => { if (a && a.trip) trips.push(a.trip); });
           }
           const built = trips.map(buildRouteFromValhallaTrip).filter(Boolean);
-          if (!built.length) throw new Error("Valhalla tühi marsruut");
+          if (!built.length) throw new Error("Valhalla empty route");
           return pickBestCandidate(built, profile);
         };
 
@@ -5869,10 +5869,10 @@
           if (!res.ok) throw new Error(`OSRM HTTP ${res.status}`);
           const data = await res.json();
           if (data.code !== "Ok" || !data.routes || !data.routes.length) {
-            throw new Error("Teekonda ei leitud.");
+            throw new Error("No route found.");
           }
           const built = data.routes.map(buildRouteFromOsrmRoute).filter(Boolean);
-          if (!built.length) throw new Error("Tühi teekond.");
+          if (!built.length) throw new Error("Empty route.");
           return pickBestCandidate(built, profile);
         };
 
@@ -5912,20 +5912,20 @@
         if (isAutoReroute) {
           state.lastAutoRerouteMs = Date.now();
           state.lastAutoReroutePos = { lat: start.lat, lon: start.lon };
-          el.turnDesc.textContent = "Arvutan uut teed...";
+          el.turnDesc.textContent = "Recalculating route...";
           el.turnStreet.textContent = startHeading !== null
-            ? `Sõidusuunas ${Math.round(startHeading)}° (${profMeta.label})`
+            ? `Heading ${Math.round(startHeading)}° (${profMeta.label})`
             : `${profMeta.label}: ${state.destination.name}`;
-          showToast(`Arvutan uut marsruuti (${profMeta.label})...`, 2200);
+          showToast(`Recalculating route (${profMeta.label})...`, 2200);
         } else {
           el.turnDist.textContent = "...";
-          el.turnDesc.textContent = `Arvutan (${profMeta.label})`;
+          el.turnDesc.textContent = `Calculating (${profMeta.label})`;
           el.turnStreet.textContent = activeWps.length
-            ? `${activeWps.length} vahepeatust -> ${state.destination.name}`
+            ? `${activeWps.length} stop${activeWps.length === 1 ? "" : "s"} -> ${state.destination.name}`
             : state.destination.name;
           el.offrouteBanner.classList.remove("show");
         }
-        addLog(`Marsruut (${profMeta.label}${activeWps.length ? ", +" + activeWps.length + " peatust" : ""}${startHeading !== null ? ", suund " + Math.round(startHeading) + "°" : ""})`);
+        addLog(`Route (${profMeta.label}${activeWps.length ? ", +" + activeWps.length + " stops" : ""}${startHeading !== null ? ", hdg " + Math.round(startHeading) + "°" : ""})`);
 
         try {
           let built = null;
@@ -5933,21 +5933,21 @@
             try {
               built = await fetchRouteFromValhalla(points, profile, startHeading);
             } catch (vErr) {
-              addLog(`Valhalla varu -> OSRM (${vErr.message})`);
+              addLog(`Valhalla fallback -> OSRM (${vErr.message})`);
               built = await fetchRouteFromOsrm(points, profile, startHeading);
             }
           } else {
             try {
               built = await fetchRouteFromOsrm(points, profile, startHeading);
             } catch (oErr) {
-              addLog(`OSRM varu -> Valhalla (${oErr.message})`);
+              addLog(`OSRM fallback -> Valhalla (${oErr.message})`);
               built = await fetchRouteFromValhalla(points, profile, startHeading);
             }
           }
 
           if (mySeq !== state.routeReqSeq) return;
           state.routingInFlight = false;
-          if (!built || built.coords.length < 2) throw new Error("Teekonda ei leitud.");
+          if (!built || built.coords.length < 2) throw new Error("No route found.");
 
           state.route = built;
           updatePrecipUI();
@@ -5966,9 +5966,9 @@
           state.gps.blendStartMs = 0;
 
           const extraInfo = profile === "gravel" && built.roughPct > 0
-            ? ` · ~${built.roughPct}% pinnas`
-            : (profile === "curvy" && built.curviness > 0 ? ` · kurvikus ${Math.round(built.curviness)}°/km` : "");
-          addLog(`Marsruut OK (${built.engine}/${profMeta.label}): ${formatDistance(built.totalDistance)}${extraInfo}`);
+            ? ` · ~${built.roughPct}% unpaved`
+            : (profile === "curvy" && built.curviness > 0 ? ` · curviness ${Math.round(built.curviness)}°/km` : "");
+          addLog(`Route OK (${built.engine}/${profMeta.label}): ${formatDistance(built.totalDistance)}${extraInfo}`);
           if (isAutoReroute || profile !== "direct" || activeWps.length > 0) {
             showToast(`${profMeta.label}: ${formatDistance(built.totalDistance)}${extraInfo}`, 2600);
           }
@@ -5979,11 +5979,11 @@
         } catch (e) {
           if (mySeq !== state.routeReqSeq) return;
           state.routingInFlight = false;
-          addLog(`Marsruudi viga: ${e.message}`);
+          addLog(`Route error: ${e.message}`);
           if (!isAutoReroute || !state.route) {
             el.turnDist.textContent = "!";
-            el.turnDesc.textContent = "Teekonda ei saanud arvutada";
-            el.turnStreet.textContent = "Proovi uuesti või kasuta KOMPASS vaadet";
+            el.turnDesc.textContent = "Could not calculate route";
+            el.turnStreet.textContent = "Try again or switch to COMPASS mode";
           } else {
             el.offrouteBanner.classList.add("show");
           }
@@ -6026,13 +6026,13 @@
         if (state.offRoute) {
           el.turnDist.textContent = state.routingInFlight ? "..." : formatDistance(proj.distM);
           el.turnDist.className = "turn-dist offroute";
-          el.turnDesc.textContent = state.routingInFlight ? "Arvutan uut teed..." : "Teekonnalt kõrval";
-          el.turnStreet.textContent = state.routingInFlight ? "Uus marsruut sõidusuunas" : "Automaatne ümberarvutus";
+          el.turnDesc.textContent = state.routingInFlight ? "Recalculating route..." : "Off route";
+          el.turnStreet.textContent = state.routingInFlight ? "New route along heading" : "Auto-rerouting";
           renderManeuverIcon("offroute");
         } else if (directToDest < 30 || (step.type === "arrive" && distToTurn < 35 && directToDest < 60)) {
-          el.turnDist.textContent = "KOHAL";
+          el.turnDist.textContent = "ARRIVED";
           el.turnDist.className = "turn-dist soon";
-          el.turnDesc.textContent = "Oled sihtkohas";
+          el.turnDesc.textContent = "You have arrived";
           el.turnStreet.textContent = state.destination.name;
           renderManeuverIcon("arrive");
           if (!state.announcedPrompts.has("arrived")) {
@@ -6067,8 +6067,8 @@
           state.distToNextTurnM = null;
           state.lastRemSec = null;
           updateClockUI();
-          el.turnDesc.textContent = state.mode === "compass" ? "Kompassirežiim (ootan GPS-i)" : "Teekonnarežiim (ootan GPS-i)";
-          el.turnStreet.textContent = state.destination ? `Sihtkoht: ${state.destination.name}` : "Käivita GPS, otsi koht või hoia sõrme kaardil";
+          el.turnDesc.textContent = state.mode === "compass" ? "Compass mode (waiting for GPS)" : "Route mode (waiting for GPS)";
+          el.turnStreet.textContent = state.destination ? `Destination: ${state.destination.name}` : "Start GPS, search a place, or long-press the map";
           renderManeuverIcon(state.mode === "compass" ? "compass" : "straight");
           return;
         }
@@ -6084,8 +6084,8 @@
             if (distanceMeters(pos, wp) <= 90) {
               wp.passed = true;
               changedWp = true;
-              addLog(`Vahepeatus läbitud: ${wp.name}`);
-              showToast(`Vahepeatus läbitud: ${wp.name}`, 2200);
+              addLog(`Waypoint passed: ${wp.name}`);
+              showToast(`Waypoint passed: ${wp.name}`, 2200);
             } else {
               break;
             }
@@ -6102,8 +6102,8 @@
           el.offrouteBanner.classList.remove("show");
           if (!state.destination) {
             el.turnDist.textContent = "--";
-            el.turnDesc.textContent = "Kompassirežiim";
-            el.turnStreet.textContent = "Sisesta sihtkoht vaates TEEKOND";
+            el.turnDesc.textContent = "Compass mode";
+            el.turnStreet.textContent = "Enter a destination in ROUTE mode";
             el.remDistVal.textContent = "--";
             el.etaVal.textContent = "--";
             updateClockUI();
@@ -6114,12 +6114,12 @@
           const brg = bearingDegrees(pos, state.destination);
           el.turnDist.textContent = formatDistance(d);
           el.turnDist.className = "turn-dist" + (d < 150 ? " soon" : "");
-          el.turnDesc.textContent = `Otsesuund ${Math.round(brg)}°`;
+          el.turnDesc.textContent = `Direct bearing ${Math.round(brg)}°`;
           el.turnStreet.textContent = state.destination.isMgrs
             ? `MGRS ${state.destination.name}`
             : state.destination.name;
           el.remDistVal.textContent = formatDistance(d);
-          el.etaVal.textContent = "OTSE";
+          el.etaVal.textContent = "DIRECT";
           updateClockUI();
           renderManeuverIcon("compass");
           return;
@@ -6181,16 +6181,16 @@
       }
 
       function translateManeuver(s) {
-        if (s.type === "arrive") return "Sihtkoht ees";
-        if (s.type === "roundabout" || s.type === "rotary") return s.exit ? `Ringteelt ${s.exit}. mahasõit` : "Ringteelt maha";
-        if (s.modifier === "uturn") return "Tagasipööre";
-        if (s.modifier === "sharp left") return "Järsk pööre vasakule";
-        if (s.modifier === "sharp right") return "Järsk pööre paremale";
-        if (s.modifier === "left") return "Pööra vasakule";
-        if (s.modifier === "right") return "Pööra paremale";
-        if (s.modifier === "slight left") return "Hoia vasakule";
-        if (s.modifier === "slight right") return "Hoia paremale";
-        return "Sõida otse";
+        if (s.type === "arrive") return "Destination ahead";
+        if (s.type === "roundabout" || s.type === "rotary") return s.exit ? `Roundabout exit ${s.exit}` : "Exit roundabout";
+        if (s.modifier === "uturn") return "Make a U-turn";
+        if (s.modifier === "sharp left") return "Sharp left";
+        if (s.modifier === "sharp right") return "Sharp right";
+        if (s.modifier === "left") return "Turn left";
+        if (s.modifier === "right") return "Turn right";
+        if (s.modifier === "slight left") return "Keep left";
+        if (s.modifier === "slight right") return "Keep right";
+        return "Go straight";
       }
 
       function getIconKey(s) {
@@ -6943,8 +6943,8 @@
         const hdgRad = toRad(hdgDeg);
 
         const hdgTxt = state.followGps
-          ? `Suund: ${Math.round(hdgDeg)}° (${hdgInfo.source})`
-          : `Vaba vaade · ${Math.round(hdgDeg)}°`;
+          ? `Heading: ${Math.round(hdgDeg)}° (${hdgInfo.source})`
+          : `Free view · ${Math.round(hdgDeg)}°`;
         if (hdgTxt !== state.lastHeadingText) {
           state.lastHeadingText = hdgTxt;
           el.headingBadge.textContent = hdgTxt;
@@ -8016,7 +8016,7 @@
           ctx.font = "700 12px system-ui, sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText("Sisesta teekond vaates TEEKOND", cx, Math.min(h - 24, cy + radiusPx * 0.45));
+          ctx.fillText("Enter a destination in ROUTE mode", cx, Math.min(h - 24, cy + radiusPx * 0.45));
         }
 
         // J) PIKA VAJUTUSE TÄITUV LAADIMISRÕNGAS SÕRME ÜMBER
@@ -8029,7 +8029,7 @@
           if (!pt) return;
           setWaypointPickMode(false);
           playShortConfirmBeep();
-          const fallbackName = `Vahepeatus ${state.waypoints.length + 1}`;
+          const fallbackName = `Stop ${state.waypoints.length + 1}`;
           const added = addWaypoint({ lat: pt.lat, lon: pt.lon, name: fallbackName });
           if (added) {
             reverseGeocodeLabel(pt.lat, pt.lon).then((addr) => {
@@ -8413,17 +8413,17 @@
         el.wakeBtn.classList.toggle("active", active);
         el.wakeBtn.setAttribute("aria-pressed", active ? "true" : "false");
         el.wakeBtn.title = active
-          ? "Ekraan hoitakse ärkvel (puuduta väljalülitamiseks)"
-          : "Hoia ekraan ärkvel";
+          ? "Screen kept awake (tap to turn off)"
+          : "Keep screen awake";
       }
 
       async function requestScreenWakeLock(silent) {
         if (!("wakeLock" in navigator) || !navigator.wakeLock || typeof navigator.wakeLock.request !== "function") {
           state.wakeDesired = false;
           updateWakeBtnUI();
-          addLog("Wake Lock API puudub");
+          addLog("Wake Lock API unavailable");
           if (!silent) {
-            showToast("See brauser ei toeta ekraani ärkvel hoidmist", 2800);
+            showToast("This browser does not support Screen Wake Lock", 2800);
           }
           return false;
         }
@@ -8445,12 +8445,12 @@
               state.wakeLock = null;
             }
             updateWakeBtnUI();
-            addLog("Ekraanilukk vabastati");
+            addLog("Wake lock released");
           });
           updateWakeBtnUI();
-          addLog(silent ? "Ekraanilukk taastati" : "Ekraanilukk aktiveeriti");
+          addLog(silent ? "Wake lock restored" : "Wake lock enabled");
           if (!silent) {
-            showToast("Ekraan hoitakse ärkvel", 1800);
+            showToast("Screen kept awake", 1800);
           }
           return true;
         } catch (e) {
@@ -8458,15 +8458,15 @@
           updateWakeBtnUI();
           const errName = e && e.name ? e.name : "";
           const errMsg = e && e.message ? e.message : String(e);
-          addLog("Wake Lock viga: " + (errName ? errName + ": " : "") + errMsg);
+          addLog("Wake Lock error: " + (errName ? errName + ": " : "") + errMsg);
           if (!silent) {
             state.wakeDesired = false;
             if (!window.isSecureContext) {
-              showToast("ÄRKVEL vajab turvalist HTTPS-ühendust", 3000);
+              showToast("AWAKE requires a secure HTTPS connection", 3000);
             } else if (errName === "NotAllowedError") {
-              showToast("Ekraanilukk keelati (kontrolli akusäästurežiimi)", 3000);
+              showToast("Wake lock blocked (check Low Power Mode)", 3000);
             } else {
-              showToast("Ekraaniluku viga: " + errMsg, 2600);
+              showToast("Wake lock error: " + errMsg, 2600);
             }
           }
           return false;
@@ -8482,7 +8482,7 @@
         }
         updateWakeBtnUI();
         if (!silent) {
-          showToast("Ekraan: tavaline unerežiim", 1800);
+          showToast("Screen: normal sleep", 1800);
         }
       }
 
@@ -8574,7 +8574,7 @@
         const txt = latLonToMGRS(pt.lat, pt.lon);
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(txt).then(() => {
-            el.mgrsLive.textContent = "KOPEERITUD: " + txt;
+            el.mgrsLive.textContent = "COPIED: " + txt;
             setTimeout(updateMgrsBar, 1500);
           }).catch(() => {});
         }
@@ -8582,8 +8582,8 @@
 
       function toggleAutoZoomByUser() {
         setAutoZoomMode(!state.autoZoom, true);
-        addLog("Automaatne suum: " + (state.autoZoom ? "SEES" : "VÄLJAS"));
-        showToast(state.autoZoom ? "Automaatne suum: SEES" : "Suum: KÄSI", 1800);
+        addLog("Auto zoom: " + (state.autoZoom ? "ON" : "OFF"));
+        showToast(state.autoZoom ? "Auto zoom: ON" : "Zoom: MANUAL", 1800);
       }
 
       el.autoZoomBtn.addEventListener("click", toggleAutoZoomByUser);
@@ -8591,10 +8591,10 @@
 
       el.orientBtn.addEventListener("click", () => {
         const order = ["heading", "gps_only", "north"];
-        const labels = { heading: "SUUND ÜLES", gps_only: "AINULT GPS", north: "PÕHI ÜLES" };
+        const labels = { heading: "HEADING UP", gps_only: "GPS ONLY", north: "NORTH UP" };
         state.orientMode = order[(order.indexOf(state.orientMode) + 1) % order.length];
         el.orientBtn.textContent = labels[state.orientMode];
-        addLog("Kaardi orientatsioon: " + labels[state.orientMode]);
+        addLog("Map orientation: " + labels[state.orientMode]);
         state.needsRedraw = true;
       });
 
@@ -8602,7 +8602,7 @@
         state.view3d = Boolean(enabled);
         if (instant) state.pitchFactor = state.view3d ? 1 : 0;
         if (el.view3dBtn) {
-          el.view3dBtn.textContent = state.view3d ? "VAADE: 3D" : "VAADE: 2D";
+          el.view3dBtn.textContent = state.view3d ? "VIEW: 3D" : "VIEW: 2D";
           el.view3dBtn.classList.toggle("active", state.view3d);
         }
         if (saveToStorage) {
@@ -8613,8 +8613,8 @@
 
       el.view3dBtn.addEventListener("click", () => {
         applyView3dMode(!state.view3d, true, false);
-        addLog("Kaardi vaade: " + (state.view3d ? "3D perspektiiv" : "2D pealtvaade"));
-        showToast(state.view3d ? "Vaade: 3D perspektiiv" : "Vaade: 2D pealtvaade", 1800);
+        addLog("Map view: " + (state.view3d ? "3D perspective" : "2D top-down"));
+        showToast(state.view3d ? "View: 3D perspective" : "View: 2D top-down", 1800);
       });
 
       el.baseMapBtn.addEventListener("click", () => {
@@ -8622,7 +8622,7 @@
         const nextId = BASE_MAP_ORDER[(curIdx + 1) % BASE_MAP_ORDER.length];
         applyBaseMapMode(nextId, true);
         const cfg = getActiveBaseMap();
-        addLog(`Aluskaart: ${cfg.label}`);
+        addLog(`Base map: ${cfg.label}`);
         showToast(cfg.shortStatus, 1800);
       });
 
@@ -8667,9 +8667,9 @@
           const prof = btn.getAttribute("data-profile");
           const meta = ROUTE_PROFILES[prof] || ROUTE_PROFILES.direct;
           applyRouteProfile(prof, true, true);
-          addLog(`Marsruudi valik: ${meta.label} (${meta.desc})`);
+          addLog(`Route profile: ${meta.label} (${meta.desc})`);
           if (!state.destination) {
-            showToast(`Marsruut: ${meta.label} (${meta.desc})`, 2000);
+            showToast(`Route: ${meta.label} (${meta.desc})`, 2000);
           }
         });
       });
@@ -8691,7 +8691,7 @@
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "result-item";
-            btn.innerHTML = `<strong>${escapeHtml(parsed.mgrs)}</strong><small>MGRS vahepeatus</small>`;
+            btn.innerHTML = `<strong>${escapeHtml(parsed.mgrs)}</strong><small>MGRS waypoint</small>`;
             btn.addEventListener("click", () => {
               el.wpSearchInput.value = "";
               el.wpSearchResults.classList.remove("open");
@@ -8706,7 +8706,7 @@
         const renderWpChoices = (items) => {
           if (!items || !items.length) {
             if (!isAutocomplete) {
-              el.wpSearchResults.innerHTML = `<div class="result-item">Aadressi ei leitud.</div>`;
+              el.wpSearchResults.innerHTML = `<div class="result-item">Address not found.</div>`;
               el.wpSearchResults.classList.add("open");
             } else {
               el.wpSearchResults.classList.remove("open");
@@ -8742,7 +8742,7 @@
         const signal = ctrl ? ctrl.signal : undefined;
 
         if (!el.wpSearchResults.classList.contains("open")) {
-          el.wpSearchResults.innerHTML = `<div class="result-item">Otsin aadresse...</div>`;
+          el.wpSearchResults.innerHTML = `<div class="result-item">Searching addresses...</div>`;
           el.wpSearchResults.classList.add("open");
         }
 
@@ -8839,9 +8839,9 @@
       el.recalcBtn.addEventListener("click", () => calculateRoute({ isAutoReroute: false, preferHeading: true }));
       el.modeBtn.addEventListener("click", () => {
         state.mode = state.mode === "route" ? "compass" : "route";
-        el.modeBtn.textContent = state.mode === "route" ? "TEEKOND" : "KOMPASS";
+        el.modeBtn.textContent = state.mode === "route" ? "ROUTE" : "COMPASS";
         if (state.mode === "compass") {
-          el.roadsStatus.textContent = "Kompass: põhitee + ristmikud";
+          el.roadsStatus.textContent = "Compass: route + junctions";
         } else if (!state.pois.activeCatId) {
           el.roadsStatus.textContent = getActiveBaseMap().shortStatus;
         }
@@ -8864,7 +8864,7 @@
       el.themeBtn.addEventListener("click", () => {
         state.dayMode = !state.dayMode;
         document.body.classList.toggle("day", state.dayMode);
-        el.themeBtn.textContent = state.dayMode ? "PÄEV" : "ÖÖ";
+        el.themeBtn.textContent = state.dayMode ? "DAY" : "NIGHT";
         state.needsRedraw = true;
       });
       el.soundBtn.addEventListener("click", () => {
@@ -8898,7 +8898,7 @@
         if (getActiveBaseMap().isVectorGraphic) {
           vectorTileCache.clear();
           state.needsRedraw = true;
-          addLog("Vektorkaardi puhver tühjendatud");
+          addLog("Vector map cache cleared");
         } else {
           fetchNearbyRoads(true);
         }
@@ -8907,11 +8907,11 @@
         if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
           DeviceOrientationEvent.requestPermission().then((r) => {
             if (r === "granted") initCompassListener();
-            addLog("Kompassi luba: " + r);
-          }).catch((e) => addLog("Kompassi viga: " + e.message));
+            addLog("Compass permission: " + r);
+          }).catch((e) => addLog("Compass error: " + e.message));
         } else {
           initCompassListener();
-          addLog("Kompassi kuulaja aktiivne");
+          addLog("Compass listener active");
         }
       });
       function setSearchPanelOpen(open, saveToStorage) {
@@ -8920,7 +8920,7 @@
         if (el.searchToggleBtn) {
           el.searchToggleBtn.classList.toggle("accent-active", isOpen);
           el.searchToggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-          el.searchToggleBtn.textContent = isOpen ? "PEIDA" : "OTSI";
+          el.searchToggleBtn.textContent = isOpen ? "HIDE" : "SEARCH";
         }
         if (!isOpen && el.results) el.results.classList.remove("open");
         if (saveToStorage) {
@@ -8938,7 +8938,7 @@
         if (el.mapControlsToggleBtn) {
           el.mapControlsToggleBtn.classList.toggle("accent", isOpen);
           el.mapControlsToggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-          el.mapControlsToggleBtn.textContent = isOpen ? "PEIDA ▾" : "SEADED ▴";
+          el.mapControlsToggleBtn.textContent = isOpen ? "HIDE ▾" : "MENU ▴";
         }
         if (saveToStorage) {
           try { localStorage.setItem("motonav_controls_open", isOpen ? "1" : "0"); } catch (_) {}
@@ -8955,7 +8955,7 @@
         if (el.landscapePanelBtn) {
           el.landscapePanelBtn.classList.toggle("accent", !isHidden);
           el.landscapePanelBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
-          el.landscapePanelBtn.textContent = isHidden ? "▶ OTSI" : "◀ PEIDA";
+          el.landscapePanelBtn.textContent = isHidden ? "▶ SEARCH" : "◀ HIDE";
         }
         if (saveToStorage) {
           try { localStorage.setItem("motonav_ls_panel_hidden", isHidden ? "1" : "0"); } catch (_) {}
@@ -8999,7 +8999,7 @@
         resetFailedTiles(false);
         initOpenFreeMapTileJson();
         if (isPrecipLayerVisible()) ensurePrecipMetadata(true);
-        addLog("Võrguühendus taastus — aluskaardid laetakse uuesti");
+        addLog("Network restored — reloading base maps");
       });
       async function reacquireWakeLockIfNeeded() {
         if (document.hidden || !state.wakeDesired || isWakeLockActive() || state.wakeBusy) return;
@@ -9023,7 +9023,7 @@
         reacquireWakeLockIfNeeded();
       });
 
-      addLog(`Käivitamine (${window.location.protocol}//${window.location.host || "kohalik"})`);
+      addLog(`Starting (${window.location.protocol}//${window.location.host || "local"})`);
       let savedBaseMap = "graphic";
       let savedView3d = false;
       let savedProfile = "direct";
