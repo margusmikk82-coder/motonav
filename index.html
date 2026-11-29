@@ -297,8 +297,14 @@
       display: flex; flex-direction: column; gap: 6px;
     }
     .map-controls-list.collapsed { display: none; }
+    .controls-toggle-row {
+      display: flex; align-items: center; gap: 6px;
+    }
     .controls-toggle {
       min-width: 92px; text-align: center;
+    }
+    .landscape-panel-btn {
+      display: none; text-align: center; white-space: nowrap;
     }
 
     .canvas-controls-right {
@@ -537,6 +543,7 @@
     /* ===================== LANDSCAPE (RÕHTPAIGUTUS: KAART KESKEL) ===================== */
     @media (orientation: landscape) and (min-width: 560px) {
       .app {
+        position: relative;
         max-width: none;
         width: 100%;
         padding-left: env(safe-area-inset-left, 0px);
@@ -547,6 +554,7 @@
       }
 
       .main { display: contents; }
+      .landscape-panel-btn { display: inline-flex; align-items: center; justify-content: center; }
 
       /* Vasak paneel: GPS/seaded, aadressiotsing, manöövri info, MGRS */
       .topbar {
@@ -631,6 +639,42 @@
         min-height: 0;
       }
 
+      /* PEIDETUD VASAK PANEEL RÕHTVAATES: MAKSIMAALNE KAARDIRUUM + PÖÖRDE INFO ÜLAL VASAKUS NURGAS */
+      body.landscape-panel-hidden .app {
+        grid-template-columns: 0px minmax(0, 1fr) clamp(98px, 14vw, 152px);
+      }
+      body.landscape-panel-hidden .topbar,
+      body.landscape-panel-hidden .search-wrap,
+      body.landscape-panel-hidden .mgrs-bar {
+        display: none;
+      }
+      body.landscape-panel-hidden .maneuver-box {
+        position: absolute;
+        top: 8px;
+        left: calc(env(safe-area-inset-left, 0px) + 8px);
+        width: auto;
+        max-width: min(310px, 48vw);
+        min-height: 0;
+        padding: 6px 10px;
+        border: 2px solid var(--border);
+        border-radius: 12px;
+        background: rgba(18, 18, 18, 0.88);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+        pointer-events: none;
+        z-index: 20;
+      }
+      body.day.landscape-panel-hidden .maneuver-box {
+        background: rgba(242, 242, 242, 0.93);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+      }
+      body.landscape-panel-hidden .canvas-overlay-top {
+        justify-content: flex-end;
+      }
+      body.landscape-panel-hidden .poi-toast {
+        top: auto;
+        bottom: 52px;
+      }
+
       /* Parem paneel: kiirus, jäänud vahemaa, aeg, kohalejõudmine, kell ja TEEKOND/KOMPASS lüliti */
       .bottombar {
         grid-column: 3;
@@ -671,6 +715,15 @@
       .badge { padding: 3px 7px; font-size: 11px; }
       .maneuver-icon { width: 40px; height: 40px; }
       .turn-dist { font-size: 23px; }
+      body.landscape-panel-hidden .maneuver-box {
+        top: 6px;
+        left: calc(env(safe-area-inset-left, 0px) + 6px);
+        max-width: min(265px, 46vw);
+        padding: 4px 8px;
+        gap: 6px;
+      }
+      body.landscape-panel-hidden .turn-desc { font-size: 13px; }
+      body.landscape-panel-hidden .turn-street { font-size: 11px; }
       .bottombar { gap: 3px; padding: 4px 5px; }
       .stat { padding: 2px 3px; border-radius: 8px; }
       .stat-val { font-size: 16px; }
@@ -767,7 +820,10 @@
             <button id="view3dBtn" class="map-chip" type="button">VAADE: 2D</button>
             <button id="baseMapBtn" class="map-chip" type="button">ALUS: GRAAFIKA</button>
           </div>
-          <button id="mapControlsToggleBtn" class="map-chip controls-toggle" type="button" aria-expanded="false">SEADED ▴</button>
+          <div class="controls-toggle-row">
+            <button id="mapControlsToggleBtn" class="map-chip controls-toggle" type="button" aria-expanded="false">SEADED ▴</button>
+            <button id="landscapePanelBtn" class="map-chip landscape-panel-btn" type="button" aria-expanded="false" title="Ava või peida vasak otsingupaneel">▶ OTSI</button>
+          </div>
         </div>
 
         <div id="offrouteBanner" class="offroute-banner">
@@ -908,6 +964,7 @@
         startGpsDirectBtn: $("startGpsDirectBtn"), startNetGpsBtn: $("startNetGpsBtn"),
         hideCtaBtn: $("hideCtaBtn"),
         mapControlsList: $("mapControlsList"), mapControlsToggleBtn: $("mapControlsToggleBtn"),
+        landscapePanelBtn: $("landscapePanelBtn"),
         poiMenuBtn: $("poiMenuBtn"), autoZoomBtn: $("autoZoomBtn"),
         orientBtn: $("orientBtn"), view3dBtn: $("view3dBtn"), baseMapBtn: $("baseMapBtn"), mapCredit: $("mapCredit"),
         offrouteBanner: $("offrouteBanner"), recalcBtn: $("recalcBtn"),
@@ -4950,6 +5007,7 @@
         el.results.classList.remove("open");
         el.searchInput.value = dest.name;
         setSearchPanelOpen(false, true);
+        if (isLandscapeViewport()) setLandscapePanelHidden(true, true);
         state.destination = dest;
         state.route = null;
         state.riderProj = null;
@@ -8887,6 +8945,24 @@
         }
       }
 
+      function isLandscapeViewport() {
+        return typeof window !== "undefined" && window.matchMedia && window.matchMedia("(orientation: landscape) and (min-width: 560px)").matches;
+      }
+
+      function setLandscapePanelHidden(hidden, saveToStorage) {
+        const isHidden = Boolean(hidden);
+        document.body.classList.toggle("landscape-panel-hidden", isHidden);
+        if (el.landscapePanelBtn) {
+          el.landscapePanelBtn.classList.toggle("accent", !isHidden);
+          el.landscapePanelBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
+          el.landscapePanelBtn.textContent = isHidden ? "▶ OTSI" : "◀ PEIDA";
+        }
+        if (saveToStorage) {
+          try { localStorage.setItem("motonav_ls_panel_hidden", isHidden ? "1" : "0"); } catch (_) {}
+        }
+        scheduleResizeCanvas();
+      }
+
       el.searchToggleBtn.addEventListener("click", () => {
         const currentlyOpen = el.searchWrap && !el.searchWrap.classList.contains("collapsed");
         setSearchPanelOpen(!currentlyOpen, true);
@@ -8894,6 +8970,13 @@
       el.mapControlsToggleBtn.addEventListener("click", () => {
         const currentlyOpen = el.mapControlsList && !el.mapControlsList.classList.contains("collapsed");
         setMapControlsOpen(!currentlyOpen, true);
+      });
+      el.landscapePanelBtn.addEventListener("click", () => {
+        const currentlyHidden = document.body.classList.contains("landscape-panel-hidden");
+        setLandscapePanelHidden(!currentlyHidden, true);
+        if (currentlyHidden && el.searchWrap && el.searchWrap.classList.contains("collapsed")) {
+          setSearchPanelOpen(true, true);
+        }
       });
 
       el.gpsPill.addEventListener("click", () => { updateGpsUI(); el.diagModal.classList.add("open"); });
@@ -8947,6 +9030,7 @@
       let savedSearchOpen = false;
       let savedControlsOpen = false;
       let savedPrecipOn = false;
+      let savedLsPanelHidden = true;
       try {
         const stored = localStorage.getItem("motonav_basemap_v2");
         if (stored === "hybrid") savedBaseMap = "osm";
@@ -8957,6 +9041,8 @@
         savedSearchOpen = localStorage.getItem("motonav_search_open") === "1";
         savedControlsOpen = localStorage.getItem("motonav_controls_open") === "1";
         savedPrecipOn = localStorage.getItem("motonav_precip_on") === "1";
+        const storedLs = localStorage.getItem("motonav_ls_panel_hidden");
+        if (storedLs !== null) savedLsPanelHidden = storedLs !== "0";
       } catch (_) {}
       state.precip.enabled = savedPrecipOn;
       applyBaseMapMode(savedBaseMap, false);
@@ -8964,6 +9050,7 @@
       applyRouteProfile(savedProfile, false, false);
       setSearchPanelOpen(savedSearchOpen, false);
       setMapControlsOpen(savedControlsOpen, false);
+      setLandscapePanelHidden(savedLsPanelHidden, false);
       updateWaypointBadge();
       updatePrecipUI();
       initOpenFreeMapTileJson();
