@@ -1111,6 +1111,7 @@
           accent: "#ffaa00", route: "#00e676", passed: "#555555",
           waterFill: "#0e4d92", waterStroke: "#2176d2", waterwayMajor: "#3395ff", waterwayMinor: "#1f7ae0",
           roadHighway: "#f2f6fa", roadMain: "#cfd8e3", roadMinor: "#9aa8b8", roadService: "#738291", roadTrack: "#5d6b7a", roadPath: "#52606e",
+          rail: "#a8b4c4", railHalo: "#000000",
           labelPlace: "#e8eef5", labelStreet: "#ffffff", labelHalo: "#000000",
           streetPillBg: "rgba(8, 12, 18, 0.84)", streetPillBorder: "rgba(255, 255, 255, 0.22)",
           cardBg: "rgba(0,0,0,0.88)"
@@ -1120,6 +1121,7 @@
           accent: "#d96b00", route: "#0066cc", passed: "#999999",
           waterFill: "#7ec4ff", waterStroke: "#3b8de0", waterwayMajor: "#1a73e8", waterwayMinor: "#3b8de0",
           roadHighway: "#111827", roadMain: "#2b3648", roadMinor: "#4b5563", roadService: "#6b7280", roadTrack: "#808b99", roadPath: "#94a0ad",
+          rail: "#374151", railHalo: "#ffffff",
           labelPlace: "#0f172a", labelStreet: "#0f172a", labelHalo: "#ffffff",
           streetPillBg: "rgba(255, 255, 255, 0.90)", streetPillBorder: "rgba(15, 23, 42, 0.22)",
           cardBg: "rgba(255,255,255,0.92)"
@@ -3943,6 +3945,7 @@
           waterwayMajor: [],
           waterwayMinor: [],
           roads: [[], [], [], [], []],
+          railways: [],
           streetLabels: [],
           placeLabels: []
         };
@@ -4045,6 +4048,13 @@
                   if (lines[li].length >= 4) target.push(lines[li]);
                 }
               } else if (layerName === "transportation" && geomType === 2) {
+                if (props.class === "rail") {
+                  const lines = mvtDecodeGeometry(buf, geomStart, geomEnd);
+                  for (let li = 0; li < lines.length; li++) {
+                    if (lines[li].length >= 4) result.railways.push(lines[li]);
+                  }
+                  continue;
+                }
                 const tier = mvtRoadTier(props.class);
                 if (tier < 0) continue;
                 const lines = mvtDecodeGeometry(buf, geomStart, geomEnd);
@@ -7905,6 +7915,10 @@
               { show: true,                       col: pal.roadMain,    w: 2.75 * roadScale, dash: [] },
               { show: true,                       col: pal.roadHighway, w: 3.75 * roadScale, dash: [] }
             ];
+            const showRailways = state.radarRadiusM <= 18000;
+            const railW = state.radarRadiusM <= 2500 ? 1.6 : 1.25;
+            const railTieW = state.radarRadiusM <= 2500 ? 5.2 : 3.8;
+            const railTieDash = state.radarRadiusM <= 2500 ? [1.6, 8.0] : [1.3, 6.5];
 
             if (!cam.is3d) {
               ctx.save();
@@ -8006,6 +8020,50 @@
                 ctx.setLineDash([]);
                 ctx.restore();
               }
+
+              // 2B) RAUDTEED (2D — KLASSIKALINE RÖÖBAS + LIIPRID)
+              if (showRailways) {
+                for (let ti = 0; ti < drawTiles.length; ti++) {
+                  const dt = drawTiles[ti];
+                  const d = dt.data;
+                  const rails = d.railways;
+                  if (!rails || !rails.length) continue;
+                  const s = dt.size / (d.extent || 4096);
+                  const ox = dt.drawX, oy = dt.drawY;
+
+                  ctx.save();
+                  ctx.beginPath();
+                  ctx.rect(dt.clipX - 0.5, dt.clipY - 0.5, dt.clipSize + 1, dt.clipSize + 1);
+                  ctx.clip();
+
+                  ctx.beginPath();
+                  for (let li = 0; li < rails.length; li++) {
+                    const pts = rails[li];
+                    ctx.moveTo(ox + pts[0] * s, oy + pts[1] * s);
+                    for (let pi = 2; pi < pts.length; pi += 2) {
+                      ctx.lineTo(ox + pts[pi] * s, oy + pts[pi + 1] * s);
+                    }
+                  }
+                  ctx.lineCap = "round";
+                  ctx.setLineDash([]);
+                  ctx.strokeStyle = pal.railHalo;
+                  ctx.lineWidth = railW + 1.8;
+                  ctx.stroke();
+
+                  ctx.strokeStyle = pal.rail;
+                  ctx.lineWidth = railW;
+                  ctx.stroke();
+
+                  ctx.lineCap = "butt";
+                  ctx.setLineDash(railTieDash);
+                  ctx.lineWidth = railTieW;
+                  ctx.stroke();
+
+                  ctx.setLineDash([]);
+                  ctx.lineCap = "round";
+                  ctx.restore();
+                }
+              }
               ctx.restore();
             } else {
               // 3D PERSPEKTIIV-VEKTORRENDERDAJA (OTSE EKRAANIKOORDINAATIDES, TERAV JA KIIRE)
@@ -8090,6 +8148,44 @@
                   ctx.stroke();
                 }
                 ctx.setLineDash([]);
+              }
+
+              // 2B) RAUDTEED (3D PERSPEKTIIVIS — RÖÖBAS + LIIPRID)
+              if (showRailways) {
+                for (let ti = 0; ti < drawTiles.length; ti++) {
+                  const dt = drawTiles[ti];
+                  const d = dt.data;
+                  const rails = d.railways;
+                  if (!rails || !rails.length) continue;
+                  const s = dt.size / (d.extent || 4096);
+                  const ox = dt.drawX, oy = dt.drawY;
+                  const a00 = s * cosH, a01 = s * sinH;
+                  const a10 = -s * sinH, a11 = s * cosH;
+                  const tx0 = ox * cosH + oy * sinH;
+                  const ty0 = -ox * sinH + oy * cosH;
+
+                  ctx.beginPath();
+                  for (let li = 0; li < rails.length; li++) {
+                    addClippedPolyline3D(ctx, rails[li], tx0, ty0, a00, a01, a10, a11, cam);
+                  }
+                  ctx.lineCap = "round";
+                  ctx.setLineDash([]);
+                  ctx.strokeStyle = pal.railHalo;
+                  ctx.lineWidth = railW + 1.6;
+                  ctx.stroke();
+
+                  ctx.strokeStyle = pal.rail;
+                  ctx.lineWidth = railW * 0.95;
+                  ctx.stroke();
+
+                  ctx.lineCap = "butt";
+                  ctx.setLineDash(railTieDash);
+                  ctx.lineWidth = railTieW * 0.9;
+                  ctx.stroke();
+
+                  ctx.setLineDash([]);
+                  ctx.lineCap = "round";
+                }
               }
             }
 
