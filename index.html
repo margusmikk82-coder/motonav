@@ -1570,6 +1570,26 @@
         return Math.round(Math.max(30, Math.min(2200, target)));
       }
 
+      function computeVectorRoadZoomMultiplier(radiusM) {
+        const r = Math.max(0, Number(radiusM) || 0);
+        if (r <= 30) return 3.0;
+        if (r <= 90) {
+          const t = (r - 30) / 60;
+          const s = t * t * (3 - 2 * t);
+          return 3.0 - s * 1.0; // 30 m -> 90 m: sujuvalt 3.0x -> 2.0x
+        }
+        if (r <= 140) {
+          const t = (r - 90) / 50;
+          return 2.0 - t * 0.1; // 91 m -> 140 m: ~2.0x (2.0x -> 1.9x)
+        }
+        if (r < 200) {
+          const t = (r - 140) / 60;
+          const s = t * t * (3 - 2 * t);
+          return 1.9 - s * 0.9; // 140 m -> 200 m: sujuvalt 1.9x -> 1.0x
+        }
+        return 1.0; // alates 200 m: muutmata (1.0x)
+      }
+
       function updateScaleBadge() {
         let rounded;
         if (state.radarRadiusM < 100) rounded = Math.round(state.radarRadiusM / 5) * 5;
@@ -6538,12 +6558,15 @@
             const streamW = Math.max(1.0, Math.min(2.2, pxPerM * 3));
             const showStreams = state.radarRadiusM <= 6000;
             const zoomScale = Math.max(0.65, Math.min(1.7, Math.sqrt(pxPerM * 1.45)));
+            const roadZoomMult = computeVectorRoadZoomMultiplier(state.radarRadiusM);
+            const roadScale = zoomScale * roadZoomMult;
+            const trackDashScale = 1 + (roadZoomMult - 1) * 0.65;
             const roadStyles = [
-              { show: state.radarRadiusM <= 2200, col: pal.roadTrack,   w: 1.15 * zoomScale, dash: [5, 4] },
-              { show: state.radarRadiusM <= 1200, col: pal.roadService, w: 1.35 * zoomScale, dash: [] },
-              { show: state.radarRadiusM <= 6500, col: pal.roadMinor,   w: 1.95 * zoomScale, dash: [] },
-              { show: true,                       col: pal.roadMain,    w: 2.75 * zoomScale, dash: [] },
-              { show: true,                       col: pal.roadHighway, w: 3.75 * zoomScale, dash: [] }
+              { show: state.radarRadiusM <= 2200, col: pal.roadTrack,   w: 1.15 * roadScale, dash: [5 * trackDashScale, 4 * trackDashScale] },
+              { show: state.radarRadiusM <= 1200, col: pal.roadService, w: 1.35 * roadScale, dash: [] },
+              { show: state.radarRadiusM <= 6500, col: pal.roadMinor,   w: 1.95 * roadScale, dash: [] },
+              { show: true,                       col: pal.roadMain,    w: 2.75 * roadScale, dash: [] },
+              { show: true,                       col: pal.roadHighway, w: 3.75 * roadScale, dash: [] }
             ];
 
             if (!cam.is3d) {
