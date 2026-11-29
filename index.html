@@ -2437,13 +2437,36 @@
           segEnd++;
         }
 
+        const mvHdg = (speedMps || 0) >= 2.2 ? getMovementHeadingDeg() : null;
+        const maxFreeFwdM = Math.max(40, (speedMps || 0) * 4.5);
+
         let best = null;
         let bestSegIdx = clampedHint;
+        let bestScore = Infinity;
         for (let i = segStart; i <= segEnd; i++) {
           const p = projectPointToSegment(pos, coords[i], coords[i + 1], cosLat);
-          if (!best || p.distM < best.distM - 0.05 || (Math.abs(p.distM - best.distM) <= 0.05 && i >= clampedHint)) {
+          const segLen = Math.max(0, cumDist[i + 1] - cumDist[i]);
+          const candAlongM = cumDist[i] + p.t * segLen;
+          const alongDelta = candAlongM - hintAlongM;
+
+          let penalty = 0;
+          if (alongDelta < -18) {
+            penalty += Math.min(45, (-alongDelta - 18) * 0.35);
+          } else if (alongDelta > maxFreeFwdM) {
+            // Väldi ringteedel ja tagasipööretel üle ringi otse väljasõidule hüppamist
+            penalty += Math.min(55, (alongDelta - maxFreeFwdM) * 0.32);
+          }
+          if (mvHdg !== null && segLen >= 2) {
+            const segBrg = bearingDegrees(coords[i], coords[i + 1]);
+            const angDiff = Math.abs(shortestAngleDelta(mvHdg, segBrg));
+            if (angDiff > 110) penalty += 24;
+          }
+
+          const score = p.distM + penalty;
+          if (!best || score < bestScore - 0.05 || (Math.abs(score - bestScore) <= 0.05 && i >= clampedHint)) {
             best = p;
             bestSegIdx = i;
+            bestScore = score;
           }
         }
 
@@ -6551,7 +6574,9 @@
 
       function translateManeuver(s) {
         if (s.type === "arrive") return "Destination ahead";
-        if (s.type === "roundabout" || s.type === "rotary") return s.exit ? `Roundabout exit ${s.exit}` : "Exit roundabout";
+        if (s.type === "roundabout" || s.type === "rotary" || s.type === "roundabout turn" || s.type === "exit roundabout") {
+          return s.exit ? `Roundabout exit ${s.exit}` : "Exit roundabout";
+        }
         if (s.modifier === "uturn") return "Make a U-turn";
         if (s.modifier === "sharp left") return "Sharp left";
         if (s.modifier === "sharp right") return "Sharp right";
@@ -6564,7 +6589,16 @@
 
       function getIconKey(s) {
         if (s.type === "arrive") return "arrive";
-        if (s.type === "roundabout" || s.type === "rotary") return "roundabout";
+        if (s.type === "roundabout" || s.type === "rotary" || s.type === "roundabout turn" || s.type === "exit roundabout") {
+          if (s.exit === 1) return "roundabout_1";
+          if (s.exit === 2) return "roundabout_2";
+          if (s.exit === 3) return "roundabout_3";
+          if (s.exit >= 4) return "roundabout_4";
+          if (s.modifier === "right" || s.modifier === "slight right" || s.modifier === "sharp right") return "roundabout_1";
+          if (s.modifier === "left" || s.modifier === "slight left" || s.modifier === "sharp left") return "roundabout_3";
+          if (s.modifier === "uturn") return "roundabout_4";
+          return "roundabout_2";
+        }
         if (s.modifier === "uturn") return "uturn";
         if (s.modifier === "left" || s.modifier === "sharp left") return "left";
         if (s.modifier === "right" || s.modifier === "sharp right") return "right";
@@ -6581,7 +6615,12 @@
           slight_left: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M38 54V36L20 14"/><path d="M20 30V14h16"/></svg>`,
           slight_right: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M26 54V36l18-22"/><path d="M28 14h16v16"/></svg>`,
           uturn: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M44 54V24a12 12 0 0 0-24 0v20"/><path d="M10 34l10 10 10-10"/></svg>`,
-          roundabout: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="12"/><path d="M32 56V46"/><path d="M32 22V10"/><path d="M24 18l8-8 8 8"/></svg>`,
+          // Parempoolse liikluse ringtee ikoonid (vastupäeva kaar paremalt poolt)
+          roundabout_1: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="12" opacity="0.28"/><path d="M32 56V46A12 12 0 0 0 44 34H55"/><path d="M47 26l8 8-8 8"/></svg>`,
+          roundabout_2: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="12" opacity="0.28"/><path d="M32 56V46A12 12 0 0 0 32 22V10"/><path d="M24 18l8-8 8 8"/></svg>`,
+          roundabout_3: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="12" opacity="0.28"/><path d="M32 56V46A12 12 0 1 0 20 34H9"/><path d="M17 26l-8 8 8 8"/></svg>`,
+          roundabout_4: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="12" opacity="0.28"/><path d="M32 56V46A12 12 0 1 0 20 34V52"/><path d="M13 45l7 7 7-7"/></svg>`,
+          roundabout: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="12" opacity="0.28"/><path d="M32 56V46A12 12 0 0 0 32 22V10"/><path d="M24 18l8-8 8 8"/></svg>`,
           arrive: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6"><path d="M32 54s16-14 16-28a16 16 0 1 0-32 0c0 14 16 28 16 28z"/><circle cx="32" cy="26" r="5" fill="currentColor"/></svg>`,
           compass: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6"><circle cx="32" cy="32" r="22"/><polygon points="32,14 40,36 32,31 24,36" fill="currentColor" stroke="none"/></svg>`,
           offroute: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="#ff3d57" stroke-width="7" stroke-linecap="round"><path d="M32 14v22"/><circle cx="32" cy="48" r="2.5" fill="#ff3d57"/></svg>`
@@ -6733,6 +6772,64 @@
           ctx.stroke();
         }
         ctx.setLineDash([]);
+      }
+
+      function drawRouteDirectionChevrons(ctx, rotPts, cam, pal, spacingPx) {
+        if (!rotPts || rotPts.length < 2) return;
+        const maxRy = cam.is3d ? cam.maxRy * 0.88 : cam.maxRy;
+        const minRy = cam.is3d ? cam.minRy * 0.65 : cam.minRy;
+        const stepPx = spacingPx || 68;
+        let carry = stepPx * 0.45;
+        let drawn = 0;
+
+        ctx.save();
+        ctx.strokeStyle = state.dayMode ? "rgba(255,255,255,0.92)" : "rgba(0,0,0,0.82)";
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        for (let i = 1; i < rotPts.length && drawn < 24; i++) {
+          let x0 = rotPts[i - 1].rx, y0 = rotPts[i - 1].ry;
+          let x1 = rotPts[i].rx, y1 = rotPts[i].ry;
+          if ((y0 > maxRy && y1 > maxRy) || (y0 < minRy && y1 < minRy)) continue;
+          if (cam.is3d) {
+            if (y0 > maxRy) {
+              const t = (maxRy - y0) / (y1 - y0);
+              x0 += (x1 - x0) * t; y0 = maxRy;
+            } else if (y1 > maxRy) {
+              const t = (maxRy - y0) / (y1 - y0);
+              x1 = x0 + (x1 - x0) * t; y1 = maxRy;
+            }
+          }
+          const p0 = cam.projectRot(x0, y0);
+          const p1 = cam.projectRot(x1, y1);
+          const dx = p1.sx - p0.sx;
+          const dy = p1.sy - p0.sy;
+          const segLen = Math.hypot(dx, dy);
+          if (segLen < 2) continue;
+
+          let d = carry;
+          while (d <= segLen && drawn < 24) {
+            const frac = d / segLen;
+            const sx = p0.sx + dx * frac;
+            const sy = p0.sy + dy * frac;
+            if (sx >= 16 && sx <= cam.w - 16 && sy >= 16 && sy <= cam.h - 16) {
+              const k = p0.k + (p1.k - p0.k) * frac;
+              const sz = Math.max(2.6, Math.min(4.6, 3.6 * k));
+              const ang = Math.atan2(dy, dx);
+              const ca = Math.cos(ang), sa = Math.sin(ang);
+              ctx.lineWidth = Math.max(1.5, Math.min(2.3, 1.9 * k));
+              ctx.beginPath();
+              ctx.moveTo(sx + (-sz * ca - sz * 0.85 * sa), sy + (-sz * sa + sz * 0.85 * ca));
+              ctx.lineTo(sx + sz * 0.65 * ca, sy + sz * 0.65 * sa);
+              ctx.lineTo(sx + (-sz * ca + sz * 0.85 * sa), sy + (-sz * sa - sz * 0.85 * ca));
+              ctx.stroke();
+              drawn++;
+            }
+            d += stepPx;
+          }
+          carry = d - segLen;
+        }
+        ctx.restore();
       }
 
       /* ===================== KOMPASSIVAATE PÖÖRDEPUNKTIDE HARUTEED ===================== */
@@ -8413,6 +8510,9 @@
             for (let i = splitSegIdx + 1; i < coords.length; i++) aheadPts.push(toRotXY(coords[i]));
             drawRoutePolyline(ctx, aheadPts, pal.bg, isMinimalCompass ? 11.5 : 10, [], cam);
             drawRoutePolyline(ctx, aheadPts, pal.route, isMinimalCompass ? 7.5 : 6.5, [], cam);
+            if (state.radarRadiusM <= 450) {
+              drawRouteDirectionChevrons(ctx, aheadPts, cam, pal, 68);
+            }
 
             if (state.destination) {
               const lastRoadPt = coords[coords.length - 1];
