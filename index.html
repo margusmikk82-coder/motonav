@@ -134,6 +134,30 @@
       border-color: var(--accent); color: var(--accent);
     }
 
+    .coord-row {
+      display: flex; gap: 6px; margin-top: 6px; align-items: stretch;
+    }
+    .coord-input {
+      flex: 1; min-width: 0; min-height: 38px; padding: 0 10px;
+      border-radius: 10px; border: 2px solid var(--border);
+      background: var(--bg); color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px; font-weight: 700; outline: none;
+    }
+    .coord-input:focus { border-color: var(--accent); }
+    .coord-input::placeholder { color: var(--muted); font-weight: 500; opacity: 0.78; }
+    .coord-select {
+      min-height: 38px; padding: 0 8px;
+      border-radius: 10px; border: 2px solid var(--border);
+      background: var(--surface-2); color: var(--text);
+      font-size: 12px; font-weight: 800; outline: none; cursor: pointer;
+      flex-shrink: 0;
+    }
+    .coord-select:focus { border-color: var(--accent); }
+    .coord-go-btn {
+      min-height: 38px; min-width: 50px; padding: 0 10px; font-size: 13px;
+    }
+
     .route-profile-row {
       display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
       margin-top: 6px;
@@ -590,6 +614,10 @@
       .search-wrap .icon-btn {
         min-width: 32px; min-height: 36px; padding: 0 5px; font-size: 11px;
       }
+      .coord-row { margin-top: 5px; gap: 4px; }
+      .coord-input { min-height: 32px; padding: 0 6px; font-size: 11px; }
+      .coord-select { min-height: 32px; padding: 0 4px; font-size: 10px; max-width: 82px; }
+      .search-wrap .coord-go-btn { min-height: 32px; min-width: 38px; padding: 0 6px; font-size: 11px; }
       .route-profile-row { margin-top: 5px; gap: 4px; }
       .profile-btn { min-height: 28px; padding: 0 3px; font-size: 10px; }
       .results {
@@ -752,6 +780,18 @@
         <button id="searchBtn" class="btn-primary" type="button">GO</button>
         <button id="wpBtn" class="icon-btn wp-btn" type="button" title="Add or edit waypoints">+ STOP</button>
         <button id="clearBtn" class="icon-btn" type="button" style="display:none;">✕</button>
+      </div>
+      <div class="coord-row">
+        <input id="coordInput" class="coord-input" type="text" placeholder="35V NF 24105 81230" autocomplete="off" spellcheck="false" aria-label="Coordinates" />
+        <select id="coordSysSelect" class="coord-select" aria-label="Coordinate system" title="Coordinate system">
+          <option value="mgrs">MGRS</option>
+          <option value="dd">WGS84 DD</option>
+          <option value="dm">WGS84 DDM</option>
+          <option value="dms">WGS84 DMS</option>
+          <option value="utm">UTM</option>
+          <option value="lest97">L-EST97</option>
+        </select>
+        <button id="coordGoBtn" class="btn-primary coord-go-btn" type="button" title="Navigate to coordinates">GO</button>
       </div>
       <div id="routeProfileRow" class="route-profile-row" role="group" aria-label="Route type">
         <button class="profile-btn active" data-profile="direct" type="button">DIRECT</button>
@@ -954,6 +994,7 @@
         searchToggleBtn: $("searchToggleBtn"), searchWrap: $("searchWrap"),
         wakeBtn: $("wakeBtn"), soundBtn: $("soundBtn"), themeBtn: $("themeBtn"),
         searchInput: $("searchInput"), searchBtn: $("searchBtn"), wpBtn: $("wpBtn"), clearBtn: $("clearBtn"),
+        coordInput: $("coordInput"), coordSysSelect: $("coordSysSelect"), coordGoBtn: $("coordGoBtn"),
         routeProfileRow: $("routeProfileRow"),
         results: $("results"), maneuverIcon: $("maneuverIcon"), turnDist: $("turnDist"),
         turnDesc: $("turnDesc"), turnStreet: $("turnStreet"),
@@ -1994,6 +2035,223 @@
           : `${zone}${band} ${colLetter}${rowLetter}`;
 
         return { lat: matched.lat, lon: matched.lon, mgrs: formatted, precisionM: scale };
+      }
+
+      const COORD_SYSTEMS = {
+        mgrs:   { label: "MGRS",      placeholder: "35V NF 24105 81230" },
+        dd:     { label: "WGS84 DD",  placeholder: "59.4370, 24.7536" },
+        dm:     { label: "WGS84 DDM", placeholder: "59°26.22'N 24°45.22'E" },
+        dms:    { label: "WGS84 DMS", placeholder: "59°26'13\"N 24°45'13\"E" },
+        utm:    { label: "UTM",       placeholder: "35V 372500 6591000" },
+        lest97: { label: "L-EST97",   placeholder: "6588778 542282" }
+      };
+
+      function normalizeCoordText(raw) {
+        return String(raw || "")
+          .trim()
+          .replace(/[′’‘`´]/g, "'")
+          .replace(/[″“”]/g, '"')
+          .replace(/[−–—]/g, "-");
+      }
+
+      function assignLatLonFromTwo(a, b) {
+        let latVal = a.val, lonVal = b.val;
+        const ha = a.hemi, hb = b.hemi;
+        if ((ha === "E" || ha === "W") && (hb === "N" || hb === "S")) {
+          latVal = b.val;
+          lonVal = a.val;
+        } else if ((ha === "N" || ha === "S") && (hb === "N" || hb === "S")) {
+          return { error: "Both values specify latitude (N/S)." };
+        } else if ((ha === "E" || ha === "W") && (hb === "E" || hb === "W")) {
+          return { error: "Both values specify longitude (E/W)." };
+        }
+        const pt = toValidCoord(latVal, lonVal);
+        if (!pt) return { error: "Coordinates out of valid range (lat ±90°, lon ±180°)." };
+        return pt;
+      }
+
+      function parseDecimalDegrees(raw) {
+        let s = normalizeCoordText(raw).toUpperCase();
+        // Kui koma on kasutusel kümnendkoma rollis (nt "59,4370; 24,7536" või "59,4370 24,7536")
+        if ((s.includes(";") || /\d,\d+\s+[-+NSEW]?\d/.test(s)) && !s.includes(".")) {
+          s = s.replace(/,/g, ".");
+        }
+        const re = /(?:([NSEW])\s*([+-]?\d+(?:\.\d+)?)\s*°?|([+-]?\d+(?:\.\d+)?)\s*°?\s*(?:([NSEW])(?![0-9+-]))?)/g;
+        const parts = [];
+        let m;
+        while ((m = re.exec(s)) !== null) {
+          const hemi = m[1] || m[4] || "";
+          let val = parseFloat(m[2] !== undefined ? m[2] : m[3]);
+          if (!Number.isFinite(val)) continue;
+          if (hemi === "S" || hemi === "W") val = -Math.abs(val);
+          parts.push({ val, hemi });
+        }
+        if (parts.length !== 2) {
+          return { error: "Invalid WGS84 DD format. Example: 59.4370, 24.7536" };
+        }
+        const pt = assignLatLonFromTwo(parts[0], parts[1]);
+        if (pt.error) return pt;
+        return { lat: pt.lat, lon: pt.lon, label: `${pt.lat.toFixed(5)}, ${pt.lon.toFixed(5)}` };
+      }
+
+      function parseDegDecMin(raw) {
+        const s = normalizeCoordText(raw).toUpperCase().replace(/(\d),(\d)/g, "$1.$2");
+        const re = /(?:([NSEW])\s*([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:'|M)?|([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:'|M)?\s*(?:([NSEW])(?![0-9+-]))?)/g;
+        const parts = [];
+        let m;
+        while ((m = re.exec(s)) !== null) {
+          const hemi = m[1] || m[6] || "";
+          const degStr = m[2] !== undefined ? m[2] : m[4];
+          const minStr = m[3] !== undefined ? m[3] : m[5];
+          const degRaw = parseFloat(degStr);
+          const min = parseFloat(minStr);
+          if (!Number.isFinite(degRaw) || !Number.isFinite(min) || min < 0 || min >= 60) {
+            return { error: "Minutes must be between 0 and 60. Example: 59°26.22'N 24°45.22'E" };
+          }
+          const neg = degRaw < 0 || String(degStr).startsWith("-") || hemi === "S" || hemi === "W";
+          const val = (Math.abs(degRaw) + min / 60) * (neg ? -1 : 1);
+          parts.push({ val, hemi });
+        }
+        if (parts.length !== 2) {
+          return { error: "Invalid WGS84 DDM format. Example: 59°26.22'N 24°45.22'E" };
+        }
+        const pt = assignLatLonFromTwo(parts[0], parts[1]);
+        if (pt.error) return pt;
+        return { lat: pt.lat, lon: pt.lon, label: `${pt.lat.toFixed(5)}, ${pt.lon.toFixed(5)}` };
+      }
+
+      function parseDMS(raw) {
+        const s = normalizeCoordText(raw).toUpperCase().replace(/(\d),(\d)/g, "$1.$2");
+        const re = /(?:([NSEW])\s*([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2})\s*(?:'|M|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|S)?|([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2})\s*(?:'|M|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|S)?\s*(?:([NSEW])(?![0-9+-]))?)/g;
+        const parts = [];
+        let m;
+        while ((m = re.exec(s)) !== null) {
+          const hemi = m[1] || m[8] || "";
+          const degStr = m[2] !== undefined ? m[2] : m[5];
+          const minStr = m[3] !== undefined ? m[3] : m[6];
+          const secStr = m[4] !== undefined ? m[4] : m[7];
+          const degRaw = parseFloat(degStr);
+          const min = parseFloat(minStr);
+          const sec = parseFloat(secStr);
+          if (!Number.isFinite(degRaw) || !Number.isFinite(min) || !Number.isFinite(sec) || min < 0 || min >= 60 || sec < 0 || sec >= 60) {
+            return { error: "Minutes and seconds must be 0–59.9. Example: 59°26'13\"N 24°45'13\"E" };
+          }
+          const neg = degRaw < 0 || String(degStr).startsWith("-") || hemi === "S" || hemi === "W";
+          const val = (Math.abs(degRaw) + min / 60 + sec / 3600) * (neg ? -1 : 1);
+          parts.push({ val, hemi });
+        }
+        if (parts.length !== 2) {
+          return { error: "Invalid WGS84 DMS format. Example: 59°26'13\"N 24°45'13\"E" };
+        }
+        const pt = assignLatLonFromTwo(parts[0], parts[1]);
+        if (pt.error) return pt;
+        return { lat: pt.lat, lon: pt.lon, label: `${pt.lat.toFixed(5)}, ${pt.lon.toFixed(5)}` };
+      }
+
+      function parseUTM(raw) {
+        const s = normalizeCoordText(raw).toUpperCase().replace(/[,;]+/g, " ");
+        const m = /^\s*(\d{1,2})\s*([C-HJ-NP-X])\s+([EN])?\s*(\d+(?:\.\d+)?)\s*M?\s*([EN])?\s+([EN])?\s*(\d+(?:\.\d+)?)\s*M?\s*([EN])?\s*$/.exec(s);
+        if (!m) {
+          return { error: "Invalid UTM format. Example: 35V 372500 6591000" };
+        }
+        const zone = parseInt(m[1], 10);
+        const band = m[2];
+        if (zone < 1 || zone > 60) return { error: `Invalid UTM zone (${zone}).` };
+        let easting = parseFloat(m[4]);
+        let northing = parseFloat(m[7]);
+        const tag1 = m[3] || m[5] || "";
+        const tag2 = m[6] || m[8] || "";
+        if (tag1 === "N" && tag2 === "E") {
+          const tmp = easting; easting = northing; northing = tmp;
+        }
+        if (!Number.isFinite(easting) || !Number.isFinite(northing) || easting < 100000 || easting > 900000 || northing < 0 || northing > 10000000) {
+          return { error: "UTM Easting (100000–900000) or Northing (0–10000000) out of range." };
+        }
+        const isNorth = band === "N" ? true : (band === "S" ? false : MGRS_BANDS.indexOf(band) >= 10);
+        const pt = utmToLatLon(zone, isNorth, easting, northing);
+        if (!pt) return { error: "Could not convert UTM coordinate." };
+        return { lat: pt.lat, lon: pt.lon, label: `UTM ${zone}${band} ${Math.round(easting)} ${Math.round(northing)}` };
+      }
+
+      function lest97ToLatLon(northingX, eastingY) {
+        // EPSG:3301 (L-EST97) Lambert Conformal Conic (2SP) GRS80 ellipsil
+        const a = 6378137.0;
+        const f = 1 / 298.257222101;
+        const e = Math.sqrt(2 * f - f * f);
+        const phi1 = (58 * Math.PI) / 180;
+        const phi2 = ((59 + 1 / 3) * Math.PI) / 180;
+        const phi0 = ((57 + 31 / 60 + 3.19415 / 3600) * Math.PI) / 180;
+        const lam0 = (24 * Math.PI) / 180;
+        const fn = 6375000.0;
+        const fe = 500000.0;
+
+        const mFn = (p) => Math.cos(p) / Math.sqrt(1 - e * e * Math.sin(p) * Math.sin(p));
+        const tFn = (p) => Math.tan(Math.PI / 4 - p / 2) / Math.pow((1 - e * Math.sin(p)) / (1 + e * Math.sin(p)), e / 2);
+
+        const m1 = mFn(phi1), m2 = mFn(phi2);
+        const t0 = tFn(phi0), t1 = tFn(phi1), t2 = tFn(phi2);
+        const n = (Math.log(m1) - Math.log(m2)) / (Math.log(t1) - Math.log(t2));
+        const F = m1 / (n * Math.pow(t1, n));
+        const rho0 = a * F * Math.pow(t0, n);
+
+        const dx = eastingY - fe;
+        const dy = rho0 - (northingX - fn);
+        const rho = Math.sign(n) * Math.hypot(dx, dy);
+        if (!Number.isFinite(rho) || rho <= 0) return null;
+        const t = Math.pow(rho / (a * F), 1 / n);
+        const theta = Math.atan2(dx, dy);
+
+        let phi = Math.PI / 2 - 2 * Math.atan(t);
+        for (let i = 0; i < 8; i++) {
+          const sinP = Math.sin(phi);
+          phi = Math.PI / 2 - 2 * Math.atan(t * Math.pow((1 - e * sinP) / (1 + e * sinP), e / 2));
+        }
+        const lam = theta / n + lam0;
+        return toValidCoord((phi * 180) / Math.PI, (lam * 180) / Math.PI);
+      }
+
+      function parseLEST97(raw) {
+        const s = normalizeCoordText(raw).toUpperCase().replace(/[,;]+/g, " ");
+        const re = /([XYNE])?\s*[=:]?\s*(\d+(?:\.\d+)?)/g;
+        const nums = [];
+        let m;
+        while ((m = re.exec(s)) !== null) {
+          const val = parseFloat(m[2]);
+          if (Number.isFinite(val)) nums.push({ tag: m[1] || "", val });
+        }
+        if (nums.length !== 2) {
+          return { error: "Invalid L-EST97 format. Example: 6588778 542282" };
+        }
+        let xNorthing = nums[0].val;
+        let yEasting = nums[1].val;
+        if (nums[0].tag === "Y" || nums[0].tag === "E" || nums[1].tag === "X" || nums[1].tag === "N") {
+          xNorthing = nums[1].val;
+          yEasting = nums[0].val;
+        } else if (xNorthing < 1000000 && yEasting > 6000000) {
+          // Automaatne tuvastus, kui Easting (Y) sisestati enne Northingut (X)
+          const tmp = xNorthing; xNorthing = yEasting; yEasting = tmp;
+        }
+        if (xNorthing < 6200000 || xNorthing > 6800000 || yEasting < 250000 || yEasting > 850000) {
+          return { error: "L-EST97 coordinates out of Estonia range (X ~6375000–6660000, Y ~360000–750000)." };
+        }
+        const pt = lest97ToLatLon(xNorthing, yEasting);
+        if (!pt) return { error: "Could not convert L-EST97 coordinate." };
+        return { lat: pt.lat, lon: pt.lon, label: `L-EST97 ${Math.round(xNorthing)} ${Math.round(yEasting)}` };
+      }
+
+      function parseCoordinateBySystem(raw, sys) {
+        const trimmed = String(raw || "").trim();
+        if (!trimmed) return { error: "Enter coordinates first." };
+        if (sys === "mgrs") {
+          const r = parseMGRS(trimmed);
+          return r.error ? r : { lat: r.lat, lon: r.lon, label: r.mgrs };
+        }
+        if (sys === "dd") return parseDecimalDegrees(trimmed);
+        if (sys === "dm") return parseDegDecMin(trimmed);
+        if (sys === "dms") return parseDMS(trimmed);
+        if (sys === "utm") return parseUTM(trimmed);
+        if (sys === "lest97") return parseLEST97(trimmed);
+        return { error: "Unsupported coordinate system." };
       }
 
       /* ===================== GEO-MATEMAATIKA & MERCATOR ===================== */
@@ -9110,6 +9368,57 @@
           el.results.classList.remove("open");
         }
       });
+      function applyCoordSystem(sysId, saveToStorage) {
+        const key = COORD_SYSTEMS[sysId] ? sysId : "mgrs";
+        const meta = COORD_SYSTEMS[key];
+        if (el.coordSysSelect) el.coordSysSelect.value = key;
+        if (el.coordInput) el.coordInput.placeholder = meta.placeholder;
+        if (saveToStorage) {
+          try { localStorage.setItem("motonav_coord_sys", key); } catch (_) {}
+        }
+      }
+
+      function submitCoordinateInput() {
+        const sys = (el.coordSysSelect && COORD_SYSTEMS[el.coordSysSelect.value]) ? el.coordSysSelect.value : "mgrs";
+        const raw = el.coordInput ? el.coordInput.value.trim() : "";
+        const parsed = parseCoordinateBySystem(raw, sys);
+        if (parsed.error) {
+          addLog(`Coord error (${COORD_SYSTEMS[sys].label}): ${parsed.error}`);
+          showToast(parsed.error, 3400);
+          if (el.coordInput) { try { el.coordInput.focus(); } catch (_) {} }
+          return;
+        }
+        el.results.classList.remove("open");
+        addLog(`Coord destination (${COORD_SYSTEMS[sys].label}): ${parsed.label}`);
+        showToast(`Destination → ${parsed.label}`, 2400);
+        setDestination({
+          lat: parsed.lat,
+          lon: parsed.lon,
+          name: parsed.label,
+          isMgrs: sys === "mgrs"
+        });
+      }
+
+      if (el.coordSysSelect) {
+        el.coordSysSelect.addEventListener("change", () => {
+          applyCoordSystem(el.coordSysSelect.value, true);
+          if (el.coordInput) { try { el.coordInput.focus(); } catch (_) {} }
+        });
+      }
+      if (el.coordGoBtn) {
+        el.coordGoBtn.addEventListener("click", submitCoordinateInput);
+      }
+      if (el.coordInput) {
+        el.coordInput.addEventListener("input", () => {
+          el.clearBtn.style.display = (el.searchInput.value.trim() || el.coordInput.value.trim() || state.destination) ? "inline-block" : "none";
+        });
+        el.coordInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            submitCoordinateInput();
+          }
+        });
+      }
       document.addEventListener("click", (e) => {
         if (!el.results.classList.contains("open")) return;
         if (!e.target.closest(".search-wrap")) {
@@ -9279,7 +9588,9 @@
         state.offRoute = false; state.offRouteHits = 0; state.offRouteSinceMs = 0;
         state.distToNextTurnM = null;
         state.lastRemSec = null;
-        el.searchInput.value = ""; el.clearBtn.style.display = "none";
+        el.searchInput.value = "";
+        if (el.coordInput) el.coordInput.value = "";
+        el.clearBtn.style.display = "none";
         el.offrouteBanner.classList.remove("show");
         el.turnDist.textContent = "--"; el.turnDist.className = "turn-dist";
         el.remDistVal.textContent = "--"; el.etaVal.textContent = "--";
@@ -9485,6 +9796,7 @@
       let savedControlsOpen = false;
       let savedPrecipOn = false;
       let savedLsPanelHidden = true;
+      let savedCoordSys = "mgrs";
       try {
         const stored = localStorage.getItem("motonav_basemap_v2");
         if (stored === "hybrid") savedBaseMap = "osm";
@@ -9497,11 +9809,14 @@
         savedPrecipOn = localStorage.getItem("motonav_precip_on") === "1";
         const storedLs = localStorage.getItem("motonav_ls_panel_hidden");
         if (storedLs !== null) savedLsPanelHidden = storedLs !== "0";
+        const storedCoordSys = localStorage.getItem("motonav_coord_sys");
+        if (storedCoordSys && COORD_SYSTEMS[storedCoordSys]) savedCoordSys = storedCoordSys;
       } catch (_) {}
       state.precip.enabled = savedPrecipOn;
       applyBaseMapMode(savedBaseMap, false);
       applyView3dMode(savedView3d, false, true);
       applyRouteProfile(savedProfile, false, false);
+      applyCoordSystem(savedCoordSys, false);
       setSearchPanelOpen(savedSearchOpen, false);
       setMapControlsOpen(savedControlsOpen, false);
       setLandscapePanelHidden(savedLsPanelHidden, false);
