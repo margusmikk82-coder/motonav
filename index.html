@@ -6201,7 +6201,8 @@
           const movedSinceLast = state.lastAutoReroutePos
             ? distanceMeters(state.lastAutoReroutePos, pos)
             : Infinity;
-          if (justWentOffRoute || (sinceLast >= AUTO_REROUTE_COOLDOWN_MS && movedSinceLast >= 45)) {
+          const canRerouteHere = !state.lastAutoReroutePos || (sinceLast >= AUTO_REROUTE_COOLDOWN_MS && movedSinceLast >= 35);
+          if ((justWentOffRoute && canRerouteHere) || (sinceLast >= AUTO_REROUTE_COOLDOWN_MS && movedSinceLast >= 45)) {
             calculateRoute({ isAutoReroute: true, preferHeading: true });
           }
         }
@@ -8539,6 +8540,12 @@
 
       let cachedEnglishVoice = null;
       let voiceSpeakTimer = null;
+      let voiceSafetyTimer = null;
+      let activeVoiceUtterance = null;
+      let voiceIsSpeaking = false;
+      let voicePendingPrompt = null;
+      let voiceLastSpokenText = "";
+      let voiceLastSpokenAtMs = 0;
 
       function pickEnglishVoice() {
         if (cachedEnglishVoice) return cachedEnglishVoice;
@@ -8546,9 +8553,18 @@
         try {
           const voices = window.speechSynthesis.getVoices() || [];
           if (!voices.length) return null;
-          const exactEn = voices.find((v) => v.lang && (v.lang.toLowerCase() === "en-us" || v.lang.toLowerCase() === "en-gb"));
-          const anyEn = exactEn || voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
-          if (anyEn) cachedEnglishVoice = anyEn;
+          const isEn = (v) => Boolean(v && v.lang && v.lang.toLowerCase().startsWith("en"));
+          const isMainEn = (v) => Boolean(v && v.lang && (v.lang.toLowerCase() === "en-us" || v.lang.toLowerCase() === "en-gb"));
+          // Eelistame alati kohalikku offline-häält (localService === true), sest võrgu-/pilvehääled hakivad mobiilis
+          const chosen =
+            voices.find((v) => v.localService && v.default && isEn(v)) ||
+            voices.find((v) => v.localService && isMainEn(v)) ||
+            voices.find((v) => v.localService && isEn(v)) ||
+            voices.find((v) => v.default && isEn(v)) ||
+            voices.find((v) => isMainEn(v)) ||
+            voices.find((v) => isEn(v)) ||
+            null;
+          if (chosen) cachedEnglishVoice = chosen;
           return cachedEnglishVoice;
         } catch (_) {
           return null;
@@ -8562,7 +8578,7 @@
         if (typeof window !== "undefined" && "speechSynthesis" in window) {
           try {
             pickEnglishVoice();
-            if (typeof SpeechSynthesisUtterance !== "undefined") {
+            if (typeof SpeechSynthesisUtterance !== "undefined" && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
               const u = new SpeechSynthesisUtterance("");
               u.lang = "en-US";
               u.volume = 0;
@@ -8572,11 +8588,22 @@
         }
       }
 
-      function stopVoiceSpeech() {
+      function clearVoiceTimers() {
         if (voiceSpeakTimer) {
           clearTimeout(voiceSpeakTimer);
           voiceSpeakTimer = null;
         }
+        if (voiceSafetyTimer) {
+          clearTimeout(voiceSafetyTimer);
+          voiceSafetyTimer = null;
+        }
+      }
+
+      function stopVoiceSpeech() {
+        clearVoiceTimers();
+        voicePendingPrompt = null;
+        voiceIsSpeaking = false;
+        activeVoiceUtterance = null;
         if (typeof window !== "undefined" && "speechSynthesis" in window) {
           try { window.speechSynthesis.cancel(); } catch (_) {}
         }
@@ -8664,18 +8691,26 @@
         return `${distPrefix}, ${action}.`;
       }
 
-      function speakNavigationPrompt(text, withChime, interrupt) {
+      function dispatchVoicePromptNow(text, withChime, wasCancelled) {
         if (!state.soundOn || !text) return;
+        const nowMs = Date.now();
+        voiceLastSpokenText = text;
+        voiceLastSpokenAtMs = nowMs;
         addLog(`Voice: ${text}`);
         if (withChime) playTurnChime();
         if (typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
           return;
         }
-        const runSpeak = () => {
+        voiceIsSpeaking = true;
+        clearVoiceTimers();
+        const delayMs = withChime ? 260 : (wasCancelled ? 90 : 0);
+        const startUtterance = () => {
           voiceSpeakTimer = null;
-          if (!state.soundOn) return;
+          if (!state.soundOn) {
+            voiceIsSpeaking = false;
+            return;
+          }
           try {
-            if (interrupt) window.speechSynthesis.cancel();
             const u = new SpeechSynthesisUtterance(text);
             const enVoice = pickEnglishVoice();
             u.lang = (enVoice && enVoice.lang) ? enVoice.lang : "en-US";
@@ -8683,18 +8718,76 @@
             u.rate = 1.0;
             u.pitch = 1.0;
             u.volume = 1.0;
+
+            const finish = () => {
+              if (activeVoiceUtterance !== u) return;
+              activeVoiceUtterance = null;
+              voiceIsSpeaking = false;
+              if (voiceSafetyTimer) {
+                clearTimeout(voiceSafetyTimer);
+                voiceSafetyTimer = null;
+              }
+              const next = voicePendingPrompt;
+              voicePendingPrompt = null;
+              if (next && state.soundOn && (Date.now() - next.queuedAt) <= 5000) {
+                voiceSpeakTimer = setTimeout(() => {
+                  voiceSpeakTimer = null;
+                  if (state.soundOn && !voiceIsSpeaking) {
+                    dispatchVoicePromptNow(next.text, next.withChime, false);
+                  }
+                }, 260);
+              }
+            };
+
+            u.onend = finish;
+            u.onerror = finish;
+            activeVoiceUtterance = u;
+            // Turvataimer juhuks kui mobiilibrauser ei saada onend sündmust
+            voiceSafetyTimer = setTimeout(finish, Math.max(4500, Math.min(9000, text.length * 110 + 1800)));
             window.speechSynthesis.speak(u);
-          } catch (_) {}
+          } catch (_) {
+            activeVoiceUtterance = null;
+            voiceIsSpeaking = false;
+          }
         };
-        if (voiceSpeakTimer) {
-          clearTimeout(voiceSpeakTimer);
-          voiceSpeakTimer = null;
-        }
-        if (withChime) {
-          voiceSpeakTimer = setTimeout(runSpeak, interrupt ? 200 : 240);
+
+        if (delayMs > 0) {
+          voiceSpeakTimer = setTimeout(startUtterance, delayMs);
         } else {
-          runSpeak();
+          startUtterance();
         }
+      }
+
+      function speakNavigationPrompt(text, withChime, interrupt, forceRepeat) {
+        if (!state.soundOn || !text) return;
+        const nowMs = Date.now();
+        // Väldi täpselt sama käskluse kordamist 15 sekundi jooksul (nt parklas GPS kõikumisel)
+        if (!forceRepeat && text === voiceLastSpokenText && (nowMs - voiceLastSpokenAtMs) < 15000) {
+          return;
+        }
+        const synthBusy = typeof window !== "undefined" && "speechSynthesis" in window &&
+          Boolean(window.speechSynthesis.speaking || window.speechSynthesis.pending);
+        const busy = voiceIsSpeaking || Boolean(voiceSpeakTimer) || synthBusy;
+
+        if (busy && !interrupt) {
+          // Ära räägi poolelioleva käskluse peale — pane järjekorda (ainult värskeim)
+          voicePendingPrompt = { text, withChime: Boolean(withChime), queuedAt: nowMs };
+          return;
+        }
+
+        let wasCancelled = false;
+        if (busy && interrupt) {
+          // Katkesta eelmine kõne ENNE kella ja viidet, mitte samas taktis uue speak() käsuga
+          clearVoiceTimers();
+          voicePendingPrompt = null;
+          activeVoiceUtterance = null;
+          voiceIsSpeaking = false;
+          if (typeof window !== "undefined" && "speechSynthesis" in window) {
+            try { window.speechSynthesis.cancel(); wasCancelled = true; } catch (_) {}
+          }
+        }
+
+        dispatchVoicePromptNow(text, Boolean(withChime), wasCancelled);
       }
 
       function checkVoiceTurnPrompts(step, nextIdx, distToTurn, speedMps, legLenM) {
@@ -8711,23 +8804,24 @@
         const immediateDist = hasShortLeg
           ? Math.max(40, Math.min(baseImmediateDist, legLenM * 0.48))
           : baseImmediateDist;
+        const isMoving = (speedMps || 0) >= 0.9; // >= 3.2 km/h (parklas seistes ära spämmi "Now, ...")
 
-        // 3) Täitekäsk vahetult enne pööret (kõrgeim prioriteet — nt "Nüüd pööra vasakule.")
-        if (distToTurn <= immediateDist && distToTurn > 12 && !state.announcedPrompts.has(nowKey)) {
+        // 3) Täitekäsk vahetult enne pööret (ainult liikudes — nt "Now, turn left.")
+        if (isMoving && distToTurn <= immediateDist && distToTurn > 12 && !state.announcedPrompts.has(nowKey)) {
           state.announcedPrompts.add(nowKey);
           state.announcedPrompts.add(warnKey);
           state.announcedPrompts.add(earlyKey);
           const msg = buildVoiceInstruction(step, "immediate", distToTurn);
-          speakNavigationPrompt(msg, true, true);
+          speakNavigationPrompt(msg, true, true, false);
           return;
         }
 
-        // 2) Eelkäsk / hoiatus enne pööret (~300 m, või lühikesel lõigul kohe peale eelmist pööret nt 100 m)
-        if (distToTurn <= 325 && distToTurn > immediateDist + 12 && !state.announcedPrompts.has(warnKey)) {
+        // 2) Eelkäsk / hoiatus enne pööret (~300 m; ei katkesta pooleliolevat lauset)
+        if (distToTurn <= 325 && distToTurn > (isMoving ? immediateDist + 12 : 12) && !state.announcedPrompts.has(warnKey)) {
           state.announcedPrompts.add(warnKey);
           state.announcedPrompts.add(earlyKey);
           const msg = buildVoiceInstruction(step, "warn_300m", distToTurn);
-          speakNavigationPrompt(msg, true, true);
+          speakNavigationPrompt(msg, true, false, false);
           return;
         }
 
@@ -8737,7 +8831,7 @@
         if (legAllows1km && distToTurn <= 1080 && distToTurn >= 850 && !state.announcedPrompts.has(earlyKey)) {
           state.announcedPrompts.add(earlyKey);
           const msg = buildVoiceInstruction(step, "early_1km", distToTurn);
-          speakNavigationPrompt(msg, true, false);
+          speakNavigationPrompt(msg, true, false, false);
         }
       }
 
@@ -9210,7 +9304,7 @@
         if (state.soundOn) {
           state.voiceUnlocked = true;
           getSharedAudioCtx();
-          speakNavigationPrompt("Voice guidance enabled.", true, true);
+          speakNavigationPrompt("Voice guidance enabled.", true, true, true);
         } else {
           stopVoiceSpeech();
         }
