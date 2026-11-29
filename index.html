@@ -7277,6 +7277,7 @@
           };
 
           // A0) KIIRE GRAAFILINE VEKTORKAART (AINULT TEEKONNA VAATES — KOMPASSIVAATES PUHAS TAUST)
+          let graphicLabelTiles = null;
           if (!isMinimalCompass && bm.isVectorGraphic) {
             const drawTiles = [];
             const seenFallbackKeys = new Set();
@@ -7656,129 +7657,8 @@
               }
             }
 
-            // 3) ASULA- (HORISONTAALSED) JA TÄNAVANIMED (PARALLEELSELT TÄNAVA PEAL, 2D JA 3D)
-            const candidates = [];
-            const showMinorNames = state.radarRadiusM <= 1100;
-            const showMainNames = state.radarRadiusM <= 3500;
-            const minPlacePrio = state.radarRadiusM > 25000 ? 3 : (state.radarRadiusM > 6000 ? 2 : 1);
-            const minLblY = cam.is3d ? Math.max(cam.horizonY + 46, h * 0.18) : 44;
-            const minStreetLblY = cam.is3d ? Math.max(cam.horizonY + 58, h * 0.28) : 44;
-
-            for (let ti = 0; ti < drawTiles.length; ti++) {
-              const dt = drawTiles[ti];
-              const d = dt.data;
-              const s = dt.size / (d.extent || 4096);
-              const ox = dt.drawX, oy = dt.drawY;
-
-              for (let i = 0; i < d.placeLabels.length; i++) {
-                const pl = d.placeLabels[i];
-                if (pl.prio < minPlacePrio) continue;
-                const mx = ox + pl.x * s;
-                const my = oy + pl.y * s;
-                if (mx < dt.clipX || mx > dt.clipX + dt.clipSize || my < dt.clipY || my > dt.clipY + dt.clipSize) continue;
-                const rx = mx * cosH + my * sinH;
-                const ry = -mx * sinH + my * cosH;
-                if (cam.is3d && (ry > cam.maxRy * 0.72 || ry < cam.minRy * 0.58)) continue;
-                const proj = cam.projectRot(rx, ry);
-                if (proj.sx < 36 || proj.sx > w - 36 || proj.sy < minLblY || proj.sy > h - 26) continue;
-                candidates.push({
-                  sx: proj.sx, sy: proj.sy, k: proj.k,
-                  text: pl.text, isPlace: true, prio: 10 + pl.prio
-                });
-              }
-
-              if (showMainNames) {
-                for (let i = 0; i < d.streetLabels.length; i++) {
-                  const sl = d.streetLabels[i];
-                  if (sl.tier <= 2 && !showMinorNames) continue;
-                  if (!sl.pts || sl.pts.length < 4) continue;
-                  const plm = computeStreetLabelPlacement(
-                    sl.pts, ox, oy, s, dt.clipX, dt.clipY, dt.clipSize,
-                    cosH, sinH, cam, w, h, minStreetLblY
-                  );
-                  if (!plm) continue;
-                  candidates.push({
-                    sx: plm.sx, sy: plm.sy, k: plm.k,
-                    angle: plm.angle, fitLen: plm.fitLen, visLen: plm.visLen,
-                    tier: sl.tier, text: sl.text, isPlace: false,
-                    prio: sl.tier + Math.min(0.95, plm.visLen / 400)
-                  });
-                }
-              }
-            }
-
-            candidates.sort((a, b) => b.prio - a.prio);
-            const placedShapes = [];
-            const seenTexts = new Set();
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.lineJoin = "round";
-            ctx.miterLimit = 2;
-
-            for (let i = 0; i < candidates.length && placedShapes.length < 30; i++) {
-              const c = candidates[i];
-              const normTxt = c.text.toLowerCase();
-              if (seenTexts.has(normTxt)) continue;
-
-              const baseFs = c.isPlace
-                ? (c.prio >= 13 ? 13 : 11)
-                : (state.radarRadiusM <= 200 ? (c.tier >= 3 ? 12 : 11) : 10);
-              const fontSize = cam.is3d
-                ? Math.max(9, Math.round(baseFs * Math.max(0.76, Math.min(1.12, c.k * 1.05))))
-                : baseFs;
-
-              ctx.font = `${c.isPlace ? 800 : 700} ${fontSize}px system-ui, sans-serif`;
-              const textW = ctx.measureText(c.text).width;
-
-              let angle = 0;
-              let halfW = textW * 0.5 + 7;
-              let halfH = fontSize * 0.72 + 5;
-
-              if (!c.isPlace) {
-                const minFitRatio = c.tier >= 3 ? 0.72 : 0.80;
-                if (c.fitLen < textW * minFitRatio) continue;
-                angle = normalizeReadableLabelAngle(c.angle, normTxt);
-                halfW = textW * 0.5 + 5;
-                halfH = fontSize * 0.62 + 3.5;
-
-                const ex = Math.cos(angle) * halfW;
-                const ey = Math.sin(angle) * halfW;
-                const xA = c.sx - ex, yA = c.sy - ey;
-                const xB = c.sx + ex, yB = c.sy + ey;
-                if (xA < 10 || xA > w - 10 || xB < 10 || xB > w - 10) continue;
-                if (yA < minStreetLblY - 8 || yA > h - 10 || yB < minStreetLblY - 8 || yB > h - 10) continue;
-              }
-
-              const shape = buildLabelCollisionShape(c.sx, c.sy, halfW, halfH, angle);
-              let overlaps = false;
-              for (let j = 0; j < placedShapes.length; j++) {
-                if (labelShapesCollide(shape, placedShapes[j])) {
-                  overlaps = true;
-                  break;
-                }
-              }
-              if (overlaps) continue;
-
-              placedShapes.push(shape);
-              seenTexts.add(normTxt);
-
-              ctx.strokeStyle = pal.labelHalo;
-              if (c.isPlace) {
-                ctx.lineWidth = 3.2;
-                ctx.strokeText(c.text, c.sx, c.sy);
-                ctx.fillStyle = pal.labelPlace;
-                ctx.fillText(c.text, c.sx, c.sy);
-              } else {
-                ctx.save();
-                ctx.translate(c.sx, c.sy);
-                ctx.rotate(angle);
-                ctx.lineWidth = 3.6;
-                ctx.strokeText(c.text, 0, 0);
-                ctx.fillStyle = pal.labelStreet;
-                ctx.fillText(c.text, 0, 0);
-                ctx.restore();
-              }
-            }
+            // Salvesta vektorplaadid siltide joonistamiseks peale marsruudijoont ja sademekihti
+            graphicLabelTiles = drawTiles;
           }
 
           // A) RASTER-ALUSKAARDID (AINULT TEEKONNA VAATES — KOMPASSIVAATES PUHAS TAUST)
@@ -8219,8 +8099,146 @@
               }
             }
 
+          } else if (isMinimalCompass && state.destination && hasValidGps()) {
+            // Kui teekonda pole (nt maastiku MGRS punkt), näita sihtkohani minimalistlik katkendjoon
+            const rStart = toRotXY(state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon });
+            const rEnd = toRotXY(state.destination);
+            drawRoutePolyline(ctx, [rStart, rEnd], pal.route, 3.5, [8, 7], cam);
+          }
+
+          // C2) GRAAFILISE KIHI ASULA- (HORISONTAALSED) JA TÄNAVANIMED (PARALLEELSELT TÄNAVA JA MARSRUUDI PEAL)
+          if (graphicLabelTiles && graphicLabelTiles.length > 0) {
+            const candidates = [];
+            const showMinorNames = state.radarRadiusM <= 1100;
+            const showMainNames = state.radarRadiusM <= 3500;
+            const minPlacePrio = state.radarRadiusM > 25000 ? 3 : (state.radarRadiusM > 6000 ? 2 : 1);
+            const minLblY = cam.is3d ? Math.max(cam.horizonY + 46, h * 0.18) : 44;
+            const minStreetLblY = cam.is3d ? Math.max(cam.horizonY + 58, h * 0.28) : 44;
+
+            for (let ti = 0; ti < graphicLabelTiles.length; ti++) {
+              const dt = graphicLabelTiles[ti];
+              const d = dt.data;
+              const s = dt.size / (d.extent || 4096);
+              const ox = dt.drawX, oy = dt.drawY;
+
+              for (let i = 0; i < d.placeLabels.length; i++) {
+                const pl = d.placeLabels[i];
+                if (pl.prio < minPlacePrio) continue;
+                const mx = ox + pl.x * s;
+                const my = oy + pl.y * s;
+                if (mx < dt.clipX || mx > dt.clipX + dt.clipSize || my < dt.clipY || my > dt.clipY + dt.clipSize) continue;
+                const rx = mx * cosH + my * sinH;
+                const ry = -mx * sinH + my * cosH;
+                if (cam.is3d && (ry > cam.maxRy * 0.72 || ry < cam.minRy * 0.58)) continue;
+                const proj = cam.projectRot(rx, ry);
+                if (proj.sx < 36 || proj.sx > w - 36 || proj.sy < minLblY || proj.sy > h - 26) continue;
+                candidates.push({
+                  sx: proj.sx, sy: proj.sy, k: proj.k,
+                  text: pl.text, isPlace: true, prio: 10 + pl.prio
+                });
+              }
+
+              if (showMainNames) {
+                for (let i = 0; i < d.streetLabels.length; i++) {
+                  const sl = d.streetLabels[i];
+                  if (sl.tier <= 2 && !showMinorNames) continue;
+                  if (!sl.pts || sl.pts.length < 4) continue;
+                  const plm = computeStreetLabelPlacement(
+                    sl.pts, ox, oy, s, dt.clipX, dt.clipY, dt.clipSize,
+                    cosH, sinH, cam, w, h, minStreetLblY
+                  );
+                  if (!plm) continue;
+                  candidates.push({
+                    sx: plm.sx, sy: plm.sy, k: plm.k,
+                    angle: plm.angle, fitLen: plm.fitLen, visLen: plm.visLen,
+                    tier: sl.tier, text: sl.text, isPlace: false,
+                    prio: sl.tier + Math.min(0.95, plm.visLen / 400)
+                  });
+                }
+              }
+            }
+
+            candidates.sort((a, b) => b.prio - a.prio);
+            const placedShapes = [];
+            const seenTexts = new Set();
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.lineJoin = "round";
+            ctx.miterLimit = 2;
+
+            for (let i = 0; i < candidates.length && placedShapes.length < 30; i++) {
+              const c = candidates[i];
+              const normTxt = c.text.toLowerCase();
+              if (seenTexts.has(normTxt)) continue;
+
+              const baseFs = c.isPlace
+                ? (c.prio >= 13 ? 13 : 11)
+                : (state.radarRadiusM <= 200 ? (c.tier >= 3 ? 12 : 11) : 10);
+              const fontSize = cam.is3d
+                ? Math.max(9, Math.round(baseFs * Math.max(0.76, Math.min(1.12, c.k * 1.05))))
+                : baseFs;
+
+              ctx.font = `${c.isPlace ? 800 : 700} ${fontSize}px system-ui, sans-serif`;
+              const textW = ctx.measureText(c.text).width;
+
+              let angle = 0;
+              let halfW = textW * 0.5 + 7;
+              let halfH = fontSize * 0.72 + 5;
+
+              if (!c.isPlace) {
+                const minFitRatio = c.tier >= 3 ? 0.72 : 0.80;
+                if (c.fitLen < textW * minFitRatio) continue;
+                angle = normalizeReadableLabelAngle(c.angle, normTxt);
+                halfW = textW * 0.5 + 5;
+                halfH = fontSize * 0.62 + 3.5;
+
+                const ex = Math.cos(angle) * halfW;
+                const ey = Math.sin(angle) * halfW;
+                const xA = c.sx - ex, yA = c.sy - ey;
+                const xB = c.sx + ex, yB = c.sy + ey;
+                if (xA < 10 || xA > w - 10 || xB < 10 || xB > w - 10) continue;
+                if (yA < minStreetLblY - 8 || yA > h - 10 || yB < minStreetLblY - 8 || yB > h - 10) continue;
+              }
+
+              const shape = buildLabelCollisionShape(c.sx, c.sy, halfW, halfH, angle);
+              let overlaps = false;
+              for (let j = 0; j < placedShapes.length; j++) {
+                if (labelShapesCollide(shape, placedShapes[j])) {
+                  overlaps = true;
+                  break;
+                }
+              }
+              if (overlaps) continue;
+
+              placedShapes.push(shape);
+              seenTexts.add(normTxt);
+
+              ctx.strokeStyle = pal.labelHalo;
+              if (c.isPlace) {
+                ctx.lineWidth = 3.2;
+                ctx.strokeText(c.text, c.sx, c.sy);
+                ctx.fillStyle = pal.labelPlace;
+                ctx.fillText(c.text, c.sx, c.sy);
+              } else {
+                ctx.save();
+                ctx.translate(c.sx, c.sy);
+                ctx.rotate(angle);
+                ctx.lineWidth = 3.8;
+                ctx.strokeText(c.text, 0, 0);
+                ctx.fillStyle = pal.labelStreet;
+                ctx.fillText(c.text, 0, 0);
+                ctx.restore();
+              }
+            }
+          }
+
+          // D) 3D HORISONDI HÄGUSUS (KUI 3D REŽIIM ON AKTIIVNE)
+          drawHorizonFog(ctx, cam, pal);
+
+          // D2) JÄRGMISE PÖÖRDE PUNKT (ÜLALPOOL TÄNAVANIMESID)
+          if (state.route && state.route.coords.length > 1 && state.radarRadiusM <= 5000) {
             const activeStep = state.route.steps[state.activeStepIdx];
-            if (activeStep && state.radarRadiusM <= 5000) {
+            if (activeStep) {
               const rStep = toRotXY(activeStep);
               if (!cam.is3d || (rStep.ry <= cam.maxRy && rStep.ry >= cam.minRy)) {
                 const mp = cam.projectRot(rStep.rx, rStep.ry);
@@ -8234,15 +8252,7 @@
                 ctx.stroke();
               }
             }
-          } else if (isMinimalCompass && state.destination && hasValidGps()) {
-            // Kui teekonda pole (nt maastiku MGRS punkt), näita sihtkohani minimalistlik katkendjoon
-            const rStart = toRotXY(state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon });
-            const rEnd = toRotXY(state.destination);
-            drawRoutePolyline(ctx, [rStart, rEnd], pal.route, 3.5, [8, 7], cam);
           }
-
-          // D) 3D HORISONDI HÄGUSUS (KUI 3D REŽIIM ON AKTIIVNE)
-          drawHorizonFog(ctx, cam, pal);
 
           // E0) VAHEPEATUSTE MÄRGID (1, 2, 3...)
           if (state.waypoints.length > 0) {
