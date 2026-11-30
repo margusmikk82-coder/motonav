@@ -656,6 +656,83 @@
       color: var(--text); font-weight: 800; font-size: 13px; cursor: pointer;
     }
     .modal-actions button.primary { background: var(--accent); color: #000000; border-color: var(--accent); }
+    .modal-actions button.danger { background: rgba(255, 61, 87, 0.16); color: var(--err); border-color: var(--err); }
+
+    .group-status-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 10px; margin-bottom: 10px;
+      background: var(--bg); border: 1px solid var(--border);
+      font-size: 12px; font-weight: 800;
+    }
+    .group-status-bar .dot {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+      background: var(--muted);
+    }
+    .group-status-bar .dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(0, 230, 118, 0.65); }
+    .group-status-bar .dot.wait { background: var(--accent); }
+    .group-status-bar .dot.err { background: var(--err); }
+
+    .group-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .group-label {
+      display: block; font-size: 11px; font-weight: 800;
+      color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px;
+    }
+    .group-row { display: flex; gap: 6px; align-items: stretch; }
+    .group-input {
+      width: 100%; min-width: 0; min-height: 42px; padding: 0 11px;
+      border-radius: 10px; border: 2px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 15px; font-weight: 700;
+    }
+    .group-input:focus { outline: none; border-color: var(--accent); }
+    .group-code-input {
+      flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 16px; font-weight: 900; letter-spacing: 1.4px; text-transform: uppercase;
+    }
+    .group-small-btn {
+      min-height: 42px; min-width: 52px; padding: 0 10px; border-radius: 10px;
+      border: 2px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+    .group-small-btn:active { transform: scale(0.96); }
+    .group-peer-list {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      max-height: 210px; overflow-y: auto; margin-bottom: 8px;
+    }
+    .group-peer-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 10px; border-bottom: 1px solid var(--border);
+    }
+    .group-peer-row:last-child { border-bottom: none; }
+    .group-peer-main {
+      flex: 1; min-width: 0; background: transparent; border: none; padding: 0;
+      color: var(--text); text-align: left; cursor: pointer;
+      display: flex; align-items: center; gap: 9px;
+    }
+    .group-peer-dot {
+      width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0;
+      border: 2px solid #ffffff;
+    }
+    body.day .group-peer-dot { border-color: #111827; }
+    .group-peer-info { flex: 1; min-width: 0; }
+    .group-peer-name {
+      display: block; font-size: 14px; font-weight: 800;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .group-peer-meta {
+      display: block; font-size: 11px; color: var(--muted); margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .group-peer-dist {
+      font-size: 13px; font-weight: 900; color: var(--accent); white-space: nowrap;
+    }
+    .group-peer-nav-btn {
+      min-height: 32px; padding: 0 9px; border-radius: 8px;
+      border: 2px solid var(--ok); background: transparent;
+      color: var(--ok); font-size: 11px; font-weight: 900; cursor: pointer; flex-shrink: 0;
+    }
+    .group-note {
+      margin: 0; font-size: 11px; color: var(--muted); line-height: 1.35;
+    }
 
     /* ===================== LANDSCAPE (RÕHTPAIGUTUS: KAART KESKEL) ===================== */
     @media (orientation: landscape) and (min-width: 560px) {
@@ -993,6 +1070,7 @@
 
         <div class="canvas-controls-left">
           <div id="mapControlsList" class="map-controls-list collapsed">
+            <button id="groupMenuBtn" class="map-chip" type="button">GROUP</button>
             <button id="poiMenuBtn" class="map-chip" type="button">POIs</button>
             <button id="autoZoomBtn" class="map-chip active" type="button">ZOOM: AUTO</button>
             <button id="orientBtn" class="map-chip" type="button">HEADING UP</button>
@@ -1084,6 +1162,45 @@
     </div>
   </div>
 
+  <!-- Group Ride Live Location Sharing -->
+  <div id="groupModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Group Ride · Live Sharing</h2>
+      <p id="groupModalSub" class="modal-sub">Enter any shared code (4+ chars) with other riders to see each other live on the map. End-to-end AES-256 encrypted.</p>
+
+      <div id="groupStatusBar" class="group-status-bar">
+        <span id="groupStatusDot" class="dot"></span>
+        <span id="groupStatusText">Not sharing</span>
+      </div>
+
+      <div class="group-form">
+        <div>
+          <label class="group-label" for="groupNameInput">Your Name</label>
+          <input id="groupNameInput" class="group-input" type="text" maxlength="20" placeholder="e.g. Margus" autocomplete="off" />
+        </div>
+        <div>
+          <label class="group-label" for="groupCodeInput">Shared Group Code (4+ chars)</label>
+          <div class="group-row">
+            <input id="groupCodeInput" class="group-input group-code-input" type="text" maxlength="24" placeholder="e.g. VORU26" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <button id="groupGenBtn" class="group-small-btn" type="button" title="Generate random code">GEN</button>
+            <button id="groupCopyBtn" class="group-small-btn" type="button" title="Copy code and share link">COPY</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions" style="margin-bottom:10px;">
+        <button id="groupToggleBtn" class="primary" type="button">START SHARING</button>
+        <button id="groupCloseBtn" type="button">CLOSE</button>
+      </div>
+
+      <div id="groupPeerList" class="group-peer-list">
+        <div class="poi-list-empty">Enter a shared code and tap START SHARING.</div>
+      </div>
+
+      <p id="groupRelayNote" class="group-note">Relay: encrypted public MQTT over WSS (EMQX / HiveMQ) · Positions expire automatically when you leave.</p>
+    </div>
+  </div>
+
   <!-- GPS Diagnostics -->
   <div id="diagModal" class="modal-backdrop">
     <div class="modal">
@@ -1145,6 +1262,7 @@
         hideCtaBtn: $("hideCtaBtn"),
         mapControlsList: $("mapControlsList"), mapControlsToggleBtn: $("mapControlsToggleBtn"),
         landscapePanelBtn: $("landscapePanelBtn"),
+        groupMenuBtn: $("groupMenuBtn"),
         poiMenuBtn: $("poiMenuBtn"), autoZoomBtn: $("autoZoomBtn"),
         orientBtn: $("orientBtn"), view3dBtn: $("view3dBtn"), baseMapBtn: $("baseMapBtn"), mapCredit: $("mapCredit"),
         offrouteBanner: $("offrouteBanner"), recalcBtn: $("recalcBtn"),
@@ -1159,6 +1277,12 @@
         wpModal: $("wpModal"), wpSearchInput: $("wpSearchInput"), wpSearchBtn: $("wpSearchBtn"),
         wpSearchResults: $("wpSearchResults"), wpList: $("wpList"),
         wpPickMapBtn: $("wpPickMapBtn"), wpClearAllBtn: $("wpClearAllBtn"), wpCloseBtn: $("wpCloseBtn"),
+        groupModal: $("groupModal"), groupModalSub: $("groupModalSub"),
+        groupStatusDot: $("groupStatusDot"), groupStatusText: $("groupStatusText"),
+        groupNameInput: $("groupNameInput"), groupCodeInput: $("groupCodeInput"),
+        groupGenBtn: $("groupGenBtn"), groupCopyBtn: $("groupCopyBtn"),
+        groupToggleBtn: $("groupToggleBtn"), groupCloseBtn: $("groupCloseBtn"),
+        groupPeerList: $("groupPeerList"), groupRelayNote: $("groupRelayNote"),
         diagModal: $("diagModal"), dMgrsPos: $("dMgrsPos"), dMgrsDest: $("dMgrsDest"),
         dAcc: $("dAcc"), dSpdHdg: $("dSpdHdg"), dEnv: $("dEnv"), dPerm: $("dPerm"),
         diagLog: $("diagLog"), retryGpsBtn: $("retryGpsBtn"), retryNetBtn: $("retryNetBtn"),
@@ -1775,6 +1899,32 @@
           provider: "",
           fetchedAt: 0,
           lastErrorAt: 0
+        },
+        group: {
+          active: false,
+          status: "idle",
+          statusDetail: "",
+          code: "",
+          name: "",
+          peerId: "",
+          topic: "",
+          aesKey: null,
+          brokerIdx: 0,
+          brokerName: "",
+          failCount: 0,
+          ws: null,
+          mqttBuf: null,
+          mqttConnected: false,
+          mqttSubscribed: false,
+          lastPublishMs: 0,
+          lastPublishPos: null,
+          lastHelloReplyMs: 0,
+          lastPongMs: 0,
+          pingTimer: null,
+          heartbeatTimer: null,
+          reconnectTimer: null,
+          connectTimeoutTimer: null,
+          peers: new Map()
         }
       };
 
@@ -5332,6 +5482,7 @@
         } else {
           updateNavigation();
         }
+        maybePublishGroupLocation(false);
 
         const newBasePos = (state.route && !state.offRoute && state.riderProj)
           ? getRouteAlignedPos(coord, state.riderProj, state.riderProj)
@@ -8947,6 +9098,11 @@
             }
           }
 
+          // E2) GRUPISÕIDU KAASLASED (2D JA 3D + EKRAANISERVA SUUNAVIIDAD)
+          if (state.group && state.group.peers.size > 0) {
+            drawGroupPeers(ctx, cam, pal, center, toRotXY, hdgRad, w, h);
+          }
+
           // F) KUI KAARTI ON NIHUTATUD, JOONISTA SÕITJA TEGELIK GPS-NOOL KAARDILE
           if (!state.followGps && hasValidGps()) {
             const rRider = toRotXY(state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon });
@@ -9131,8 +9287,13 @@
           state.needsRedraw = true;
         }
 
+        const groupAnimating = stepGroupPeersAnimation(dtSec);
+        if (groupAnimating) {
+          state.needsRedraw = true;
+        }
+
         const movingFast = liveMotion && liveMotion.animating && liveMotion.speedMps >= 10;
-        const movingAny = liveMotion && liveMotion.animating;
+        const movingAny = (liveMotion && liveMotion.animating) || groupAnimating;
         const minFrameMs = (state.isInteracting || animateLongPress || animatingPitch)
           ? 16
           : (movingFast ? 25 : (movingAny ? 33 : 50));
@@ -9142,6 +9303,918 @@
           drawRadar();
         }
         requestAnimationFrame(renderLoop);
+      }
+
+      /* ===================== GRUPISÕIDU ASUKOHA JAGAMINE (KRÜPTEERITUD MQTT WSS) ===================== */
+
+      const GROUP_BROKERS = [
+        { name: "EMQX", url: "wss://broker.emqx.io:8084/mqtt" },
+        { name: "HiveMQ", url: "wss://broker.hivemq.com:8884/mqtt" }
+      ];
+      const GROUP_PEER_COLORS = ["#00e5ff", "#ff4081", "#ffd600", "#76ff03", "#ff9100", "#c084fc"];
+      const GROUP_STALE_MS = 25000;
+      const GROUP_EXPIRE_MS = 150000;
+      const GROUP_UTF8_ENC = new TextEncoder();
+      const GROUP_UTF8_DEC = new TextDecoder("utf-8", { fatal: false });
+
+      function normalizeGroupCode(raw) {
+        return String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24);
+      }
+
+      function generateRandomGroupCode() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const arr = new Uint8Array(6);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(arr);
+        } else {
+          for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+        }
+        let out = "";
+        for (let i = 0; i < arr.length; i++) out += chars[arr[i] % chars.length];
+        return out;
+      }
+
+      function getGroupPeerId() {
+        if (state.group.peerId) return state.group.peerId;
+        let id = "";
+        try { id = sessionStorage.getItem("motonav_group_peer_id") || ""; } catch (_) {}
+        if (!id) {
+          const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+          const arr = new Uint8Array(9);
+          if (window.crypto && window.crypto.getRandomValues) {
+            window.crypto.getRandomValues(arr);
+          } else {
+            for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+          }
+          id = "p";
+          for (let i = 0; i < arr.length; i++) id += chars[arr[i] % chars.length];
+          try { sessionStorage.setItem("motonav_group_peer_id", id); } catch (_) {}
+        }
+        state.group.peerId = id;
+        return id;
+      }
+
+      function getGroupPeerColor(peerId) {
+        const s = String(peerId || "");
+        let h = 2166136261;
+        for (let i = 0; i < s.length; i++) {
+          h ^= s.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return GROUP_PEER_COLORS[Math.abs(h) % GROUP_PEER_COLORS.length];
+      }
+
+      function bytesToB64(u8) {
+        let bin = "";
+        for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+        return btoa(bin);
+      }
+
+      function b64ToBytes(str) {
+        const bin = atob(str);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      async function deriveGroupCrypto(normCode) {
+        if (!window.crypto || !window.crypto.subtle) {
+          throw new Error("HTTPS (Web Crypto) is required for encrypted group sharing.");
+        }
+        const topicDigest = new Uint8Array(
+          await window.crypto.subtle.digest("SHA-256", GROUP_UTF8_ENC.encode("motonav-group-topic-v1:" + normCode))
+        );
+        let topicHex = "";
+        for (let i = 0; i < 12; i++) {
+          topicHex += topicDigest[i].toString(16).padStart(2, "0");
+        }
+        const keyDigest = await window.crypto.subtle.digest(
+          "SHA-256",
+          GROUP_UTF8_ENC.encode("motonav-group-aes-v1:" + normCode)
+        );
+        const aesKey = await window.crypto.subtle.importKey(
+          "raw",
+          keyDigest,
+          { name: "AES-GCM" },
+          false,
+          ["encrypt", "decrypt"]
+        );
+        return { topic: "motonav/v1/" + topicHex, aesKey };
+      }
+
+      async function encryptGroupEnvelope(obj, aesKey) {
+        const iv = new Uint8Array(12);
+        window.crypto.getRandomValues(iv);
+        const plain = GROUP_UTF8_ENC.encode(JSON.stringify(obj));
+        const ct = new Uint8Array(await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, aesKey, plain));
+        return "e1." + bytesToB64(iv) + "." + bytesToB64(ct);
+      }
+
+      async function decryptGroupEnvelope(str, aesKey) {
+        if (typeof str !== "string" || !str.startsWith("e1.")) return null;
+        const parts = str.split(".");
+        if (parts.length !== 3) return null;
+        try {
+          const iv = b64ToBytes(parts[1]);
+          const ct = b64ToBytes(parts[2]);
+          if (iv.length !== 12 || ct.length < 16) return null;
+          const plain = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ct);
+          return JSON.parse(GROUP_UTF8_DEC.decode(new Uint8Array(plain)));
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function mqttConcat(chunks) {
+        let total = 0;
+        for (let i = 0; i < chunks.length; i++) total += chunks[i].length;
+        const out = new Uint8Array(total);
+        let off = 0;
+        for (let i = 0; i < chunks.length; i++) {
+          out.set(chunks[i], off);
+          off += chunks[i].length;
+        }
+        return out;
+      }
+
+      function mqttEncodeRemLen(len) {
+        const bytes = [];
+        let x = len;
+        do {
+          let digit = x % 128;
+          x = Math.floor(x / 128);
+          if (x > 0) digit |= 0x80;
+          bytes.push(digit);
+        } while (x > 0);
+        return new Uint8Array(bytes);
+      }
+
+      function mqttEncodeStr(str) {
+        const b = GROUP_UTF8_ENC.encode(str);
+        const out = new Uint8Array(2 + b.length);
+        out[0] = (b.length >> 8) & 0xff;
+        out[1] = b.length & 0xff;
+        out.set(b, 2);
+        return out;
+      }
+
+      function mqttBuildConnect(clientId, keepAliveSec) {
+        const ka = keepAliveSec || 30;
+        const varHdr = new Uint8Array([
+          0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, // "MQTT"
+          0x04,                               // Protocol Level 4 (3.1.1)
+          0x02,                               // Clean Session
+          (ka >> 8) & 0xff, ka & 0xff         // Keep Alive
+        ]);
+        const payload = mqttEncodeStr(clientId);
+        const body = mqttConcat([varHdr, payload]);
+        return mqttConcat([new Uint8Array([0x10]), mqttEncodeRemLen(body.length), body]);
+      }
+
+      function mqttBuildSubscribe(packetId, topic) {
+        const pid = new Uint8Array([(packetId >> 8) & 0xff, packetId & 0xff]);
+        const tBytes = mqttEncodeStr(topic);
+        const body = mqttConcat([pid, tBytes, new Uint8Array([0x00])]); // QoS 0
+        return mqttConcat([new Uint8Array([0x82]), mqttEncodeRemLen(body.length), body]);
+      }
+
+      function mqttBuildPublish(topic, payloadStr) {
+        const tBytes = mqttEncodeStr(topic);
+        const pBytes = GROUP_UTF8_ENC.encode(payloadStr);
+        const body = mqttConcat([tBytes, pBytes]);
+        return mqttConcat([new Uint8Array([0x30]), mqttEncodeRemLen(body.length), body]);
+      }
+
+      function clearGroupTimers() {
+        const g = state.group;
+        if (g.pingTimer) { clearInterval(g.pingTimer); g.pingTimer = null; }
+        if (g.heartbeatTimer) { clearInterval(g.heartbeatTimer); g.heartbeatTimer = null; }
+        if (g.reconnectTimer) { clearTimeout(g.reconnectTimer); g.reconnectTimer = null; }
+        if (g.connectTimeoutTimer) { clearTimeout(g.connectTimeoutTimer); g.connectTimeoutTimer = null; }
+      }
+
+      function closeGroupSocket() {
+        const g = state.group;
+        clearGroupTimers();
+        g.mqttConnected = false;
+        g.mqttSubscribed = false;
+        g.mqttBuf = null;
+        if (g.ws) {
+          const ws = g.ws;
+          g.ws = null;
+          ws.onopen = null;
+          ws.onmessage = null;
+          ws.onerror = null;
+          ws.onclose = null;
+          try {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(new Uint8Array([0xe0, 0x00])); // MQTT DISCONNECT
+            }
+          } catch (_) {}
+          try { ws.close(); } catch (_) {}
+        }
+      }
+
+      async function publishGroupMsg(payloadObj) {
+        const g = state.group;
+        if (!g.active || !g.ws || g.ws.readyState !== WebSocket.OPEN || !g.mqttConnected || !g.aesKey || !g.topic) {
+          return false;
+        }
+        try {
+          const envelope = await encryptGroupEnvelope(payloadObj, g.aesKey);
+          if (!g.ws || g.ws.readyState !== WebSocket.OPEN) return false;
+          g.ws.send(mqttBuildPublish(g.topic, envelope));
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function buildMyGroupPosPayload(typeStr) {
+        const g = state.group;
+        const pos = hasValidGps() ? (state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon }) : null;
+        if (!pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lon)) return null;
+        const hdgInfo = getActiveHeading();
+        return {
+          t: typeStr || "pos",
+          id: getGroupPeerId(),
+          n: g.name || "Rider",
+          c: getGroupPeerColor(getGroupPeerId()),
+          lat: Number(pos.lat.toFixed(6)),
+          lon: Number(pos.lon.toFixed(6)),
+          hdg: Number(((hdgInfo && Number.isFinite(hdgInfo.deg) ? hdgInfo.deg : state.displayHeading) || 0).toFixed(1)),
+          spd: Number((state.gps.rawSpeedMps || 0).toFixed(2)),
+          acc: Math.round(state.gps.acc || 0),
+          ts: Date.now()
+        };
+      }
+
+      function maybePublishGroupLocation(force) {
+        const g = state.group;
+        if (!g.active || !g.mqttSubscribed) return;
+        const payload = buildMyGroupPosPayload("pos");
+        if (!payload) return;
+        const now = Date.now();
+        if (!force) {
+          const dt = now - g.lastPublishMs;
+          const moving = (payload.spd || 0) >= 1.5;
+          const movedM = g.lastPublishPos ? distanceMeters(g.lastPublishPos, payload) : 999;
+          const minInterval = (moving || movedM >= 8) ? 2500 : 6000;
+          if (dt < minInterval) return;
+        }
+        g.lastPublishMs = now;
+        g.lastPublishPos = { lat: payload.lat, lon: payload.lon };
+        publishGroupMsg(payload);
+      }
+
+      async function handleGroupRelayMessage(rawStr) {
+        const g = state.group;
+        if (!g.active || !g.aesKey) return;
+        const msg = await decryptGroupEnvelope(rawStr, g.aesKey);
+        if (!msg || typeof msg !== "object" || !msg.id) return;
+        if (msg.id === getGroupPeerId()) return;
+
+        if (msg.t === "bye") {
+          const existing = g.peers.get(msg.id);
+          if (existing) {
+            g.peers.delete(msg.id);
+            updateGroupUI();
+            state.needsRedraw = true;
+            addLog(`Group: ${existing.name} left`);
+          }
+          return;
+        }
+
+        if (msg.t === "hello") {
+          const now = Date.now();
+          if (now - g.lastHelloReplyMs >= 1500) {
+            g.lastHelloReplyMs = now;
+            maybePublishGroupLocation(true);
+          }
+          if (!Number.isFinite(msg.lat) || !Number.isFinite(msg.lon)) return;
+        }
+
+        const c = toValidCoord(msg.lat, msg.lon);
+        if (!c) return;
+        const now = Date.now();
+        const prev = g.peers.get(msg.id);
+        const safeName = String(msg.n || "Rider").trim().slice(0, 20) || "Rider";
+        const safeColor = (typeof msg.c === "string" && /^#[0-9a-fA-F]{6}$/.test(msg.c))
+          ? msg.c
+          : getGroupPeerColor(msg.id);
+        const hdg = Number.isFinite(Number(msg.hdg)) ? ((Number(msg.hdg) % 360) + 360) % 360 : 0;
+        const spd = Number.isFinite(Number(msg.spd)) ? Math.max(0, Number(msg.spd)) : 0;
+
+        if (prev) {
+          const jumpM = distanceMeters({ lat: prev.lat, lon: prev.lon }, c);
+          prev.name = safeName;
+          prev.color = safeColor;
+          prev.lat = c.lat;
+          prev.lon = c.lon;
+          if (jumpM > 250) {
+            prev.renderLat = c.lat;
+            prev.renderLon = c.lon;
+          }
+          prev.hdg = hdg;
+          prev.spd = spd;
+          prev.acc = Number(msg.acc) || 0;
+          prev.ts = Number(msg.ts) || now;
+          prev.rxMs = now;
+        } else {
+          g.peers.set(msg.id, {
+            id: msg.id,
+            name: safeName,
+            color: safeColor,
+            lat: c.lat,
+            lon: c.lon,
+            renderLat: c.lat,
+            renderLon: c.lon,
+            hdg,
+            renderHdg: hdg,
+            spd,
+            acc: Number(msg.acc) || 0,
+            ts: Number(msg.ts) || now,
+            rxMs: now
+          });
+          showToast(`Rider joined: ${safeName}`, 2400);
+          addLog(`Group: ${safeName} joined`);
+        }
+        updateGroupUI();
+        state.needsRedraw = true;
+      }
+
+      function feedGroupMqttBytes(chunk) {
+        const g = state.group;
+        g.mqttBuf = g.mqttBuf && g.mqttBuf.length > 0 ? mqttConcat([g.mqttBuf, chunk]) : chunk;
+
+        while (g.mqttBuf && g.mqttBuf.length >= 2) {
+          const buf = g.mqttBuf;
+          const hdr = buf[0];
+          const pktType = (hdr >> 4) & 0x0f;
+
+          let mult = 1;
+          let remLen = 0;
+          let pos = 1;
+          let gotLen = false;
+          while (pos < buf.length && pos <= 4) {
+            const b = buf[pos++];
+            remLen += (b & 0x7f) * mult;
+            if ((b & 0x80) === 0) {
+              gotLen = true;
+              break;
+            }
+            mult *= 128;
+          }
+          if (!gotLen) break;
+          const totalLen = pos + remLen;
+          if (buf.length < totalLen) break;
+
+          const payload = buf.subarray(pos, totalLen);
+          g.mqttBuf = buf.length > totalLen ? buf.subarray(totalLen) : null;
+
+          if (pktType === 2) {
+            // CONNACK
+            if (payload.length >= 2 && payload[1] === 0) {
+              g.mqttConnected = true;
+              g.failCount = 0;
+              g.lastPongMs = Date.now();
+              if (g.connectTimeoutTimer) { clearTimeout(g.connectTimeoutTimer); g.connectTimeoutTimer = null; }
+              if (g.ws && g.ws.readyState === WebSocket.OPEN) {
+                g.ws.send(mqttBuildSubscribe(1, g.topic));
+              }
+            } else {
+              scheduleGroupReconnect("Relay rejected connection");
+              return;
+            }
+          } else if (pktType === 9) {
+            // SUBACK
+            g.mqttSubscribed = true;
+            g.status = "connected";
+            g.statusDetail = `Connected (${g.brokerName} · AES-256)`;
+            updateGroupUI();
+            const helloPayload = buildMyGroupPosPayload("hello") || {
+              t: "hello",
+              id: getGroupPeerId(),
+              n: g.name || "Rider",
+              c: getGroupPeerColor(getGroupPeerId()),
+              ts: Date.now()
+            };
+            g.lastPublishMs = Date.now();
+            if (Number.isFinite(helloPayload.lat) && Number.isFinite(helloPayload.lon)) {
+              g.lastPublishPos = { lat: helloPayload.lat, lon: helloPayload.lon };
+            }
+            publishGroupMsg(helloPayload);
+            addLog(`Group ${g.code} online via ${g.brokerName}`);
+          } else if (pktType === 3) {
+            // PUBLISH
+            const qos = (hdr >> 1) & 0x03;
+            if (payload.length >= 2) {
+              const tLen = (payload[0] << 8) | payload[1];
+              const msgStart = 2 + tLen + (qos > 0 ? 2 : 0);
+              if (msgStart <= payload.length) {
+                const msgStr = GROUP_UTF8_DEC.decode(payload.subarray(msgStart));
+                handleGroupRelayMessage(msgStr);
+              }
+            }
+          } else if (pktType === 13) {
+            // PINGRESP
+            g.lastPongMs = Date.now();
+          }
+        }
+      }
+
+      function scheduleGroupReconnect(reason) {
+        const g = state.group;
+        if (!g.active) return;
+        closeGroupSocket();
+        g.failCount += 1;
+        if (g.failCount >= 2) {
+          g.brokerIdx = (g.brokerIdx + 1) % GROUP_BROKERS.length;
+          g.failCount = 0;
+        }
+        g.status = "reconnecting";
+        g.statusDetail = reason ? `${reason} — reconnecting...` : "Reconnecting...";
+        updateGroupUI();
+        const delayMs = Math.min(6000, 1800 + g.failCount * 1800);
+        g.reconnectTimer = setTimeout(() => {
+          if (state.group.active) connectGroupBroker();
+        }, delayMs);
+      }
+
+      function connectGroupBroker() {
+        const g = state.group;
+        if (!g.active || !g.topic || !g.aesKey) return;
+        closeGroupSocket();
+
+        const broker = GROUP_BROKERS[g.brokerIdx % GROUP_BROKERS.length];
+        g.brokerName = broker.name;
+        g.status = g.status === "reconnecting" ? "reconnecting" : "connecting";
+        g.statusDetail = `Connecting to ${broker.name}...`;
+        updateGroupUI();
+
+        let ws;
+        try {
+          ws = new WebSocket(broker.url, ["mqtt"]);
+          ws.binaryType = "arraybuffer";
+        } catch (err) {
+          scheduleGroupReconnect("WebSocket init failed");
+          return;
+        }
+        g.ws = ws;
+
+        g.connectTimeoutTimer = setTimeout(() => {
+          if (g.ws === ws && !g.mqttSubscribed) {
+            scheduleGroupReconnect(`${broker.name} timeout`);
+          }
+        }, 5500);
+
+        ws.onopen = () => {
+          if (g.ws !== ws || !g.active) return;
+          const clientId = ("mnv_" + getGroupPeerId() + "_" + Math.floor(Math.random() * 9999)).slice(0, 23);
+          try {
+            ws.send(mqttBuildConnect(clientId, 30));
+          } catch (_) {
+            scheduleGroupReconnect("Handshake error");
+            return;
+          }
+          g.lastPongMs = Date.now();
+          g.pingTimer = setInterval(() => {
+            if (g.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
+            if (Date.now() - g.lastPongMs > 38000) {
+              scheduleGroupReconnect("Connection stalled");
+              return;
+            }
+            try { ws.send(new Uint8Array([0xc0, 0x00])); } catch (_) {}
+          }, 18000);
+          g.heartbeatTimer = setInterval(() => {
+            if (g.active && g.mqttSubscribed) maybePublishGroupLocation(false);
+          }, 6000);
+        };
+
+        ws.onmessage = (ev) => {
+          if (g.ws !== ws || !g.active) return;
+          if (ev.data instanceof ArrayBuffer) {
+            feedGroupMqttBytes(new Uint8Array(ev.data));
+          } else if (ev.data instanceof Blob) {
+            ev.data.arrayBuffer().then((ab) => {
+              if (g.ws === ws && g.active) feedGroupMqttBytes(new Uint8Array(ab));
+            }).catch(() => {});
+          }
+        };
+
+        ws.onerror = () => {
+          if (g.ws === ws && g.active) {
+            scheduleGroupReconnect(`${broker.name} error`);
+          }
+        };
+
+        ws.onclose = () => {
+          if (g.ws === ws && g.active) {
+            scheduleGroupReconnect(`${broker.name} disconnected`);
+          }
+        };
+      }
+
+      async function startGroupSharing(rawCode, rawName, saveStorage) {
+        const normCode = normalizeGroupCode(rawCode);
+        if (normCode.length < 4) {
+          showToast("Group code must be at least 4 characters", 2600);
+          return false;
+        }
+        const cleanName = String(rawName || "").trim().slice(0, 20) || "Rider";
+
+        const g = state.group;
+        closeGroupSocket();
+        g.peers.clear();
+        g.code = normCode;
+        g.name = cleanName;
+        g.active = true;
+        g.brokerIdx = 0;
+        g.failCount = 0;
+        g.lastPublishMs = 0;
+        g.lastPublishPos = null;
+        g.status = "connecting";
+        g.statusDetail = "Preparing encryption...";
+        if (el.groupCodeInput) el.groupCodeInput.value = normCode;
+        if (el.groupNameInput) el.groupNameInput.value = cleanName;
+
+        if (saveStorage) {
+          try {
+            localStorage.setItem("motonav_group_code", normCode);
+            localStorage.setItem("motonav_group_name", cleanName);
+            localStorage.setItem("motonav_group_active", "1");
+          } catch (_) {}
+        }
+
+        updateGroupUI();
+        try {
+          const derived = await deriveGroupCrypto(normCode);
+          if (!g.active || g.code !== normCode) return false;
+          g.topic = derived.topic;
+          g.aesKey = derived.aesKey;
+          connectGroupBroker();
+          if (!hasValidGps()) {
+            showToast(`Group ${normCode} active · start GPS to share your position`, 3200);
+          } else {
+            showToast(`Group ${normCode} active`, 2200);
+          }
+          return true;
+        } catch (err) {
+          g.active = false;
+          g.status = "error";
+          g.statusDetail = err && err.message ? err.message : "Encryption unavailable";
+          updateGroupUI();
+          showToast(g.statusDetail, 3400);
+          return false;
+        }
+      }
+
+      async function stopGroupSharing(saveStorage) {
+        const g = state.group;
+        const wasActive = g.active;
+        if (wasActive && g.mqttSubscribed) {
+          await publishGroupMsg({ t: "bye", id: getGroupPeerId(), ts: Date.now() });
+        }
+        g.active = false;
+        g.status = "idle";
+        g.statusDetail = "";
+        g.topic = "";
+        g.aesKey = null;
+        g.peers.clear();
+        closeGroupSocket();
+        if (saveStorage) {
+          try { localStorage.setItem("motonav_group_active", "0"); } catch (_) {}
+        }
+        updateGroupUI();
+        state.needsRedraw = true;
+        if (wasActive) {
+          addLog("Group sharing stopped");
+          showToast("Left group sharing", 2000);
+        }
+      }
+
+      function stepGroupPeersAnimation(dtSec) {
+        const g = state.group;
+        if (!g || g.peers.size === 0) return false;
+        const now = Date.now();
+        let anyChanged = false;
+        let expiredAny = false;
+        const factor = 1 - Math.exp(-5.5 * dtSec);
+
+        for (const [id, peer] of g.peers.entries()) {
+          if (now - peer.rxMs >= GROUP_EXPIRE_MS) {
+            g.peers.delete(id);
+            expiredAny = true;
+            anyChanged = true;
+            continue;
+          }
+          const dLat = peer.lat - peer.renderLat;
+          const dLon = peer.lon - peer.renderLon;
+          if (Math.abs(dLat) > 1e-6 || Math.abs(dLon) > 1e-6) {
+            peer.renderLat += dLat * factor;
+            peer.renderLon += dLon * factor;
+            anyChanged = true;
+          } else {
+            peer.renderLat = peer.lat;
+            peer.renderLon = peer.lon;
+          }
+          const dh = shortestAngleDelta(peer.renderHdg, peer.hdg);
+          if (Math.abs(dh) > 0.5) {
+            peer.renderHdg = (peer.renderHdg + dh * factor + 360) % 360;
+            anyChanged = true;
+          } else {
+            peer.renderHdg = peer.hdg;
+          }
+        }
+
+        if (expiredAny) {
+          updateGroupUI();
+        }
+        return anyChanged;
+      }
+
+      function drawRoundedPillPath(ctx, x, y, w, h, r) {
+        const rr = Math.min(r, w * 0.5, h * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.lineTo(x + w - rr, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+        ctx.lineTo(x + w, y + h - rr);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+        ctx.lineTo(x + rr, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+        ctx.lineTo(x, y + rr);
+        ctx.quadraticCurveTo(x, y, x + rr, y);
+        ctx.closePath();
+      }
+
+      function drawGroupPeers(ctx, cam, pal, center, toRotXY, hdgRad, w, h) {
+        const g = state.group;
+        if (!g || g.peers.size === 0) return;
+        const now = Date.now();
+        const myPos = hasValidGps()
+          ? (state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon })
+          : center;
+        const isDay = state.dayMode;
+        const minTopY = cam.is3d ? Math.max(cam.horizonY + 24, 28) : 28;
+        const edgePadL = 24, edgePadR = w - 24, edgePadT = Math.max(minTopY, 34), edgePadB = h - 32;
+
+        ctx.save();
+        for (const peer of g.peers.values()) {
+          const ageMs = now - peer.rxMs;
+          if (ageMs >= GROUP_EXPIRE_MS) continue;
+          const isStale = ageMs >= GROUP_STALE_MS;
+          const distM = myPos ? distanceMeters(myPos, { lat: peer.renderLat, lon: peer.renderLon }) : 0;
+          const distTxt = distM < 1000 ? `${Math.round(distM)} m` : `${(distM / 1000).toFixed(1)} km`;
+          const labelTxt = isStale
+            ? `${peer.name} · ${Math.round(ageMs / 1000)}s`
+            : `${peer.name} · ${distTxt}`;
+
+          const rPeer = toRotXY({ lat: peer.renderLat, lon: peer.renderLon });
+          const inDepth = !cam.is3d || (rPeer.ry <= cam.maxRy && rPeer.ry >= cam.minRy);
+          const proj = inDepth ? cam.projectRot(rPeer.rx, rPeer.ry) : null;
+          const onScreen = Boolean(
+            proj &&
+            proj.sx >= 16 && proj.sx <= w - 16 &&
+            proj.sy >= minTopY && proj.sy <= h - 16
+          );
+
+          ctx.globalAlpha = isStale ? 0.58 : 1.0;
+
+          if (onScreen) {
+            const sc = cam.is3d ? Math.max(0.76, Math.min(1.18, proj.k)) : 1;
+            const moving = peer.spd >= 1.5;
+
+            ctx.save();
+            ctx.translate(proj.sx, proj.sy);
+            if (moving) {
+              ctx.rotate(toRad(peer.renderHdg) - hdgRad);
+              ctx.beginPath();
+              ctx.moveTo(0, -14 * sc);
+              ctx.lineTo(10 * sc, 11 * sc);
+              ctx.lineTo(0, 5.5 * sc);
+              ctx.lineTo(-10 * sc, 11 * sc);
+              ctx.closePath();
+              ctx.strokeStyle = isDay ? "#ffffff" : "#000000";
+              ctx.lineWidth = 4.2;
+              ctx.lineJoin = "round";
+              ctx.stroke();
+              ctx.fillStyle = peer.color;
+              ctx.fill();
+              ctx.strokeStyle = isDay ? "#111827" : "#ffffff";
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+            } else {
+              const rad = 8.5 * sc;
+              ctx.beginPath();
+              ctx.arc(0, 0, rad + 2, 0, Math.PI * 2);
+              ctx.fillStyle = isDay ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.85)";
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(0, 0, rad, 0, Math.PI * 2);
+              ctx.fillStyle = peer.color;
+              ctx.fill();
+              ctx.strokeStyle = isDay ? "#111827" : "#ffffff";
+              ctx.lineWidth = 1.8;
+              ctx.stroke();
+            }
+            ctx.restore();
+
+            ctx.font = "800 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            const tw = ctx.measureText(labelTxt).width;
+            const pw = tw + 14;
+            const ph = 20;
+            const px = Math.max(6, Math.min(w - pw - 6, proj.sx - pw * 0.5));
+            const py = Math.max(6, proj.sy - (moving ? 26 : 22) * sc - ph * 0.5);
+            drawRoundedPillPath(ctx, px, py, pw, ph, 7);
+            ctx.fillStyle = isDay ? "rgba(255,255,255,0.93)" : "rgba(10,12,16,0.90)";
+            ctx.fill();
+            ctx.strokeStyle = peer.color;
+            ctx.lineWidth = 1.8;
+            ctx.stroke();
+            ctx.fillStyle = isDay ? "#0f172a" : "#ffffff";
+            ctx.fillText(labelTxt, px + pw * 0.5, py + ph * 0.5 + 0.5);
+          } else {
+            // Ekraanist väljas oleva kaaslase suunaviit kaardi serval
+            const ang = Math.atan2(rPeer.ry, rPeer.rx);
+            const dx = Math.cos(ang);
+            const dy = Math.sin(ang);
+            const ox = cam.cx;
+            const oy = cam.cy;
+            let tMin = Infinity;
+            if (dx > 1e-4) tMin = Math.min(tMin, (edgePadR - ox) / dx);
+            else if (dx < -1e-4) tMin = Math.min(tMin, (edgePadL - ox) / dx);
+            if (dy > 1e-4) tMin = Math.min(tMin, (edgePadB - oy) / dy);
+            else if (dy < -1e-4) tMin = Math.min(tMin, (edgePadT - oy) / dy);
+            if (!Number.isFinite(tMin) || tMin <= 0) continue;
+
+            const ex = Math.max(edgePadL, Math.min(edgePadR, ox + dx * tMin));
+            const ey = Math.max(edgePadT, Math.min(edgePadB, oy + dy * tMin));
+
+            ctx.save();
+            ctx.translate(ex, ey);
+            ctx.rotate(ang + Math.PI * 0.5);
+            ctx.beginPath();
+            ctx.moveTo(0, -11);
+            ctx.lineTo(8, 7);
+            ctx.lineTo(0, 3);
+            ctx.lineTo(-8, 7);
+            ctx.closePath();
+            ctx.strokeStyle = isDay ? "#ffffff" : "#000000";
+            ctx.lineWidth = 3.5;
+            ctx.lineJoin = "round";
+            ctx.stroke();
+            ctx.fillStyle = peer.color;
+            ctx.fill();
+            ctx.restore();
+
+            ctx.font = "800 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            const tw = ctx.measureText(labelTxt).width;
+            const pw = tw + 12;
+            const ph = 18;
+            const lx = Math.max(8, Math.min(w - pw - 8, ex - dx * 22 - pw * 0.5));
+            const ly = Math.max(minTopY, Math.min(h - ph - 10, ey - dy * 20 - ph * 0.5));
+            drawRoundedPillPath(ctx, lx, ly, pw, ph, 6);
+            ctx.fillStyle = isDay ? "rgba(255,255,255,0.92)" : "rgba(10,12,16,0.88)";
+            ctx.fill();
+            ctx.strokeStyle = peer.color;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.fillStyle = isDay ? "#0f172a" : "#ffffff";
+            ctx.fillText(labelTxt, lx + pw * 0.5, ly + ph * 0.5 + 0.5);
+          }
+        }
+        ctx.restore();
+      }
+
+      function updateGroupUI() {
+        const g = state.group;
+        const peerCount = g.peers.size;
+        const totalOnline = g.active ? (1 + peerCount) : 0;
+
+        if (el.groupMenuBtn) {
+          el.groupMenuBtn.classList.toggle("active", g.active && g.status === "connected");
+          el.groupMenuBtn.classList.toggle("accent", g.active && g.status !== "connected");
+          if (!g.active) {
+            el.groupMenuBtn.textContent = "GROUP";
+          } else if (g.status === "connected") {
+            el.groupMenuBtn.textContent = `GROUP (${totalOnline})`;
+          } else {
+            el.groupMenuBtn.textContent = "GROUP...";
+          }
+        }
+
+        if (el.groupStatusDot) {
+          el.groupStatusDot.className = "dot" + (
+            g.status === "connected" ? " ok" :
+            (g.status === "connecting" || g.status === "reconnecting") ? " wait" :
+            g.status === "error" ? " err" : ""
+          );
+        }
+        if (el.groupStatusText) {
+          if (!g.active) {
+            el.groupStatusText.textContent = g.status === "error" && g.statusDetail ? g.statusDetail : "Not sharing";
+          } else if (g.status === "connected") {
+            el.groupStatusText.textContent = `LIVE · Code ${g.code} · ${totalOnline} ${totalOnline === 1 ? "rider" : "riders"} (${g.brokerName} · AES-256)`;
+          } else {
+            el.groupStatusText.textContent = g.statusDetail || "Connecting...";
+          }
+        }
+        if (el.groupToggleBtn) {
+          if (g.active) {
+            el.groupToggleBtn.textContent = "LEAVE GROUP";
+            el.groupToggleBtn.classList.remove("primary");
+            el.groupToggleBtn.classList.add("danger");
+          } else {
+            el.groupToggleBtn.textContent = "START SHARING";
+            el.groupToggleBtn.classList.add("primary");
+            el.groupToggleBtn.classList.remove("danger");
+          }
+        }
+        if (el.groupCodeInput) el.groupCodeInput.disabled = g.active;
+        if (el.groupGenBtn) el.groupGenBtn.disabled = g.active;
+        if (el.groupRelayNote) {
+          el.groupRelayNote.textContent = g.active && g.brokerName
+            ? `Relay: ${g.brokerName} public MQTT (WSS) · End-to-end AES-256 encrypted with your code.`
+            : "Relay: encrypted public MQTT over WSS (EMQX / HiveMQ) · Positions expire automatically when you leave.";
+        }
+
+        if (el.groupModal && el.groupModal.classList.contains("open")) {
+          renderGroupPeerList();
+        }
+      }
+
+      function renderGroupPeerList() {
+        if (!el.groupPeerList) return;
+        const g = state.group;
+        if (!g.active) {
+          el.groupPeerList.innerHTML = `<div class="poi-list-empty">Enter any shared code (4+ chars) and tap START SHARING.</div>`;
+          return;
+        }
+
+        const now = Date.now();
+        const myPos = hasValidGps() ? (state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon }) : null;
+        const peers = Array.from(g.peers.values())
+          .filter((p) => (now - p.rxMs) < GROUP_EXPIRE_MS)
+          .map((p) => ({
+            peer: p,
+            distM: myPos ? distanceMeters(myPos, p) : null,
+            ageSec: Math.max(0, Math.round((now - p.rxMs) / 1000))
+          }))
+          .sort((a, b) => (a.distM === null ? 1 : (b.distM === null ? -1 : a.distM - b.distM)));
+
+        let html = "";
+        const myColor = getGroupPeerColor(getGroupPeerId());
+        const myMeta = myPos
+          ? `${Math.round(state.gps.smoothSpeedKmh || 0)} km/h · broadcasting`
+          : "Waiting for GPS fix...";
+        html += `<div class="group-peer-row">` +
+          `<div class="group-peer-main" style="cursor:default;">` +
+          `<span class="group-peer-dot" style="background:${myColor};"></span>` +
+          `<span class="group-peer-info"><span class="group-peer-name">${escapeHtml(g.name || "Rider")} (You)</span>` +
+          `<span class="group-peer-meta">${escapeHtml(myMeta)}</span></span>` +
+          `<span class="group-peer-dist" style="color:var(--ok);">YOU</span></div></div>`;
+
+        if (peers.length === 0) {
+          html += `<div class="poi-list-empty">Waiting for other riders with code <strong>${escapeHtml(g.code)}</strong>...</div>`;
+        } else {
+          for (let i = 0; i < peers.length; i++) {
+            const { peer, distM, ageSec } = peers[i];
+            const distStr = distM !== null ? formatDistance(distM) : "--";
+            const kmh = Math.round((peer.spd || 0) * 3.6);
+            const ageStr = ageSec < 12 ? "live" : `${ageSec}s ago`;
+            html += `<div class="group-peer-row">` +
+              `<button class="group-peer-main" type="button" data-peer-focus="${escapeHtml(peer.id)}">` +
+              `<span class="group-peer-dot" style="background:${peer.color};"></span>` +
+              `<span class="group-peer-info"><span class="group-peer-name">${escapeHtml(peer.name)}</span>` +
+              `<span class="group-peer-meta">${kmh} km/h · ${ageStr}</span></span>` +
+              `<span class="group-peer-dist">${escapeHtml(distStr)}</span></button>` +
+              `<button class="group-peer-nav-btn" type="button" data-peer-nav="${escapeHtml(peer.id)}" title="Navigate to ${escapeHtml(peer.name)}">NAV</button>` +
+              `</div>`;
+          }
+        }
+        el.groupPeerList.innerHTML = html;
+      }
+
+      function openGroupModal() {
+        if (!el.groupModal) return;
+        if (el.groupNameInput && !el.groupNameInput.value) {
+          try { el.groupNameInput.value = localStorage.getItem("motonav_group_name") || ""; } catch (_) {}
+        }
+        if (el.groupCodeInput && !el.groupCodeInput.value) {
+          try { el.groupCodeInput.value = state.group.code || localStorage.getItem("motonav_group_code") || ""; } catch (_) {}
+        }
+        el.groupModal.classList.add("open");
+        updateGroupUI();
+        renderGroupPeerList();
+      }
+
+      function closeGroupModal() {
+        if (el.groupModal) el.groupModal.classList.remove("open");
       }
 
       /* ===================== ABI & SÜNDMUSED ===================== */
@@ -10354,10 +11427,133 @@
           new ResizeObserver(() => resizeCanvas()).observe(el.radarCanvas.parentElement);
         } catch (_) {}
       }
+      if (el.groupMenuBtn) {
+        el.groupMenuBtn.addEventListener("click", openGroupModal);
+      }
+      if (el.groupCloseBtn) {
+        el.groupCloseBtn.addEventListener("click", closeGroupModal);
+      }
+      if (el.groupModal) {
+        el.groupModal.addEventListener("click", (ev) => {
+          if (ev.target === el.groupModal) closeGroupModal();
+        });
+      }
+      if (el.groupGenBtn) {
+        el.groupGenBtn.addEventListener("click", () => {
+          if (state.group.active) return;
+          const code = generateRandomGroupCode();
+          if (el.groupCodeInput) {
+            el.groupCodeInput.value = code;
+            el.groupCodeInput.focus();
+          }
+          showToast(`Generated code: ${code}`, 1800);
+        });
+      }
+      if (el.groupCopyBtn) {
+        el.groupCopyBtn.addEventListener("click", async () => {
+          const code = normalizeGroupCode((el.groupCodeInput && el.groupCodeInput.value) || state.group.code);
+          if (code.length < 4) {
+            showToast("Enter or generate a code first", 2200);
+            return;
+          }
+          if (el.groupCodeInput) el.groupCodeInput.value = code;
+          let shareUrl = "";
+          try {
+            const u = new URL(window.location.href);
+            u.searchParams.set("group", code);
+            shareUrl = u.toString();
+          } catch (_) {}
+          const text = shareUrl ? `MotoNav Group Code: ${code}\n${shareUrl}` : `MotoNav Group Code: ${code}`;
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+              showToast(`Copied code ${code} & link`, 2200);
+              return;
+            }
+          } catch (_) {}
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            showToast(`Copied code ${code} & link`, 2200);
+          } catch (_) {
+            showToast(`Code: ${code}`, 2600);
+          }
+        });
+      }
+      if (el.groupToggleBtn) {
+        el.groupToggleBtn.addEventListener("click", () => {
+          if (state.group.active) {
+            stopGroupSharing(true);
+          } else {
+            const code = el.groupCodeInput ? el.groupCodeInput.value : "";
+            const name = el.groupNameInput ? el.groupNameInput.value : "";
+            startGroupSharing(code, name, true);
+          }
+        });
+      }
+      if (el.groupCodeInput) {
+        el.groupCodeInput.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" && !state.group.active) {
+            ev.preventDefault();
+            startGroupSharing(el.groupCodeInput.value, el.groupNameInput ? el.groupNameInput.value : "", true);
+          }
+        });
+      }
+      if (el.groupNameInput) {
+        el.groupNameInput.addEventListener("change", () => {
+          const clean = String(el.groupNameInput.value || "").trim().slice(0, 20) || "Rider";
+          state.group.name = clean;
+          try { localStorage.setItem("motonav_group_name", clean); } catch (_) {}
+          if (state.group.active) {
+            maybePublishGroupLocation(true);
+            updateGroupUI();
+          }
+        });
+      }
+      if (el.groupPeerList) {
+        el.groupPeerList.addEventListener("click", (ev) => {
+          const navBtn = ev.target.closest("[data-peer-nav]");
+          if (navBtn) {
+            const pid = navBtn.getAttribute("data-peer-nav");
+            const peer = state.group.peers.get(pid);
+            if (peer) {
+              closeGroupModal();
+              setDestination({ lat: peer.lat, lon: peer.lon, name: peer.name });
+              showToast(`Routing to ${peer.name}`, 2400);
+            }
+            return;
+          }
+          const focusBtn = ev.target.closest("[data-peer-focus]");
+          if (focusBtn) {
+            const pid = focusBtn.getAttribute("data-peer-focus");
+            const peer = state.group.peers.get(pid);
+            if (peer) {
+              state.followGps = false;
+              state.viewCenter = { lat: peer.lat, lon: peer.lon };
+              el.recenterBtn.classList.add("show");
+              updateMgrsUI();
+              state.needsRedraw = true;
+              closeGroupModal();
+              showToast(`Centered on ${peer.name}`, 2200);
+            }
+          }
+        });
+      }
+
       window.addEventListener("online", () => {
         resetFailedTiles(false);
         initOpenFreeMapTileJson();
         if (isPrecipLayerVisible()) ensurePrecipMetadata(true);
+        if (state.group.active && !state.group.mqttSubscribed) {
+          state.group.failCount = 0;
+          connectGroupBroker();
+        }
         addLog("Network restored — reloading base maps");
       });
       async function reacquireWakeLockIfNeeded() {
@@ -10376,10 +11572,23 @@
           reacquireWakeLockIfNeeded();
           updateClockUI();
           if (isPrecipLayerVisible()) ensurePrecipMetadata(false);
+          if (state.group.active) {
+            if (!state.group.ws || state.group.ws.readyState !== WebSocket.OPEN) {
+              connectGroupBroker();
+            } else {
+              maybePublishGroupLocation(true);
+            }
+          }
         }
       });
       window.addEventListener("focus", () => {
         reacquireWakeLockIfNeeded();
+      });
+      window.addEventListener("pagehide", () => {
+        if (state.group.active && state.group.mqttSubscribed) {
+          publishGroupMsg({ t: "bye", id: getGroupPeerId(), ts: Date.now() });
+        }
+        closeGroupSocket();
       });
 
       addLog(`Starting (${window.location.protocol}//${window.location.host || "local"})`);
@@ -10391,6 +11600,9 @@
       let savedPrecipOn = false;
       let savedLsPanelHidden = true;
       let savedCoordSys = "mgrs";
+      let savedGroupName = "";
+      let savedGroupCode = "";
+      let savedGroupActive = false;
       try {
         const stored = localStorage.getItem("motonav_basemap_v2");
         if (stored === "hybrid") savedBaseMap = "osm";
@@ -10405,6 +11617,14 @@
         if (storedLs !== null) savedLsPanelHidden = storedLs !== "0";
         const storedCoordSys = localStorage.getItem("motonav_coord_sys");
         if (storedCoordSys && COORD_SYSTEMS[storedCoordSys]) savedCoordSys = storedCoordSys;
+        savedGroupName = localStorage.getItem("motonav_group_name") || "";
+        savedGroupCode = localStorage.getItem("motonav_group_code") || "";
+        savedGroupActive = localStorage.getItem("motonav_group_active") === "1";
+      } catch (_) {}
+      let urlGroupCode = "";
+      try {
+        const qp = new URLSearchParams(window.location.search);
+        urlGroupCode = normalizeGroupCode(qp.get("group") || "");
       } catch (_) {}
       state.precip.enabled = savedPrecipOn;
       applyBaseMapMode(savedBaseMap, false);
@@ -10414,6 +11634,14 @@
       setSearchPanelOpen(savedSearchOpen, false);
       setMapControlsOpen(savedControlsOpen, false);
       setLandscapePanelHidden(savedLsPanelHidden, false);
+      if (el.groupNameInput && savedGroupName) el.groupNameInput.value = savedGroupName;
+      if (el.groupCodeInput && (urlGroupCode || savedGroupCode)) el.groupCodeInput.value = urlGroupCode || savedGroupCode;
+      updateGroupUI();
+      if (urlGroupCode.length >= 4) {
+        startGroupSharing(urlGroupCode, savedGroupName || "Rider", true);
+      } else if (savedGroupActive && normalizeGroupCode(savedGroupCode).length >= 4) {
+        startGroupSharing(savedGroupCode, savedGroupName || "Rider", false);
+      }
       updateWaypointBadge();
       updatePrecipUI();
       initOpenFreeMapTileJson();
@@ -10422,7 +11650,12 @@
       updateScaleBadge();
       updateGpsUI();
       updateClockUI();
-      setInterval(updateClockUI, 1000);
+      setInterval(() => {
+        updateClockUI();
+        if (state.group.active && el.groupModal && el.groupModal.classList.contains("open")) {
+          renderGroupPeerList();
+        }
+      }, 1000);
       setInterval(() => {
         if (!document.hidden && isPrecipLayerVisible()) ensurePrecipMetadata(false);
       }, 60000);
