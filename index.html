@@ -316,19 +316,24 @@
 
     .canvas-controls-left {
       position: absolute; left: 8px; bottom: 8px;
-      display: flex; flex-direction: column; align-items: flex-start; gap: 6px; z-index: 10;
+      display: flex; flex-direction: column; align-items: stretch; gap: 6px; z-index: 10;
+      max-width: calc(100% - 72px);
     }
     .map-controls-list {
-      display: flex; flex-direction: column; gap: 6px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(112px, 136px));
+      gap: 6px;
     }
     .map-controls-list.collapsed { display: none; }
     .controls-toggle-row {
-      display: flex; align-items: center; gap: 6px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(112px, 136px));
+      gap: 6px;
     }
-    .controls-toggle {
-      min-width: 92px; text-align: center;
-    }
+    .controls-toggle,
     .landscape-panel-btn {
+      min-height: 52px; padding: 0 10px; border-radius: 12px;
+      font-size: 15px; font-weight: 900;
       display: inline-flex; align-items: center; justify-content: center;
       text-align: center; white-space: nowrap;
     }
@@ -417,11 +422,11 @@
     }
     body.landscape-panel-hidden .poi-toast {
       top: auto;
-      bottom: 52px;
+      bottom: 68px;
     }
     body.landscape-panel-hidden .wp-pick-banner {
       top: auto;
-      bottom: 54px;
+      bottom: 70px;
     }
 
     .canvas-controls-right {
@@ -430,10 +435,15 @@
     }
 
     .map-chip {
-      min-height: 36px; padding: 0 10px; border-radius: 10px;
+      min-height: 48px; padding: 0 10px; border-radius: 12px;
       border: 2px solid var(--border); background: rgba(18, 18, 18, 0.92);
-      color: #ffffff; font-size: 12px; font-weight: 800; cursor: pointer;
-      text-align: left;
+      color: #ffffff; font-size: 13px; font-weight: 800; cursor: pointer;
+      text-align: center;
+      display: inline-flex; align-items: center; justify-content: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .map-controls-list .map-chip {
+      min-height: 48px; padding: 0 8px; font-size: 13px;
     }
     .map-chip.active { border-color: var(--ok); color: var(--ok); }
     .map-chip.accent { border-color: var(--accent); color: var(--accent); }
@@ -571,6 +581,14 @@
       .stat-speed .stat-val { font-size: 46px; }
       .stat-lbl { font-size: 15px; }
       .mode-btn { min-height: 68px; padding: 0 12px; font-size: 22px; }
+      .map-controls-list,
+      .controls-toggle-row {
+        grid-template-columns: repeat(2, minmax(136px, 156px));
+        gap: 8px;
+      }
+      .controls-toggle,
+      .landscape-panel-btn { min-height: 56px; font-size: 17px; }
+      .map-controls-list .map-chip { min-height: 52px; font-size: 14px; }
     }
 
     @media (min-width: 980px) and (orientation: portrait) {
@@ -915,8 +933,17 @@
       }
       body.landscape-panel-hidden .poi-toast {
         top: auto;
-        bottom: 52px;
+        bottom: 68px;
       }
+
+      .map-controls-list,
+      .controls-toggle-row {
+        grid-template-columns: repeat(2, minmax(128px, 150px));
+        gap: 7px;
+      }
+      .controls-toggle,
+      .landscape-panel-btn { min-height: 52px; font-size: 16px; }
+      .map-controls-list .map-chip { min-height: 48px; font-size: 14px; }
 
       /* Parem paneel: kiirus, jäänud vahemaa, aeg, kohalejõudmine, kell ja TEEKOND/KOMPASS lüliti */
       .bottombar {
@@ -950,10 +977,18 @@
     }
 
     @media (orientation: landscape) and (max-height: 480px) {
-      .canvas-controls-left, .map-controls-list { gap: 4px; }
-      .canvas-controls-left { bottom: 6px; left: 6px; }
+      .canvas-controls-left { bottom: 6px; left: 6px; gap: 5px; max-width: calc(100% - 62px); }
+      .map-controls-list,
+      .controls-toggle-row {
+        grid-template-columns: repeat(2, minmax(112px, 132px));
+        gap: 5px;
+      }
       .canvas-controls-right { gap: 5px; bottom: 6px; right: 6px; }
-      .map-chip { min-height: 28px; padding: 0 7px; font-size: 11px; border-radius: 8px; }
+      .map-chip { min-height: 40px; padding: 0 6px; font-size: 12px; border-radius: 10px; }
+      .map-controls-list .map-chip { min-height: 40px; padding: 0 6px; font-size: 12px; }
+      .controls-toggle,
+      .landscape-panel-btn { min-height: 42px; padding: 0 8px; border-radius: 10px; font-size: 14px; }
+      body.landscape-panel-hidden .poi-toast { bottom: 56px; }
       .fab { min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
       .fab.precip-fab { font-size: 10px; }
       .precip-legend { top: 34px; width: 142px; padding: 4px 6px; }
