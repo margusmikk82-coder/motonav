@@ -3005,14 +3005,23 @@
         const w = state.canvasW, h = state.canvasH;
         const p = state.pitchFactor || 0;
         const isLandscape = w > h * 1.05;
-        const baseCyRatio = isLandscape ? 0.54 : 0.58;
+        const isHeadingRoute = state.mode !== "compass" && state.orientMode === "heading";
+        const baseCyRatio = isHeadingRoute
+          ? (isLandscape ? 0.68 : 0.70)
+          : (isLandscape ? 0.52 : 0.54);
+        const tiltCyRatio = isHeadingRoute
+          ? (isLandscape ? 0.75 : 0.76)
+          : (isLandscape ? 0.66 : 0.68);
         const cx = w / 2;
-        const cy = h * (baseCyRatio + (0.71 - baseCyRatio) * p);
+        const bottomGuard = (isLandscape && h <= 480) ? 64 : 76;
+        const rawCy = h * (baseCyRatio + (tiltCyRatio - baseCyRatio) * p);
+        const cy = Math.max(h * 0.45, Math.min(h - bottomGuard, rawCy));
+        const refCyRatio = isLandscape ? 0.54 : 0.58;
         const topMargin = isLandscape ? 30 : 36;
         const botMargin = isLandscape ? 14 : 18;
         const radiusPx = Math.max(
           54,
-          Math.min(w * 0.44, h * baseCyRatio - topMargin, h * (1 - baseCyRatio) - botMargin)
+          Math.min(w * 0.44, h * refCyRatio - topMargin, h * (1 - refCyRatio) - botMargin)
         );
         const pxPerM = radiusPx / state.radarRadiusM;
         return { cx, cy, radiusPx, pxPerM, w, h, pitch: p };
