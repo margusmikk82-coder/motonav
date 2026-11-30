@@ -778,6 +778,70 @@
       margin: 0; font-size: 11px; color: var(--muted); line-height: 1.35;
     }
 
+    .map-chip.span-2 { grid-column: 1 / -1; }
+    .map-chip.rec-on {
+      border-color: var(--err); color: var(--err);
+      box-shadow: 0 0 0 1px rgba(255, 61, 87, 0.28);
+    }
+    .gpx-section {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; margin-bottom: 10px;
+    }
+    .gpx-section-title {
+      font-size: 11px; font-weight: 900; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .gpx-track-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; margin-bottom: 8px; font-size: 12px; line-height: 1.4;
+    }
+    .gpx-track-name {
+      font-size: 14px; font-weight: 900; color: var(--text);
+      margin-bottom: 3px; word-break: break-word;
+    }
+    .gpx-track-meta {
+      color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+    }
+    .gpx-stats-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px;
+    }
+    .gpx-stat-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 8px; text-align: center;
+    }
+    .gpx-stat-val {
+      font-size: 18px; font-weight: 900; line-height: 1.05;
+      font-variant-numeric: tabular-nums; color: var(--text);
+    }
+    .gpx-stat-lbl {
+      font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-top: 2px;
+    }
+    .gpx-btn-row {
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .gpx-btn-row button {
+      flex: 1; min-width: 84px; min-height: 40px; padding: 0 8px; border-radius: 9px;
+      border: 2px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .gpx-btn-row button.primary { background: var(--accent); color: #000000; border-color: var(--accent); }
+    .gpx-btn-row button.ok-btn { border-color: var(--ok); color: var(--ok); background: rgba(0, 230, 118, 0.10); }
+    .gpx-btn-row button.danger { background: rgba(255, 61, 87, 0.16); color: var(--err); border-color: var(--err); }
+    .gpx-btn-row button:disabled { opacity: 0.4; cursor: default; }
+    .rec-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      background: var(--muted); margin-right: 5px; vertical-align: middle;
+    }
+    .rec-dot.live {
+      background: var(--err); box-shadow: 0 0 8px rgba(255, 61, 87, 0.8);
+      animation: recPulse 1.1s infinite ease-in-out;
+    }
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
     /* ===================== LANDSCAPE (RÕHTPAIGUTUS: KAART KESKEL) ===================== */
     @media (orientation: landscape) and (min-width: 560px) {
       .app {
@@ -1142,6 +1206,7 @@
 
         <div class="canvas-controls-left">
           <div id="mapControlsList" class="map-controls-list collapsed">
+            <button id="gpxMenuBtn" class="map-chip span-2" type="button">GPX / REC</button>
             <button id="groupMenuBtn" class="map-chip" type="button">GROUP</button>
             <button id="poiMenuBtn" class="map-chip" type="button">POIs</button>
             <button id="autoZoomBtn" class="map-chip active" type="button">ZOOM: AUTO</button>
@@ -1273,6 +1338,56 @@
     </div>
   </div>
 
+  <!-- GPX Tracks & Trip Recorder -->
+  <div id="gpxModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>GPX Tracks &amp; Trip Recorder</h2>
+      <p class="modal-sub">Import .gpx trails (TET, Kurviger, Calimoto) to display on 2D/3D map, or record &amp; export your own ride.</p>
+
+      <div class="gpx-section">
+        <div class="gpx-section-title">
+          <span>Imported GPX Track</span>
+          <span id="gpxTrackBadge">None loaded</span>
+        </div>
+        <div id="gpxTrackInfo" class="gpx-track-card">
+          No GPX file loaded. Tap IMPORT .GPX (or drop a .gpx file onto the map).
+        </div>
+        <input id="gpxFileInput" type="file" accept=".gpx,application/gpx+xml,text/xml,application/xml" style="display:none;" />
+        <div class="gpx-btn-row" style="margin-bottom:6px;">
+          <button id="gpxImportBtn" class="primary" type="button">IMPORT .GPX</button>
+          <button id="gpxCenterBtn" type="button" disabled>VIEW TRACK</button>
+          <button id="gpxClearBtn" type="button" disabled>CLEAR</button>
+        </div>
+        <div class="gpx-btn-row">
+          <button id="gpxToStartBtn" class="ok-btn" type="button" disabled>ROUTE TO START</button>
+          <button id="gpxToRouteBtn" type="button" disabled>CONVERT TO ROUTE</button>
+        </div>
+      </div>
+
+      <div class="gpx-section">
+        <div class="gpx-section-title">
+          <span><span id="recStatusDot" class="rec-dot"></span><span id="recStatusText">Trip Recorder · Idle</span></span>
+          <span id="recPtsBadge">0 pts</span>
+        </div>
+        <div class="gpx-stats-grid">
+          <div class="gpx-stat-box"><div id="recDistVal" class="gpx-stat-val">0.0 km</div><div class="gpx-stat-lbl">Distance</div></div>
+          <div class="gpx-stat-box"><div id="recDurVal" class="gpx-stat-val">00:00:00</div><div class="gpx-stat-lbl">Duration</div></div>
+          <div class="gpx-stat-box"><div id="recAvgVal" class="gpx-stat-val">0 km/h</div><div class="gpx-stat-lbl">Avg Speed</div></div>
+          <div class="gpx-stat-box"><div id="recMaxVal" class="gpx-stat-val">0 km/h</div><div class="gpx-stat-lbl">Max Speed</div></div>
+        </div>
+        <div class="gpx-btn-row">
+          <button id="recToggleBtn" class="primary" type="button">START REC</button>
+          <button id="recExportBtn" class="ok-btn" type="button" disabled>EXPORT .GPX</button>
+          <button id="recResetBtn" type="button" disabled>RESET</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="gpxCloseBtn" type="button">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
   <!-- GPS Diagnostics -->
   <div id="diagModal" class="modal-backdrop">
     <div class="modal">
@@ -1334,6 +1449,7 @@
         hideCtaBtn: $("hideCtaBtn"),
         mapControlsList: $("mapControlsList"), mapControlsToggleBtn: $("mapControlsToggleBtn"),
         landscapePanelBtn: $("landscapePanelBtn"),
+        gpxMenuBtn: $("gpxMenuBtn"),
         groupMenuBtn: $("groupMenuBtn"),
         poiMenuBtn: $("poiMenuBtn"), autoZoomBtn: $("autoZoomBtn"),
         orientBtn: $("orientBtn"), view3dBtn: $("view3dBtn"), baseMapBtn: $("baseMapBtn"), mapCredit: $("mapCredit"),
@@ -1355,6 +1471,13 @@
         groupGenBtn: $("groupGenBtn"), groupCopyBtn: $("groupCopyBtn"),
         groupToggleBtn: $("groupToggleBtn"), groupCloseBtn: $("groupCloseBtn"),
         groupPeerList: $("groupPeerList"), groupRelayNote: $("groupRelayNote"),
+        gpxModal: $("gpxModal"), gpxTrackBadge: $("gpxTrackBadge"), gpxTrackInfo: $("gpxTrackInfo"),
+        gpxFileInput: $("gpxFileInput"), gpxImportBtn: $("gpxImportBtn"),
+        gpxCenterBtn: $("gpxCenterBtn"), gpxClearBtn: $("gpxClearBtn"),
+        gpxToStartBtn: $("gpxToStartBtn"), gpxToRouteBtn: $("gpxToRouteBtn"), gpxCloseBtn: $("gpxCloseBtn"),
+        recStatusDot: $("recStatusDot"), recStatusText: $("recStatusText"), recPtsBadge: $("recPtsBadge"),
+        recDistVal: $("recDistVal"), recDurVal: $("recDurVal"), recAvgVal: $("recAvgVal"), recMaxVal: $("recMaxVal"),
+        recToggleBtn: $("recToggleBtn"), recExportBtn: $("recExportBtn"), recResetBtn: $("recResetBtn"),
         diagModal: $("diagModal"), dMgrsPos: $("dMgrsPos"), dMgrsDest: $("dMgrsDest"),
         dAcc: $("dAcc"), dSpdHdg: $("dSpdHdg"), dEnv: $("dEnv"), dPerm: $("dPerm"),
         diagLog: $("diagLog"), retryGpsBtn: $("retryGpsBtn"), retryNetBtn: $("retryNetBtn"),
@@ -1997,6 +2120,17 @@
           reconnectTimer: null,
           connectTimeoutTimer: null,
           peers: new Map()
+        },
+        gpxTrack: null,
+        recorder: {
+          active: false,
+          startMs: 0,
+          elapsedMs: 0,
+          lastTickMs: 0,
+          distanceM: 0,
+          maxSpeedKmh: 0,
+          points: [],
+          lastSaveMs: 0
         }
       };
 
@@ -5564,6 +5698,7 @@
           updateNavigation();
         }
         maybePublishGroupLocation(false);
+        recordTripPoint(coord, state.gps.rawSpeedMps, position.coords.altitude, acc);
 
         const newBasePos = (state.route && !state.offRoute && state.riderProj)
           ? getRouteAlignedPos(coord, state.riderProj, state.riderProj)
@@ -8889,6 +9024,11 @@
             }
           }
 
+          // B2) IMPORDITUD GPX RADA JA SALVESTATAV SÕIDUJÄLG (2D JA 3D)
+          if (state.gpxTrack || (state.recorder && state.recorder.points.length > 1)) {
+            drawGpxOverlay(ctx, cam, pal, toRotXY, graphicMaxRoadW);
+          }
+
           // C) AKTIIVNE MARSRUUT (2D JA 3D PERSPEKTIIV-LAIUSEGA; KOMPASSIVAATES PÕHITEE + PÖÖRDEPUNKTIDE HARUTEED)
           if (state.route && state.route.coords.length > 1) {
             const coords = state.route.coords;
@@ -9177,6 +9317,11 @@
               const dScale = cam.is3d ? Math.max(0.68, Math.min(1.25, dp.k)) : 1;
               drawTargetCrosshair(ctx, dp.sx, dp.sy, pal, dScale);
             }
+          }
+
+          // E1) GPX RAJA ALGUS-, LÕPP- JA VAHEPUNKTID
+          if (state.gpxTrack) {
+            drawGpxMarkers(ctx, cam, pal, toRotXY, w, h);
           }
 
           // E2) GRUPISÕIDU KAASLASED (2D JA 3D + EKRAANISERVA SUUNAVIIDAD)
@@ -10296,6 +10441,757 @@
 
       function closeGroupModal() {
         if (el.groupModal) el.groupModal.classList.remove("open");
+      }
+
+      /* ===================== GPX IMPORT & SÕIDU SALVESTUS (TRIP RECORDER) ===================== */
+
+      const GPX_STORAGE_KEY = "motonav_gpx_track_v1";
+      const REC_STORAGE_KEY = "motonav_trip_rec_v1";
+
+      function xmlEscape(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&apos;");
+      }
+
+      function formatDurationHMS(ms) {
+        const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+        const hh = Math.floor(totalSec / 3600);
+        const mm = Math.floor((totalSec % 3600) / 60);
+        const ss = totalSec % 60;
+        return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+      }
+
+      function pointSegDistMeters(p, a, b) {
+        const cosLat = Math.cos(toRad(a.lat));
+        const px = (p.lon - a.lon) * 111320 * cosLat;
+        const py = (p.lat - a.lat) * 111320;
+        const bx = (b.lon - a.lon) * 111320 * cosLat;
+        const by = (b.lat - a.lat) * 111320;
+        const len2 = bx * bx + by * by;
+        if (len2 < 1e-6) return Math.hypot(px, py);
+        const t = Math.max(0, Math.min(1, (px * bx + py * by) / len2));
+        return Math.hypot(px - bx * t, py - by * t);
+      }
+
+      function simplifyGpxSegment(pts, toleranceM, maxPts) {
+        if (!pts || pts.length <= 2) return pts ? pts.slice() : [];
+        const n = pts.length;
+        const keep = new Uint8Array(n);
+        keep[0] = 1;
+        keep[n - 1] = 1;
+        const stack = [[0, n - 1]];
+        const tol = Math.max(0.5, toleranceM || 3);
+
+        while (stack.length > 0) {
+          const pair = stack.pop();
+          const s = pair[0], e = pair[1];
+          if (e - s <= 1) continue;
+          let maxD = 0;
+          let maxIdx = -1;
+          const a = pts[s], b = pts[e];
+          for (let i = s + 1; i < e; i++) {
+            const d = pointSegDistMeters(pts[i], a, b);
+            if (d > maxD) {
+              maxD = d;
+              maxIdx = i;
+            }
+          }
+          if (maxD > tol && maxIdx > s && maxIdx < e) {
+            keep[maxIdx] = 1;
+            stack.push([s, maxIdx], [maxIdx, e]);
+          }
+        }
+
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          if (keep[i]) out.push({ lat: pts[i].lat, lon: pts[i].lon });
+        }
+        if (maxPts && out.length > maxPts) {
+          const step = (out.length - 1) / (maxPts - 1);
+          const capped = [];
+          for (let i = 0; i < maxPts; i++) {
+            capped.push(out[Math.min(out.length - 1, Math.round(i * step))]);
+          }
+          return capped;
+        }
+        return out;
+      }
+
+      function getXmlTags(node, localName) {
+        if (!node) return [];
+        if (typeof node.getElementsByTagNameNS === "function") {
+          const nsList = node.getElementsByTagNameNS("*", localName);
+          if (nsList && nsList.length > 0) return Array.from(nsList);
+        }
+        return Array.from(node.getElementsByTagName(localName) || []);
+      }
+
+      function getXmlFirstChildText(node, localName) {
+        const list = getXmlTags(node, localName);
+        if (!list.length) return "";
+        return String(list[0].textContent || "").trim();
+      }
+
+      function parseGpxXml(xmlText, fallbackName) {
+        if (typeof xmlText !== "string" || !xmlText.trim()) {
+          throw new Error("Empty GPX file");
+        }
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlText, "application/xml");
+        if (!doc || getXmlTags(doc, "parsererror").length > 0) {
+          throw new Error("Invalid GPX XML format");
+        }
+
+        let name = "";
+        const metaNodes = getXmlTags(doc, "metadata");
+        if (metaNodes.length) name = getXmlFirstChildText(metaNodes[0], "name");
+        const trkNodes = getXmlTags(doc, "trk");
+        if (!name && trkNodes.length) name = getXmlFirstChildText(trkNodes[0], "name");
+        const rteNodes = getXmlTags(doc, "rte");
+        if (!name && rteNodes.length) name = getXmlFirstChildText(rteNodes[0], "name");
+        if (!name) name = String(fallbackName || "GPX Track").replace(/\.gpx$/i, "").trim() || "GPX Track";
+
+        const rawSegments = [];
+        const segNodes = getXmlTags(doc, "trkseg");
+        for (let si = 0; si < segNodes.length; si++) {
+          const ptNodes = getXmlTags(segNodes[si], "trkpt");
+          const seg = [];
+          for (let pi = 0; pi < ptNodes.length; pi++) {
+            const c = toValidCoord(ptNodes[pi].getAttribute("lat"), ptNodes[pi].getAttribute("lon"));
+            if (!c) continue;
+            const eleStr = getXmlFirstChildText(ptNodes[pi], "ele");
+            const ele = eleStr !== "" ? parseFloat(eleStr) : NaN;
+            seg.push(Number.isFinite(ele) ? { lat: c.lat, lon: c.lon, ele } : { lat: c.lat, lon: c.lon });
+          }
+          if (seg.length >= 2) rawSegments.push(seg);
+        }
+
+        if (rawSegments.length === 0 && rteNodes.length > 0) {
+          for (let ri = 0; ri < rteNodes.length; ri++) {
+            const ptNodes = getXmlTags(rteNodes[ri], "rtept");
+            const seg = [];
+            for (let pi = 0; pi < ptNodes.length; pi++) {
+              const c = toValidCoord(ptNodes[pi].getAttribute("lat"), ptNodes[pi].getAttribute("lon"));
+              if (!c) continue;
+              const eleStr = getXmlFirstChildText(ptNodes[pi], "ele");
+              const ele = eleStr !== "" ? parseFloat(eleStr) : NaN;
+              seg.push(Number.isFinite(ele) ? { lat: c.lat, lon: c.lon, ele } : { lat: c.lat, lon: c.lon });
+            }
+            if (seg.length >= 2) rawSegments.push(seg);
+          }
+        }
+
+        const waypoints = [];
+        const wptNodes = getXmlTags(doc, "wpt");
+        for (let wi = 0; wi < wptNodes.length && waypoints.length < 60; wi++) {
+          const c = toValidCoord(wptNodes[wi].getAttribute("lat"), wptNodes[wi].getAttribute("lon"));
+          if (!c) continue;
+          const wName = getXmlFirstChildText(wptNodes[wi], "name") || `WP ${waypoints.length + 1}`;
+          waypoints.push({ lat: c.lat, lon: c.lon, name: wName.slice(0, 32) });
+        }
+
+        if (rawSegments.length === 0) {
+          if (waypoints.length >= 2) {
+            rawSegments.push(waypoints.map((w) => ({ lat: w.lat, lon: w.lon })));
+          } else {
+            throw new Error("No track or route points found in GPX");
+          }
+        }
+
+        let totalDistM = 0;
+        let pointCount = 0;
+        let eleGainM = 0;
+        let eleLossM = 0;
+        let hasEle = false;
+        let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+        const drawSegments = [];
+
+        for (let si = 0; si < rawSegments.length; si++) {
+          const seg = rawSegments[si];
+          pointCount += seg.length;
+          let lastRefEle = null;
+          for (let i = 0; i < seg.length; i++) {
+            const pt = seg[i];
+            if (pt.lat < minLat) minLat = pt.lat;
+            if (pt.lat > maxLat) maxLat = pt.lat;
+            if (pt.lon < minLon) minLon = pt.lon;
+            if (pt.lon > maxLon) maxLon = pt.lon;
+            if (i > 0) totalDistM += distanceMeters(seg[i - 1], pt);
+            if (Number.isFinite(pt.ele)) {
+              hasEle = true;
+              if (lastRefEle === null) {
+                lastRefEle = pt.ele;
+              } else {
+                const de = pt.ele - lastRefEle;
+                if (Math.abs(de) >= 3) {
+                  if (de > 0) eleGainM += de;
+                  else eleLossM += -de;
+                  lastRefEle = pt.ele;
+                }
+              }
+            }
+          }
+          const tol = seg.length > 5000 ? 6 : (seg.length > 1500 ? 4 : 2.5);
+          drawSegments.push(simplifyGpxSegment(seg, tol, 2500));
+        }
+
+        const firstSeg = drawSegments[0];
+        const lastSeg = drawSegments[drawSegments.length - 1];
+        const startPt = firstSeg[0];
+        const endPt = lastSeg[lastSeg.length - 1];
+        const center = { lat: (minLat + maxLat) * 0.5, lon: (minLon + maxLon) * 0.5 };
+        const spanM = Math.max(
+          distanceMeters({ lat: minLat, lon: center.lon }, { lat: maxLat, lon: center.lon }),
+          distanceMeters({ lat: center.lat, lon: minLon }, { lat: center.lat, lon: maxLon })
+        );
+
+        return {
+          name: name.slice(0, 64),
+          drawSegments,
+          waypoints,
+          totalDistM,
+          pointCount,
+          hasEle,
+          eleGainM: Math.round(eleGainM),
+          eleLossM: Math.round(eleLossM),
+          bounds: { minLat, maxLat, minLon, maxLon },
+          center,
+          spanM,
+          startPt,
+          endPt
+        };
+      }
+
+      function computeGpxRemainingDistM(track, pos) {
+        if (!track || !pos || !track.drawSegments || !track.drawSegments.length) return null;
+        let bestDist = Infinity;
+        let bestSeg = 0;
+        let bestIdx = 0;
+        for (let si = 0; si < track.drawSegments.length; si++) {
+          const seg = track.drawSegments[si];
+          for (let i = 0; i < seg.length; i++) {
+            const d = distanceMeters(pos, seg[i]);
+            if (d < bestDist) {
+              bestDist = d;
+              bestSeg = si;
+              bestIdx = i;
+            }
+          }
+        }
+        if (bestDist > 25000) return null;
+        let rem = 0;
+        for (let si = bestSeg; si < track.drawSegments.length; si++) {
+          const seg = track.drawSegments[si];
+          const startI = si === bestSeg ? bestIdx : 0;
+          for (let i = startI + 1; i < seg.length; i++) {
+            rem += distanceMeters(seg[i - 1], seg[i]);
+          }
+        }
+        return rem;
+      }
+
+      function saveGpxTrackToStorage(track) {
+        try {
+          if (!track) {
+            localStorage.removeItem(GPX_STORAGE_KEY);
+            return;
+          }
+          const json = JSON.stringify(track);
+          if (json.length <= 420000) {
+            localStorage.setItem(GPX_STORAGE_KEY, json);
+          }
+        } catch (_) {}
+      }
+
+      function loadGpxTrackFromXml(xmlText, fileName, shouldCenter) {
+        try {
+          const track = parseGpxXml(xmlText, fileName);
+          state.gpxTrack = track;
+          saveGpxTrackToStorage(track);
+          updateGpxUI();
+          state.needsRedraw = true;
+          addLog(`GPX loaded: ${track.name} (${formatDistance(track.totalDistM)}, ${track.pointCount} pts)`);
+          showToast(`GPX loaded: ${track.name} (${formatDistance(track.totalDistM)})`, 3000);
+          if (shouldCenter) centerMapOnGpxTrack();
+          return track;
+        } catch (err) {
+          const msg = err && err.message ? err.message : "Failed to parse GPX file";
+          showToast(`GPX error: ${msg}`, 3200);
+          addLog(`GPX import error: ${msg}`);
+          return null;
+        }
+      }
+
+      function clearGpxTrack() {
+        state.gpxTrack = null;
+        saveGpxTrackToStorage(null);
+        updateGpxUI();
+        state.needsRedraw = true;
+        showToast("GPX track cleared", 2000);
+        addLog("GPX track cleared");
+      }
+
+      function centerMapOnGpxTrack() {
+        const tr = state.gpxTrack;
+        if (!tr || !tr.center) return;
+        state.followGps = false;
+        state.viewCenter = { lat: tr.center.lat, lon: tr.center.lon };
+        el.recenterBtn.classList.add("show");
+        setAutoZoomMode(false, false);
+        const fitR = Math.max(150, Math.min(180000, Math.round((tr.spanM || 1000) * 0.62)));
+        state.targetRadiusM = fitR;
+        state.radarRadiusM = fitR;
+        updateScaleBadge();
+        updateMgrsUI();
+        state.needsRedraw = true;
+        closeGpxModal();
+      }
+
+      function routeToGpxStart() {
+        const tr = state.gpxTrack;
+        if (!tr || !tr.startPt) return;
+        closeGpxModal();
+        setDestination({
+          lat: tr.startPt.lat,
+          lon: tr.startPt.lon,
+          name: `${tr.name} (Start)`
+        });
+      }
+
+      function convertGpxToActiveRoute() {
+        const tr = state.gpxTrack;
+        if (!tr || !tr.drawSegments || !tr.drawSegments.length) return;
+        const flat = [];
+        for (let si = 0; si < tr.drawSegments.length; si++) {
+          const seg = tr.drawSegments[si];
+          for (let i = 0; i < seg.length; i++) flat.push(seg[i]);
+        }
+        if (flat.length < 2) return;
+
+        // Vali kuni 8 ühtlast vahepunkti piki GPX rada + lõpp-punkt sihtkohaks
+        const cum = [0];
+        for (let i = 1; i < flat.length; i++) {
+          cum.push(cum[i - 1] + distanceMeters(flat[i - 1], flat[i]));
+        }
+        const total = cum[cum.length - 1];
+        const maxStops = Math.min(8, Math.max(0, Math.floor(total / 2500)));
+        const newWps = [];
+        if (maxStops > 0 && total > 3000) {
+          for (let k = 1; k <= maxStops; k++) {
+            const targetD = (total * k) / (maxStops + 1);
+            let idx = 0;
+            while (idx < cum.length - 1 && cum[idx] < targetD) idx++;
+            const pt = flat[idx];
+            newWps.push({
+              id: `gpx_wp_${k}_${Date.now()}`,
+              lat: pt.lat,
+              lon: pt.lon,
+              name: `${tr.name} #${k}`,
+              passed: false
+            });
+          }
+        }
+        state.waypoints = newWps;
+        updateWaypointBadge();
+        closeGpxModal();
+        const endPt = flat[flat.length - 1];
+        setDestination({
+          lat: endPt.lat,
+          lon: endPt.lon,
+          name: `${tr.name} (Finish)`
+        });
+        showToast(`Converting GPX to road route (${newWps.length} stops)...`, 2800);
+      }
+
+      function getRecorderElapsedMs() {
+        const r = state.recorder;
+        if (!r) return 0;
+        if (r.active && r.lastTickMs > 0) {
+          return r.elapsedMs + Math.max(0, Date.now() - r.lastTickMs);
+        }
+        return r.elapsedMs;
+      }
+
+      function saveRecorderToStorage() {
+        const r = state.recorder;
+        try {
+          if (!r || (!r.active && r.points.length === 0)) {
+            localStorage.removeItem(REC_STORAGE_KEY);
+            return;
+          }
+          const payload = {
+            active: r.active,
+            startMs: r.startMs,
+            elapsedMs: getRecorderElapsedMs(),
+            distanceM: r.distanceM,
+            maxSpeedKmh: r.maxSpeedKmh,
+            points: r.points
+          };
+          localStorage.setItem(REC_STORAGE_KEY, JSON.stringify(payload));
+          r.lastSaveMs = Date.now();
+        } catch (_) {}
+      }
+
+      function restoreGpxAndRecorderFromStorage() {
+        try {
+          const rawGpx = localStorage.getItem(GPX_STORAGE_KEY);
+          if (rawGpx) {
+            const parsed = JSON.parse(rawGpx);
+            if (parsed && Array.isArray(parsed.drawSegments) && parsed.drawSegments.length > 0) {
+              state.gpxTrack = parsed;
+            }
+          }
+        } catch (_) {}
+        try {
+          const rawRec = localStorage.getItem(REC_STORAGE_KEY);
+          if (rawRec) {
+            const parsed = JSON.parse(rawRec);
+            if (parsed && Array.isArray(parsed.points)) {
+              const r = state.recorder;
+              r.active = Boolean(parsed.active);
+              r.startMs = Number(parsed.startMs) || 0;
+              r.elapsedMs = Number(parsed.elapsedMs) || 0;
+              r.lastTickMs = r.active ? Date.now() : 0;
+              r.distanceM = Number(parsed.distanceM) || 0;
+              r.maxSpeedKmh = Number(parsed.maxSpeedKmh) || 0;
+              r.points = parsed.points.filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+            }
+          }
+        } catch (_) {}
+      }
+
+      function startTripRecorder() {
+        const r = state.recorder;
+        if (r.active) return;
+        const now = Date.now();
+        if (!r.startMs) r.startMs = now;
+        r.active = true;
+        r.lastTickMs = now;
+        if (hasValidGps()) {
+          recordTripPoint(
+            { lat: state.gps.lat, lon: state.gps.lon },
+            state.gps.rawSpeedMps || 0,
+            null,
+            state.gps.accuracy || 0,
+            true
+          );
+        }
+        saveRecorderToStorage();
+        updateGpxUI();
+        state.needsRedraw = true;
+        addLog("Trip recording started");
+        showToast("Trip recording started", 2200);
+      }
+
+      function stopTripRecorder() {
+        const r = state.recorder;
+        if (!r.active) return;
+        r.elapsedMs = getRecorderElapsedMs();
+        r.lastTickMs = 0;
+        r.active = false;
+        saveRecorderToStorage();
+        updateGpxUI();
+        addLog(`Trip recording paused (${formatDistance(r.distanceM)}, ${r.points.length} pts)`);
+        showToast(`Recording paused · ${formatDistance(r.distanceM)}`, 2400);
+      }
+
+      function resetTripRecorder() {
+        const r = state.recorder;
+        r.active = false;
+        r.startMs = 0;
+        r.elapsedMs = 0;
+        r.lastTickMs = 0;
+        r.distanceM = 0;
+        r.maxSpeedKmh = 0;
+        r.points = [];
+        saveRecorderToStorage();
+        updateGpxUI();
+        state.needsRedraw = true;
+        showToast("Recorded trip cleared", 2000);
+        addLog("Recorded trip reset");
+      }
+
+      function recordTripPoint(coord, speedMps, altM, accM, forceFirst) {
+        const r = state.recorder;
+        if (!r || !r.active || !coord) return;
+        if (!forceFirst && Number.isFinite(accM) && accM > 65 && r.points.length > 0) return;
+
+        const now = Date.now();
+        const kmh = Math.max(0, (Number(speedMps) || 0) * 3.6);
+        if (kmh > r.maxSpeedKmh && kmh < 320) r.maxSpeedKmh = kmh;
+
+        const prev = r.points.length > 0 ? r.points[r.points.length - 1] : null;
+        if (prev) {
+          const dist = distanceMeters(prev, coord);
+          const dtSec = Math.max(0.1, (now - (prev.t || now)) / 1000);
+          if (dist / dtSec > 250) return; // Ignore GPS teleport glitch
+          if (!forceFirst && dist < 5 && (kmh < 4 || dtSec < 4)) return;
+          if (dist >= 2) r.distanceM += dist;
+        }
+
+        const pt = {
+          lat: Number(coord.lat.toFixed(6)),
+          lon: Number(coord.lon.toFixed(6)),
+          t: now
+        };
+        if (altM !== null && altM !== undefined && Number.isFinite(Number(altM))) {
+          pt.ele = Math.round(Number(altM) * 10) / 10;
+        }
+        r.points.push(pt);
+
+        // Hoia punktide maht mõistlikuna ka pikkadel mitmepäevastel sõitudel
+        if (r.points.length > 8000) {
+          const thinned = [];
+          for (let i = 0; i < r.points.length; i++) {
+            if (i === 0 || i === r.points.length - 1 || i % 2 === 0) thinned.push(r.points[i]);
+          }
+          r.points = thinned;
+        }
+
+        if (now - r.lastSaveMs >= 15000) {
+          saveRecorderToStorage();
+        }
+        updateGpxUI();
+        state.needsRedraw = true;
+      }
+
+      function buildGpxExportXml(rec) {
+        const r = rec || state.recorder;
+        const startDate = new Date(r.startMs || Date.now());
+        const isoStart = startDate.toISOString();
+        const name = `MotoNav Ride ${isoStart.slice(0, 10)} ${isoStart.slice(11, 16)}`;
+        const lines = [
+          `<?xml version="1.0" encoding="UTF-8"?>`,
+          `<gpx version="1.1" creator="MotoNav" xmlns="http://www.topografix.com/GPX/1/1">`,
+          `  <metadata>`,
+          `    <name>${xmlEscape(name)}</name>`,
+          `    <time>${isoStart}</time>`,
+          `  </metadata>`,
+          `  <trk>`,
+          `    <name>${xmlEscape(name)}</name>`,
+          `    <trkseg>`
+        ];
+        for (let i = 0; i < r.points.length; i++) {
+          const p = r.points[i];
+          const eleTag = Number.isFinite(p.ele) ? `<ele>${p.ele}</ele>` : "";
+          const timeTag = p.t ? `<time>${new Date(p.t).toISOString()}</time>` : "";
+          lines.push(`      <trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}">${eleTag}${timeTag}</trkpt>`);
+        }
+        lines.push(`    </trkseg>`, `  </trk>`, `</gpx>`);
+        return lines.join("\n");
+      }
+
+      function exportRecordedGpx() {
+        const r = state.recorder;
+        if (!r || r.points.length < 2) {
+          showToast("Record at least 2 GPS points to export", 2400);
+          return;
+        }
+        const xml = buildGpxExportXml(r);
+        const d = new Date(r.startMs || Date.now());
+        const pad = (v) => String(v).padStart(2, "0");
+        const fname = `motonav-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.gpx`;
+        try {
+          const blob = new Blob([xml], { type: "application/gpx+xml;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = fname;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          showToast(`Exported ${fname}`, 2600);
+          addLog(`Exported GPX: ${fname} (${r.points.length} pts)`);
+        } catch (err) {
+          showToast("GPX export failed", 2600);
+        }
+      }
+
+      function drawGpxOverlay(ctx, cam, pal, toRotXY, graphicMaxRoadW) {
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // 1) Salvestatava sõidu jälg (kerge helesinine katkendjoon)
+        if (state.recorder && state.recorder.points.length > 1) {
+          const pts = state.recorder.points;
+          const step = pts.length > 1200 ? Math.ceil(pts.length / 1200) : 1;
+          const rotRec = [];
+          for (let i = 0; i < pts.length; i += step) {
+            rotRec.push(toRotXY(pts[i]));
+          }
+          if (step > 1) rotRec.push(toRotXY(pts[pts.length - 1]));
+          const recCol = state.dayMode ? "rgba(2, 132, 199, 0.85)" : "rgba(56, 189, 248, 0.85)";
+          drawRoutePolyline(ctx, rotRec, recCol, 3.8, [7, 5], cam);
+        }
+
+        // 2) Imporditud GPX rada (kõrge kontrastsusega lilla/magenta, nähtav nii 2D kui 3D vaates)
+        const tr = state.gpxTrack;
+        if (tr && tr.drawSegments && tr.drawSegments.length > 0) {
+          const gpxColor = state.dayMode ? "#9c27b0" : "#e040fb";
+          const hasGraphicRoads = graphicMaxRoadW > 0;
+          const gpxW = hasGraphicRoads ? Math.max(6.0, graphicMaxRoadW + 1.8) : 6.0;
+          const gpxCasingW = gpxW + 3.4;
+          const gpxMin3d = hasGraphicRoads ? Math.min(gpxW, graphicMaxRoadW + 1.4) : 0;
+          const gpxMax3d = hasGraphicRoads ? Math.min(gpxW * 1.5, Math.max(gpxW * 1.15, 11)) : 0;
+          const gpxCasingMin3d = hasGraphicRoads ? gpxMin3d + 3.4 : 0;
+          const gpxCasingMax3d = hasGraphicRoads ? gpxMax3d + 3.4 : 0;
+
+          for (let si = 0; si < tr.drawSegments.length; si++) {
+            const seg = tr.drawSegments[si];
+            if (!seg || seg.length < 2) continue;
+            const rotPts = [];
+            for (let i = 0; i < seg.length; i++) rotPts.push(toRotXY(seg[i]));
+            drawRoutePolyline(ctx, rotPts, pal.bg, gpxCasingW, [], cam, gpxCasingMin3d, gpxCasingMax3d);
+            drawRoutePolyline(ctx, rotPts, gpxColor, gpxW, [], cam, gpxMin3d, gpxMax3d);
+            if (state.radarRadiusM <= 800) {
+              drawRouteDirectionChevrons(ctx, rotPts, cam, pal, 82, gpxW);
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawGpxMarkers(ctx, cam, pal, toRotXY, w, h) {
+        const tr = state.gpxTrack;
+        if (!tr) return;
+        const isDay = state.dayMode;
+        const minTopY = cam.is3d ? Math.max(cam.horizonY + 18, 22) : 16;
+
+        const drawPin = (coord, badgeTxt, fillCol, labelTxt) => {
+          if (!coord) return;
+          const rPt = toRotXY(coord);
+          if (cam.is3d && (rPt.ry > cam.maxRy || rPt.ry < cam.minRy)) return;
+          const p = cam.projectRot(rPt.rx, rPt.ry);
+          if (p.sx < -20 || p.sx > w + 20 || p.sy < minTopY || p.sy > h + 20) return;
+          const sc = cam.is3d ? Math.max(0.75, Math.min(1.15, p.k)) : 1;
+          const rad = 10 * sc;
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
+          ctx.fillStyle = fillCol;
+          ctx.fill();
+          ctx.strokeStyle = pal.bg;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `900 ${Math.max(9, Math.round(11 * sc))}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(badgeTxt, p.sx, p.sy + 0.5);
+
+          if (labelTxt && state.radarRadiusM <= 15000) {
+            ctx.font = "800 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+            const tw = ctx.measureText(labelTxt).width;
+            const pw = tw + 12, ph = 18;
+            const px = Math.max(6, Math.min(w - pw - 6, p.sx - pw * 0.5));
+            const py = Math.max(6, p.sy - rad - ph - 4);
+            drawRoundedPillPath(ctx, px, py, pw, ph, 6);
+            ctx.fillStyle = isDay ? "rgba(255,255,255,0.92)" : "rgba(10,12,16,0.88)";
+            ctx.fill();
+            ctx.strokeStyle = fillCol;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = isDay ? "#0f172a" : "#ffffff";
+            ctx.fillText(labelTxt, px + pw * 0.5, py + ph * 0.5 + 0.5);
+          }
+        };
+
+        ctx.save();
+        if (tr.waypoints && tr.waypoints.length > 0) {
+          for (let i = 0; i < tr.waypoints.length; i++) {
+            const wp = tr.waypoints[i];
+            drawPin(wp, "W", isDay ? "#7b1fa2" : "#ce93d8", wp.name);
+          }
+        }
+        drawPin(tr.startPt, "S", "#00b85c", "GPX Start");
+        if (tr.endPt && tr.startPt && distanceMeters(tr.startPt, tr.endPt) > 40) {
+          drawPin(tr.endPt, "F", isDay ? "#9c27b0" : "#e040fb", "GPX Finish");
+        }
+        ctx.restore();
+      }
+
+      function updateGpxUI() {
+        const tr = state.gpxTrack;
+        const r = state.recorder;
+        const elapsedMs = getRecorderElapsedMs();
+        const avgKmh = elapsedMs > 5000 ? (r.distanceM / (elapsedMs / 1000)) * 3.6 : 0;
+
+        if (el.gpxMenuBtn) {
+          el.gpxMenuBtn.classList.toggle("rec-on", r.active);
+          el.gpxMenuBtn.classList.toggle("active", !r.active && Boolean(tr));
+          if (r.active && tr) {
+            el.gpxMenuBtn.textContent = `● REC · GPX (${formatDistance(r.distanceM)})`;
+          } else if (r.active) {
+            el.gpxMenuBtn.textContent = `● REC · ${formatDistance(r.distanceM)}`;
+          } else if (tr) {
+            el.gpxMenuBtn.textContent = `GPX · ${formatDistance(tr.totalDistM)}`;
+          } else {
+            el.gpxMenuBtn.textContent = "GPX / REC";
+          }
+        }
+
+        if (el.gpxTrackBadge) {
+          el.gpxTrackBadge.textContent = tr ? `${formatDistance(tr.totalDistM)}` : "None loaded";
+        }
+        if (el.gpxTrackInfo) {
+          if (!tr) {
+            el.gpxTrackInfo.innerHTML = `No GPX file loaded. Tap <strong>IMPORT .GPX</strong> (or drop a .gpx file onto the map).`;
+          } else {
+            const myPos = hasValidGps() ? (state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon }) : null;
+            const remM = myPos ? computeGpxRemainingDistM(tr, myPos) : null;
+            const eleStr = tr.hasEle ? ` · ↗ +${tr.eleGainM}m / ↘ -${tr.eleLossM}m` : "";
+            const wpStr = tr.waypoints && tr.waypoints.length ? ` · ${tr.waypoints.length} wpts` : "";
+            const remStr = remM !== null ? ` · Rem: ${formatDistance(remM)}` : "";
+            el.gpxTrackInfo.innerHTML =
+              `<div class="gpx-track-name">${escapeHtml(tr.name)}</div>` +
+              `<div class="gpx-track-meta">${escapeHtml(formatDistance(tr.totalDistM))} · ${tr.pointCount} pts${escapeHtml(wpStr)}${escapeHtml(eleStr)}${escapeHtml(remStr)}</div>`;
+          }
+        }
+        if (el.gpxCenterBtn) el.gpxCenterBtn.disabled = !tr;
+        if (el.gpxClearBtn) el.gpxClearBtn.disabled = !tr;
+        if (el.gpxToStartBtn) el.gpxToStartBtn.disabled = !tr;
+        if (el.gpxToRouteBtn) el.gpxToRouteBtn.disabled = !tr;
+
+        if (el.recStatusDot) el.recStatusDot.className = "rec-dot" + (r.active ? " live" : "");
+        if (el.recStatusText) {
+          el.recStatusText.textContent = r.active
+            ? "Trip Recorder · Recording"
+            : (r.points.length > 0 ? "Trip Recorder · Paused" : "Trip Recorder · Idle");
+        }
+        if (el.recPtsBadge) el.recPtsBadge.textContent = `${r.points.length} pts`;
+        if (el.recDistVal) el.recDistVal.textContent = formatDistance(r.distanceM);
+        if (el.recDurVal) el.recDurVal.textContent = formatDurationHMS(elapsedMs);
+        if (el.recAvgVal) el.recAvgVal.textContent = `${Math.round(avgKmh)} km/h`;
+        if (el.recMaxVal) el.recMaxVal.textContent = `${Math.round(r.maxSpeedKmh || 0)} km/h`;
+
+        if (el.recToggleBtn) {
+          if (r.active) {
+            el.recToggleBtn.textContent = "STOP REC";
+            el.recToggleBtn.classList.remove("primary");
+            el.recToggleBtn.classList.add("danger");
+          } else {
+            el.recToggleBtn.textContent = r.points.length > 0 ? "RESUME REC" : "START REC";
+            el.recToggleBtn.classList.add("primary");
+            el.recToggleBtn.classList.remove("danger");
+          }
+        }
+        if (el.recExportBtn) el.recExportBtn.disabled = r.points.length < 2;
+        if (el.recResetBtn) el.recResetBtn.disabled = !r.active && r.points.length === 0;
+      }
+
+      function openGpxModal() {
+        if (!el.gpxModal) return;
+        el.gpxModal.classList.add("open");
+        updateGpxUI();
+      }
+
+      function closeGpxModal() {
+        if (el.gpxModal) el.gpxModal.classList.remove("open");
       }
 
       /* ===================== ABI & SÜNDMUSED ===================== */
@@ -11665,11 +12561,70 @@
       window.addEventListener("focus", () => {
         reacquireWakeLockIfNeeded();
       });
+      if (el.gpxMenuBtn) el.gpxMenuBtn.addEventListener("click", openGpxModal);
+      if (el.gpxCloseBtn) el.gpxCloseBtn.addEventListener("click", closeGpxModal);
+      if (el.gpxModal) {
+        el.gpxModal.addEventListener("click", (ev) => {
+          if (ev.target === el.gpxModal) closeGpxModal();
+        });
+      }
+      if (el.gpxImportBtn && el.gpxFileInput) {
+        el.gpxImportBtn.addEventListener("click", () => {
+          el.gpxFileInput.value = "";
+          el.gpxFileInput.click();
+        });
+        el.gpxFileInput.addEventListener("change", () => {
+          const file = el.gpxFileInput.files && el.gpxFileInput.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            loadGpxTrackFromXml(String(reader.result || ""), file.name, true);
+          };
+          reader.onerror = () => showToast("Failed to read GPX file", 2600);
+          reader.readAsText(file);
+        });
+      }
+      if (el.gpxCenterBtn) el.gpxCenterBtn.addEventListener("click", centerMapOnGpxTrack);
+      if (el.gpxClearBtn) el.gpxClearBtn.addEventListener("click", clearGpxTrack);
+      if (el.gpxToStartBtn) el.gpxToStartBtn.addEventListener("click", routeToGpxStart);
+      if (el.gpxToRouteBtn) el.gpxToRouteBtn.addEventListener("click", convertGpxToActiveRoute);
+      if (el.recToggleBtn) {
+        el.recToggleBtn.addEventListener("click", () => {
+          if (state.recorder.active) stopTripRecorder();
+          else startTripRecorder();
+        });
+      }
+      if (el.recExportBtn) el.recExportBtn.addEventListener("click", exportRecordedGpx);
+      if (el.recResetBtn) {
+        el.recResetBtn.addEventListener("click", () => {
+          if (state.recorder.active) stopTripRecorder();
+          resetTripRecorder();
+        });
+      }
+      window.addEventListener("dragover", (ev) => {
+        if (ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes("Files")) {
+          ev.preventDefault();
+        }
+      });
+      window.addEventListener("drop", (ev) => {
+        const files = ev.dataTransfer && ev.dataTransfer.files;
+        if (!files || !files.length) return;
+        const gpxFile = Array.from(files).find((f) => /\.gpx$/i.test(f.name));
+        if (!gpxFile) return;
+        ev.preventDefault();
+        const reader = new FileReader();
+        reader.onload = () => loadGpxTrackFromXml(String(reader.result || ""), gpxFile.name, true);
+        reader.readAsText(gpxFile);
+      });
+
       window.addEventListener("pagehide", () => {
         if (state.group.active && state.group.mqttSubscribed) {
           publishGroupMsg({ t: "bye", id: getGroupPeerId(), ts: Date.now() });
         }
         closeGroupSocket();
+        if (state.recorder && (state.recorder.active || state.recorder.points.length > 0)) {
+          saveRecorderToStorage();
+        }
       });
 
       addLog(`Starting (${window.location.protocol}//${window.location.host || "local"})`);
@@ -11715,6 +12670,8 @@
       setSearchPanelOpen(savedSearchOpen, false);
       setMapControlsOpen(savedControlsOpen, false);
       setLandscapePanelHidden(savedLsPanelHidden, false);
+      restoreGpxAndRecorderFromStorage();
+      updateGpxUI();
       if (el.groupNameInput && savedGroupName) el.groupNameInput.value = savedGroupName;
       if (el.groupCodeInput && (urlGroupCode || savedGroupCode)) el.groupCodeInput.value = urlGroupCode || savedGroupCode;
       updateGroupUI();
@@ -11735,6 +12692,9 @@
         updateClockUI();
         if (state.group.active && el.groupModal && el.groupModal.classList.contains("open")) {
           renderGroupPeerList();
+        }
+        if (state.recorder.active && el.gpxModal && el.gpxModal.classList.contains("open")) {
+          updateGpxUI();
         }
       }, 1000);
       setInterval(() => {
