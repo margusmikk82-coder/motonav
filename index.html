@@ -530,16 +530,26 @@
     body.day .osm-credit { background: rgba(255, 255, 255, 0.7); }
 
     .bottombar {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px;
-      padding: 7px 10px; background: var(--surface);
-      border-top: 2px solid var(--border); flex-shrink: 0; align-items: center;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+      padding: 7px 8px; background: var(--surface);
+      border-top: 2px solid var(--border); flex-shrink: 0; align-items: stretch;
     }
-    .stat { display: flex; flex-direction: column; min-width: 0; }
+    .stat {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; min-width: 0;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 6px 4px;
+    }
     .stat-val {
-      font-size: 21px; font-weight: 900; line-height: 1.05;
-      font-variant-numeric: tabular-nums; white-space: nowrap;
+      font-size: clamp(27px, 7.6vw, 40px); font-weight: 900; line-height: 1.02;
+      letter-spacing: -0.5px; font-variant-numeric: tabular-nums;
+      white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
     }
-    .stat-lbl { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-top: 1px; }
+    .stat-speed .stat-val { font-size: clamp(32px, 8.8vw, 44px); }
+    .stat-lbl {
+      font-size: clamp(12px, 3vw, 15px); font-weight: 800; color: var(--muted);
+      text-transform: uppercase; margin-top: 2px; line-height: 1;
+    }
     .stat-arrival .stat-val { color: var(--accent); }
     .bottombar .stat-speed { grid-column: 1; grid-row: 1; }
     .bottombar .stat-rem { grid-column: 2; grid-row: 1; }
@@ -549,15 +559,23 @@
     .bottombar .stat-clock { grid-column: 3; grid-row: 2; }
 
     .mode-btn {
-      min-height: 44px; padding: 0 10px; border-radius: 12px;
+      min-height: 54px; padding: 0 8px; border-radius: 12px;
       border: 2px solid var(--accent); background: var(--surface-2);
-      color: var(--text); font-size: 13px; font-weight: 800; cursor: pointer;
+      color: var(--text); font-size: clamp(15px, 4.1vw, 20px); font-weight: 900; cursor: pointer;
     }
 
     @media (min-width: 680px) and (orientation: portrait) {
+      .bottombar { gap: 8px; padding: 8px 10px; }
+      .stat { padding: 8px 6px; border-radius: 12px; }
+      .stat-val { font-size: 42px; }
+      .stat-speed .stat-val { font-size: 46px; }
+      .stat-lbl { font-size: 15px; }
+      .mode-btn { min-height: 68px; padding: 0 12px; font-size: 22px; }
+    }
+
+    @media (min-width: 980px) and (orientation: portrait) {
       .bottombar {
         grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
-        gap: 8px; padding: 8px 10px;
       }
       .bottombar .stat-speed,
       .bottombar .stat-rem,
@@ -565,8 +583,9 @@
       .bottombar .stat-arrival,
       .bottombar .stat-clock,
       .bottombar .mode-btn { grid-column: auto; grid-row: auto; }
-      .stat-val { font-size: 23px; }
-      .mode-btn { min-height: 50px; padding: 0 12px; }
+      .stat-val { font-size: 38px; }
+      .stat-speed .stat-val { font-size: 44px; }
+      .mode-btn { min-height: 70px; padding: 0 16px; font-size: 20px; }
     }
 
     .modal-backdrop {
@@ -743,7 +762,7 @@
         padding-left: env(safe-area-inset-left, 0px);
         padding-right: env(safe-area-inset-right, 0px);
         display: grid;
-        grid-template-columns: clamp(205px, 27vw, 310px) minmax(0, 1fr) clamp(98px, 14vw, 152px);
+        grid-template-columns: clamp(205px, 27vw, 310px) minmax(0, 1fr) clamp(132px, 18vw, 198px);
         grid-template-rows: auto auto minmax(0, 1fr) auto;
       }
 
@@ -839,7 +858,7 @@
 
       /* PEIDETUD VASAK PANEEL RÕHTVAATES: MAKSIMAALNE KAARDIRUUM + PÖÖRDE INFO ÜLAL VASAKUS NURGAS */
       body.landscape-panel-hidden .app {
-        grid-template-columns: 0px minmax(0, 1fr) clamp(98px, 14vw, 152px);
+        grid-template-columns: 0px minmax(0, 1fr) clamp(138px, 19vw, 210px);
       }
       body.landscape-panel-hidden .topbar,
       body.landscape-panel-hidden .search-wrap,
@@ -907,23 +926,26 @@
         flex-direction: column;
         justify-content: space-between;
         align-items: stretch;
-        gap: 4px;
+        gap: 5px;
         padding: 6px;
         border-top: none;
         border-left: 2px solid var(--border);
       }
       .stat {
+        flex: 1;
         background: var(--bg);
         border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 4px 4px;
+        border-radius: 11px;
+        padding: 5px 6px;
         align-items: center;
+        justify-content: center;
         text-align: center;
       }
-      .stat-val { font-size: 19px; }
-      .stat-lbl { font-size: 9px; margin-top: 1px; }
+      .stat-val { font-size: clamp(28px, 3.6vw, 38px); letter-spacing: -0.5px; }
+      .stat-speed .stat-val { font-size: clamp(32px, 4.2vw, 44px); }
+      .stat-lbl { font-size: clamp(12px, 1.4vw, 15px); margin-top: 2px; }
       .mode-btn {
-        min-height: 40px; padding: 0 6px; font-size: 12px; width: 100%;
+        min-height: 54px; padding: 0 8px; font-size: clamp(16px, 2vw, 22px); width: 100%;
       }
     }
 
@@ -969,10 +991,11 @@
       body.landscape-panel-hidden .turn-desc { font-size: 15px; }
       body.landscape-panel-hidden .turn-street { font-size: 12px; }
       .bottombar { gap: 3px; padding: 4px 5px; }
-      .stat { padding: 2px 3px; border-radius: 8px; }
-      .stat-val { font-size: 16px; }
-      .stat-lbl { font-size: 9px; margin-top: 0; }
-      .mode-btn { min-height: 34px; font-size: 11px; }
+      .stat { flex: 1; padding: 3px 4px; border-radius: 9px; justify-content: center; }
+      .stat-val { font-size: clamp(24px, min(7vh, 3.6vw), 32px); letter-spacing: -0.6px; line-height: 1; }
+      .stat-speed .stat-val { font-size: clamp(28px, min(7.8vh, 4.4vw), 38px); }
+      .stat-lbl { font-size: 11px; margin-top: 1px; line-height: 1; }
+      .mode-btn { min-height: 42px; font-size: clamp(14px, 3.8vh, 18px); }
     }
   </style>
 </head>
