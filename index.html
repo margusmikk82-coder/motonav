@@ -778,6 +778,100 @@
       margin: 0; font-size: 11px; color: var(--muted); line-height: 1.35;
     }
 
+    .group-signals-box {
+      display: none; flex-direction: column; gap: 7px;
+      margin-bottom: 10px; padding: 9px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    }
+    .group-signals-box.show { display: flex; }
+    .group-sig-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+    }
+    .group-sig-btn {
+      min-height: 44px; padding: 4px 2px; border-radius: 10px;
+      border: 2px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 12px; font-weight: 900; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      line-height: 1.15; gap: 1px;
+    }
+    .group-sig-btn:active { transform: scale(0.95); }
+    .group-sig-btn.sig-help { border-color: var(--err); color: var(--err); background: rgba(255, 61, 87, 0.14); }
+    .group-sig-btn.sig-ok { border-color: var(--ok); color: var(--ok); background: rgba(0, 230, 118, 0.12); }
+    .group-sig-btn.sig-fuel { border-color: var(--accent); color: var(--accent); }
+    .group-share-route-btn {
+      width: 100%; min-height: 42px; padding: 0 10px; border-radius: 10px;
+      border: 2px solid var(--ok); background: rgba(0, 230, 118, 0.12);
+      color: var(--ok); font-size: 13px; font-weight: 900; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .group-share-route-btn:disabled {
+      opacity: 0.42; border-color: var(--border); color: var(--muted); background: var(--surface-2); cursor: default;
+    }
+
+    .group-alert-banner {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      display: none; flex-direction: column; gap: 8px;
+      width: min(350px, calc(100% - 24px)); padding: 11px 13px;
+      border-radius: 14px; border: 2px solid var(--accent);
+      background: rgba(14, 16, 20, 0.96); color: #ffffff;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55); z-index: 26;
+    }
+    .group-alert-banner.show { display: flex; }
+    .group-alert-banner.alert-help { border-color: var(--err); }
+    .group-alert-banner.alert-route { border-color: var(--ok); }
+    body.day .group-alert-banner {
+      background: rgba(255, 255, 255, 0.97); color: #0f172a;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+    }
+    .group-alert-text {
+      font-size: 15px; font-weight: 900; line-height: 1.28;
+    }
+    .group-alert-sub {
+      font-size: 12px; color: var(--muted); font-weight: 700; margin-top: 2px;
+    }
+    .group-alert-actions {
+      display: flex; gap: 8px;
+    }
+    .group-alert-actions button {
+      flex: 1; min-height: 40px; border-radius: 10px;
+      border: 2px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 13px; font-weight: 900; cursor: pointer;
+    }
+    .group-alert-actions button.primary {
+      background: var(--ok); color: #000000; border-color: var(--ok);
+    }
+    .group-alert-actions button.nav-btn {
+      background: var(--accent); color: #000000; border-color: var(--accent);
+    }
+
+    .skip-stop-btn {
+      display: none;
+      width: 100%;
+      min-height: 44px;
+      padding: 0 10px;
+      border-radius: 11px;
+      border: 2px solid var(--accent);
+      background: rgba(18, 18, 18, 0.94);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
+    .skip-stop-btn.show {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.day .skip-stop-btn {
+      background: rgba(255, 255, 255, 0.95);
+      color: #b45309;
+      border-color: #d97706;
+    }
+
     .map-chip.span-2 { grid-column: 1 / -1; }
     .map-chip.rec-on {
       border-color: var(--err); color: var(--err);
@@ -1195,6 +1289,14 @@
           <button id="wpPickCancelBtn" type="button">CANCEL</button>
         </div>
 
+        <div id="groupAlertBanner" class="group-alert-banner" role="alert">
+          <div>
+            <div id="groupAlertText" class="group-alert-text"></div>
+            <div id="groupAlertSub" class="group-alert-sub"></div>
+          </div>
+          <div id="groupAlertActions" class="group-alert-actions"></div>
+        </div>
+
         <div id="gpsCta" class="gps-cta">
           <p id="gpsCtaText">Tap «START GPS» (outdoors) or «NET GPS» (indoors).</p>
           <div class="cta-row">
@@ -1214,6 +1316,7 @@
             <button id="view3dBtn" class="map-chip" type="button">VIEW: 2D</button>
             <button id="baseMapBtn" class="map-chip" type="button">MAP: GRAPHIC</button>
           </div>
+          <button id="skipStopBtn" class="skip-stop-btn" type="button" title="Skip next waypoint">SKIP STOP</button>
           <div class="controls-toggle-row">
             <button id="mapControlsToggleBtn" class="map-chip controls-toggle" type="button" aria-expanded="false">MENU ▴</button>
             <button id="landscapePanelBtn" class="map-chip landscape-panel-btn" type="button" aria-expanded="false" title="Show or hide search panel">▼ SEARCH</button>
@@ -1330,6 +1433,16 @@
         <button id="groupCloseBtn" type="button">CLOSE</button>
       </div>
 
+      <div id="groupSignalsBox" class="group-signals-box">
+        <div class="group-sig-grid">
+          <button class="group-sig-btn sig-fuel" type="button" data-gsig="fuel"><span>⛽</span><span>FUEL</span></button>
+          <button class="group-sig-btn" type="button" data-gsig="stop"><span>☕</span><span>STOP</span></button>
+          <button class="group-sig-btn sig-help" type="button" data-gsig="help"><span>⚠</span><span>HELP</span></button>
+          <button class="group-sig-btn sig-ok" type="button" data-gsig="ok"><span>👍</span><span>OK</span></button>
+        </div>
+        <button id="groupShareRouteBtn" class="group-share-route-btn" type="button" disabled>SHARE ROUTE WITH GROUP</button>
+      </div>
+
       <div id="groupPeerList" class="group-peer-list">
         <div class="poi-list-empty">Enter a shared code and tap START SHARING.</div>
       </div>
@@ -1444,10 +1557,13 @@
         mgrsLive: $("mgrsLive"), roadsStatus: $("roadsStatus"),
         radarCanvas: $("radarCanvas"), headingBadge: $("headingBadge"), scaleBadge: $("scaleBadge"),
         poiToast: $("poiToast"), wpPickBanner: $("wpPickBanner"), wpPickCancelBtn: $("wpPickCancelBtn"),
+        groupAlertBanner: $("groupAlertBanner"), groupAlertText: $("groupAlertText"),
+        groupAlertSub: $("groupAlertSub"), groupAlertActions: $("groupAlertActions"),
         gpsCta: $("gpsCta"), gpsCtaText: $("gpsCtaText"),
         startGpsDirectBtn: $("startGpsDirectBtn"), startNetGpsBtn: $("startNetGpsBtn"),
         hideCtaBtn: $("hideCtaBtn"),
         mapControlsList: $("mapControlsList"), mapControlsToggleBtn: $("mapControlsToggleBtn"),
+        skipStopBtn: $("skipStopBtn"),
         landscapePanelBtn: $("landscapePanelBtn"),
         gpxMenuBtn: $("gpxMenuBtn"),
         groupMenuBtn: $("groupMenuBtn"),
@@ -1470,6 +1586,7 @@
         groupNameInput: $("groupNameInput"), groupCodeInput: $("groupCodeInput"),
         groupGenBtn: $("groupGenBtn"), groupCopyBtn: $("groupCopyBtn"),
         groupToggleBtn: $("groupToggleBtn"), groupCloseBtn: $("groupCloseBtn"),
+        groupSignalsBox: $("groupSignalsBox"), groupShareRouteBtn: $("groupShareRouteBtn"),
         groupPeerList: $("groupPeerList"), groupRelayNote: $("groupRelayNote"),
         gpxModal: $("gpxModal"), gpxTrackBadge: $("gpxTrackBadge"), gpxTrackInfo: $("gpxTrackInfo"),
         gpxFileInput: $("gpxFileInput"), gpxImportBtn: $("gpxImportBtn"),
@@ -6283,15 +6400,45 @@
       }
 
       function updateWaypointBadge() {
-        if (!el.wpBtn) return;
-        const activeCount = getActiveWaypoints().length;
-        if (activeCount > 0) {
-          el.wpBtn.textContent = `STOPS (${activeCount})`;
-          el.wpBtn.classList.add("has-wp");
-        } else {
-          el.wpBtn.textContent = "+ STOP";
-          el.wpBtn.classList.remove("has-wp");
+        const activeWps = getActiveWaypoints();
+        const activeCount = activeWps.length;
+        if (el.wpBtn) {
+          if (activeCount > 0) {
+            el.wpBtn.textContent = `STOPS (${activeCount})`;
+            el.wpBtn.classList.add("has-wp");
+          } else {
+            el.wpBtn.textContent = "+ STOP";
+            el.wpBtn.classList.remove("has-wp");
+          }
         }
+        if (el.skipStopBtn) {
+          if (activeCount > 0) {
+            const nextWp = activeWps[0];
+            const nextIdx = state.waypoints.indexOf(nextWp) + 1;
+            const shortName = String(nextWp.name || "").split(",")[0].trim().slice(0, 14);
+            el.skipStopBtn.textContent = shortName
+              ? `SKIP STOP ${nextIdx} · ${shortName}`
+              : `SKIP STOP ${nextIdx}`;
+            el.skipStopBtn.classList.add("show");
+          } else {
+            el.skipStopBtn.classList.remove("show");
+          }
+        }
+      }
+
+      function skipNextWaypoint() {
+        const nextWp = state.waypoints.find((w) => !w.passed);
+        if (!nextWp) return;
+        nextWp.passed = true;
+        updateWaypointBadge();
+        if (el.wpModal && el.wpModal.classList.contains("open")) renderWaypointModal();
+        const shortName = String(nextWp.name || "waypoint").split(",")[0].trim();
+        addLog(`Skipped waypoint: ${shortName}`);
+        showToast(`Skipped stop: ${shortName}`, 2400);
+        if (state.destination && hasValidGps()) {
+          calculateRoute({ isAutoReroute: false, preferHeading: true });
+        }
+        state.needsRedraw = true;
       }
 
       function setWaypointPickMode(active) {
@@ -9793,6 +9940,185 @@
         publishGroupMsg(payload);
       }
 
+      const GROUP_SIGNAL_META = {
+        fuel: { icon: "⛽", short: "FUEL", text: "Needs FUEL" },
+        stop: { icon: "☕", short: "STOP", text: "Coffee / STOP" },
+        help: { icon: "⚠", short: "HELP", text: "HELP NEEDED" },
+        ok:   { icon: "👍", short: "OK",   text: "All OK" }
+      };
+      let groupAlertTimer = null;
+
+      function playGroupSignalSound(kind) {
+        if (!state.soundOn) return;
+        const ctx = getSharedAudioCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const tones = kind === "help"
+            ? [[987.77, 0, 0.14], [783.99, 0.17, 0.14], [987.77, 0.34, 0.22]]
+            : kind === "route"
+              ? [[659.25, 0, 0.12], [987.77, 0.14, 0.22]]
+              : [[783.99, 0, 0.10], [1046.5, 0.12, 0.18]];
+          for (let i = 0; i < tones.length; i++) {
+            const [freq, off, dur] = tones[i];
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = kind === "help" ? "triangle" : "sine";
+            osc.frequency.setValueAtTime(freq, now + off);
+            gain.gain.setValueAtTime(0.001, now + off);
+            gain.gain.exponentialRampToValueAtTime(kind === "help" ? 0.24 : 0.16, now + off + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + off);
+            osc.stop(now + off + dur + 0.02);
+          }
+        } catch (_) {}
+      }
+
+      function hideGroupAlertBanner() {
+        if (groupAlertTimer) { clearTimeout(groupAlertTimer); groupAlertTimer = null; }
+        if (el.groupAlertBanner) {
+          el.groupAlertBanner.classList.remove("show", "alert-help", "alert-route");
+        }
+      }
+
+      function showGroupAlertBanner(opts) {
+        if (!el.groupAlertBanner || !el.groupAlertText || !el.groupAlertActions) return;
+        hideGroupAlertBanner();
+        el.groupAlertText.textContent = opts.title || "";
+        if (el.groupAlertSub) {
+          el.groupAlertSub.textContent = opts.sub || "";
+          el.groupAlertSub.style.display = opts.sub ? "block" : "none";
+        }
+        el.groupAlertBanner.classList.toggle("alert-help", opts.variant === "help");
+        el.groupAlertBanner.classList.toggle("alert-route", opts.variant === "route");
+
+        el.groupAlertActions.innerHTML = "";
+        if (opts.primaryLabel && typeof opts.onPrimary === "function") {
+          const b1 = document.createElement("button");
+          b1.type = "button";
+          b1.className = opts.primaryClass || "primary";
+          b1.textContent = opts.primaryLabel;
+          b1.addEventListener("click", () => {
+            hideGroupAlertBanner();
+            opts.onPrimary();
+          });
+          el.groupAlertActions.appendChild(b1);
+        }
+        const bClose = document.createElement("button");
+        bClose.type = "button";
+        bClose.textContent = opts.closeLabel || "DISMISS";
+        bClose.addEventListener("click", hideGroupAlertBanner);
+        el.groupAlertActions.appendChild(bClose);
+
+        el.groupAlertBanner.classList.add("show");
+        const ttlMs = opts.durationMs || 15000;
+        groupAlertTimer = setTimeout(hideGroupAlertBanner, ttlMs);
+      }
+
+      async function sendGroupSignal(sigKey) {
+        const meta = GROUP_SIGNAL_META[sigKey];
+        if (!meta) return false;
+        const g = state.group;
+        if (!g.active || !g.mqttSubscribed) {
+          showToast("Join a group first to send signals", 2400);
+          return false;
+        }
+        const pos = hasValidGps() ? (state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon }) : null;
+        const payload = {
+          t: "sig",
+          id: getGroupPeerId(),
+          n: g.name || "Rider",
+          sig: sigKey,
+          lat: pos ? Number(pos.lat.toFixed(6)) : null,
+          lon: pos ? Number(pos.lon.toFixed(6)) : null,
+          ts: Date.now()
+        };
+        const ok = await publishGroupMsg(payload);
+        if (ok) {
+          playGroupSignalSound(sigKey);
+          closeGroupModal();
+          showToast(`Sent to group: ${meta.icon} ${meta.short}`, 2200);
+          addLog(`Group signal sent: ${meta.short}`);
+        } else {
+          showToast("Could not send signal — reconnecting...", 2400);
+        }
+        return ok;
+      }
+
+      async function shareRouteWithGroup() {
+        const g = state.group;
+        if (!g.active || !g.mqttSubscribed) {
+          showToast("Join a group first", 2200);
+          return false;
+        }
+        if (!state.destination || !Number.isFinite(state.destination.lat) || !Number.isFinite(state.destination.lon)) {
+          showToast("Set a destination first to share a route", 2400);
+          return false;
+        }
+        const activeWps = getActiveWaypoints().slice(0, 12).map((w) => ({
+          lat: Number(w.lat.toFixed(6)),
+          lon: Number(w.lon.toFixed(6)),
+          name: String(w.name || "Stop").slice(0, 40)
+        }));
+        const payload = {
+          t: "route",
+          id: getGroupPeerId(),
+          n: g.name || "Rider",
+          dest: {
+            lat: Number(state.destination.lat.toFixed(6)),
+            lon: Number(state.destination.lon.toFixed(6)),
+            name: String(state.destination.name || "Destination").slice(0, 64),
+            isMgrs: Boolean(state.destination.isMgrs)
+          },
+          waypoints: activeWps,
+          profile: state.routeProfile || "direct",
+          ts: Date.now()
+        };
+        const ok = await publishGroupMsg(payload);
+        if (ok) {
+          playGroupSignalSound("route");
+          closeGroupModal();
+          showToast(`Route shared with group (${activeWps.length} stops)`, 2500);
+          addLog(`Shared route to ${payload.dest.name} with group`);
+        } else {
+          showToast("Could not share route — reconnecting...", 2400);
+        }
+        return ok;
+      }
+
+      function acceptSharedGroupRoute(msg) {
+        if (!msg || !msg.dest) return;
+        const dc = toValidCoord(msg.dest.lat, msg.dest.lon);
+        if (!dc) return;
+        const wps = Array.isArray(msg.waypoints) ? msg.waypoints : [];
+        const cleanWps = [];
+        for (let i = 0; i < wps.length && cleanWps.length < 12; i++) {
+          const wc = toValidCoord(wps[i].lat, wps[i].lon);
+          if (!wc) continue;
+          cleanWps.push({
+            id: `grp_wp_${i}_${Date.now()}`,
+            lat: wc.lat,
+            lon: wc.lon,
+            name: String(wps[i].name || `Stop ${i + 1}`).slice(0, 48),
+            passed: false
+          });
+        }
+        if (msg.profile && ROUTE_PROFILES[msg.profile]) {
+          applyRouteProfile(msg.profile, true, false);
+        }
+        state.waypoints = cleanWps;
+        updateWaypointBadge();
+        setDestination({
+          lat: dc.lat,
+          lon: dc.lon,
+          name: String(msg.dest.name || "Group Destination").slice(0, 64),
+          isMgrs: Boolean(msg.dest.isMgrs)
+        });
+        showToast(`Accepted route from ${msg.n || "Rider"}`, 2600);
+      }
+
       async function handleGroupRelayMessage(rawStr) {
         const g = state.group;
         if (!g.active || !g.aesKey) return;
@@ -9808,6 +10134,61 @@
             state.needsRedraw = true;
             addLog(`Group: ${existing.name} left`);
           }
+          return;
+        }
+
+        if (msg.t === "sig") {
+          const meta = GROUP_SIGNAL_META[msg.sig];
+          if (!meta) return;
+          const sender = String(msg.n || "Rider").trim().slice(0, 20) || "Rider";
+          const sigCoord = toValidCoord(msg.lat, msg.lon);
+          const peer = g.peers.get(msg.id);
+          if (peer) {
+            peer.lastSig = msg.sig;
+            peer.lastSigMs = Date.now();
+            if (sigCoord) {
+              peer.lat = sigCoord.lat;
+              peer.lon = sigCoord.lon;
+              peer.rxMs = Date.now();
+            }
+          }
+          const myPos = hasValidGps() ? (state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon }) : null;
+          const targetCoord = sigCoord || (peer ? { lat: peer.lat, lon: peer.lon } : null);
+          const distStr = (myPos && targetCoord) ? ` · ${formatDistance(distanceMeters(myPos, targetCoord))}` : "";
+          playGroupSignalSound(msg.sig);
+          addLog(`Group signal: ${sender} -> ${meta.short}`);
+          showGroupAlertBanner({
+            title: `${meta.icon} ${sender}: ${meta.text}`,
+            sub: distStr ? `Distance${distStr}` : "Group signal",
+            variant: msg.sig === "help" ? "help" : "sig",
+            durationMs: msg.sig === "help" ? 35000 : 14000,
+            primaryLabel: (targetCoord && msg.sig !== "ok") ? `NAV TO ${sender.toUpperCase()}` : "",
+            primaryClass: "nav-btn",
+            onPrimary: targetCoord ? () => setDestination({ lat: targetCoord.lat, lon: targetCoord.lon, name: `${sender} (${meta.short})` }) : null
+          });
+          state.needsRedraw = true;
+          return;
+        }
+
+        if (msg.t === "route") {
+          const dc = msg.dest ? toValidCoord(msg.dest.lat, msg.dest.lon) : null;
+          if (!dc) return;
+          const sender = String(msg.n || "Rider").trim().slice(0, 20) || "Rider";
+          const destName = String(msg.dest.name || "Destination").slice(0, 48);
+          const wpCnt = Array.isArray(msg.waypoints) ? msg.waypoints.length : 0;
+          const profLbl = (msg.profile && ROUTE_PROFILES[msg.profile]) ? ROUTE_PROFILES[msg.profile].label : "Direct";
+          playGroupSignalSound("route");
+          addLog(`Group route received from ${sender}: ${destName}`);
+          showGroupAlertBanner({
+            title: `🗺 ${sender} shared a route`,
+            sub: `→ ${destName}${wpCnt ? ` (+${wpCnt} ${wpCnt === 1 ? "stop" : "stops"})` : ""} · ${profLbl}`,
+            variant: "route",
+            durationMs: 30000,
+            primaryLabel: "ACCEPT ROUTE",
+            primaryClass: "primary",
+            closeLabel: "IGNORE",
+            onPrimary: () => acceptSharedGroupRoute(msg)
+          });
           return;
         }
 
@@ -10192,9 +10573,13 @@
           const isStale = ageMs >= GROUP_STALE_MS;
           const distM = myPos ? distanceMeters(myPos, { lat: peer.renderLat, lon: peer.renderLon }) : 0;
           const distTxt = distM < 1000 ? `${Math.round(distM)} m` : `${(distM / 1000).toFixed(1)} km`;
+          const activeSig = (peer.lastSig && peer.lastSigMs && (now - peer.lastSigMs) < 25000)
+            ? GROUP_SIGNAL_META[peer.lastSig]
+            : null;
+          const sigPrefix = activeSig ? `${activeSig.icon} ${activeSig.short} · ` : "";
           const labelTxt = isStale
-            ? `${peer.name} · ${Math.round(ageMs / 1000)}s`
-            : `${peer.name} · ${distTxt}`;
+            ? `${sigPrefix}${peer.name} · ${Math.round(ageMs / 1000)}s`
+            : `${sigPrefix}${peer.name} · ${distTxt}`;
 
           const rPeer = toRotXY({ lat: peer.renderLat, lon: peer.renderLon });
           const inDepth = !cam.is3d || (rPeer.ry <= cam.maxRy && rPeer.ry >= cam.minRy);
@@ -10363,6 +10748,20 @@
         }
         if (el.groupCodeInput) el.groupCodeInput.disabled = g.active;
         if (el.groupGenBtn) el.groupGenBtn.disabled = g.active;
+        if (el.groupSignalsBox) {
+          el.groupSignalsBox.classList.toggle("show", g.active && g.status === "connected");
+        }
+        if (el.groupShareRouteBtn) {
+          const canShare = g.active && g.status === "connected" && Boolean(state.destination);
+          el.groupShareRouteBtn.disabled = !canShare;
+          if (state.destination) {
+            const wpCnt = getActiveWaypoints().length;
+            const shortDest = String(state.destination.name || "Destination").split(",")[0].trim().slice(0, 22);
+            el.groupShareRouteBtn.textContent = `SHARE ROUTE → ${shortDest}${wpCnt ? ` (+${wpCnt})` : ""}`;
+          } else {
+            el.groupShareRouteBtn.textContent = "SHARE ROUTE (set destination first)";
+          }
+        }
         if (el.groupRelayNote) {
           el.groupRelayNote.textContent = g.active && g.brokerName
             ? `Relay: ${g.brokerName} public MQTT (WSS) · End-to-end AES-256 encrypted with your code.`
@@ -12404,8 +12803,22 @@
           new ResizeObserver(() => resizeCanvas()).observe(el.radarCanvas.parentElement);
         } catch (_) {}
       }
+      if (el.skipStopBtn) {
+        el.skipStopBtn.addEventListener("click", skipNextWaypoint);
+      }
       if (el.groupMenuBtn) {
         el.groupMenuBtn.addEventListener("click", openGroupModal);
+      }
+      if (el.groupSignalsBox) {
+        el.groupSignalsBox.addEventListener("click", (ev) => {
+          const sigBtn = ev.target.closest("[data-gsig]");
+          if (sigBtn) {
+            sendGroupSignal(sigBtn.getAttribute("data-gsig"));
+          }
+        });
+      }
+      if (el.groupShareRouteBtn) {
+        el.groupShareRouteBtn.addEventListener("click", shareRouteWithGroup);
       }
       if (el.groupCloseBtn) {
         el.groupCloseBtn.addEventListener("click", closeGroupModal);
