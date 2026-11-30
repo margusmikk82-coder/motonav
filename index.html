@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MotoNav" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" crossorigin="use-credentials" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
   <title>MotoNav MGRS</title>
   <style>
     :root {
@@ -935,6 +942,34 @@
       0%, 100% { opacity: 1; }
       50% { opacity: 0.35; }
     }
+    .offline-progress-wrap {
+      display: none; margin-bottom: 8px;
+    }
+    .offline-progress-wrap.show { display: block; }
+    .offline-progress-bar {
+      height: 8px; border-radius: 999px; overflow: hidden;
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .offline-progress-fill {
+      height: 100%; width: 0%; background: var(--ok);
+      transition: width 0.18s linear;
+    }
+    .offline-progress-txt {
+      font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .pwa-status-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+      font-size: 11px; color: var(--muted);
+    }
+    .pwa-install-btn {
+      min-height: 34px; padding: 0 10px; border-radius: 8px;
+      border: 2px solid var(--accent); background: var(--accent); color: #000000;
+      font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap;
+      display: none;
+    }
+    .pwa-install-btn.show { display: inline-flex; align-items: center; }
 
     /* ===================== LANDSCAPE (RÕHTPAIGUTUS: KAART KESKEL) ===================== */
     @media (orientation: landscape) and (min-width: 560px) {
@@ -1308,7 +1343,7 @@
 
         <div class="canvas-controls-left">
           <div id="mapControlsList" class="map-controls-list collapsed">
-            <button id="gpxMenuBtn" class="map-chip span-2" type="button">GPX / REC</button>
+            <button id="gpxMenuBtn" class="map-chip span-2" type="button">GPX · REC · OFFLINE</button>
             <button id="groupMenuBtn" class="map-chip" type="button">GROUP</button>
             <button id="poiMenuBtn" class="map-chip" type="button">POIs</button>
             <button id="autoZoomBtn" class="map-chip active" type="button">ZOOM: AUTO</button>
@@ -1451,11 +1486,11 @@
     </div>
   </div>
 
-  <!-- GPX Tracks & Trip Recorder -->
+  <!-- GPX Tracks, Trip Recorder & Offline Maps -->
   <div id="gpxModal" class="modal-backdrop">
     <div class="modal">
-      <h2>GPX Tracks &amp; Trip Recorder</h2>
-      <p class="modal-sub">Import .gpx trails (TET, Kurviger, Calimoto) to display on 2D/3D map, or record &amp; export your own ride.</p>
+      <h2>GPX, Trip Recorder &amp; Offline</h2>
+      <p class="modal-sub">Import .gpx trails, record your ride, or save Graphic vector maps offline for no-signal riding.</p>
 
       <div class="gpx-section">
         <div class="gpx-section-title">
@@ -1492,6 +1527,26 @@
           <button id="recToggleBtn" class="primary" type="button">START REC</button>
           <button id="recExportBtn" class="ok-btn" type="button" disabled>EXPORT .GPX</button>
           <button id="recResetBtn" type="button" disabled>RESET</button>
+        </div>
+      </div>
+
+      <div class="gpx-section">
+        <div class="gpx-section-title">
+          <span>Offline Maps (Graphic · 2D/3D)</span>
+          <span id="offlineCacheStats">0 tiles · 0 MB</span>
+        </div>
+        <div id="offlineProgressWrap" class="offline-progress-wrap">
+          <div class="offline-progress-bar"><div id="offlineProgressFill" class="offline-progress-fill"></div></div>
+          <div id="offlineProgressTxt" class="offline-progress-txt">Preparing...</div>
+        </div>
+        <div class="gpx-btn-row">
+          <button id="offlineSaveRouteBtn" class="primary" type="button">SAVE ROUTE / GPX</button>
+          <button id="offlineSaveAreaBtn" class="ok-btn" type="button">SAVE AREA</button>
+          <button id="offlineClearBtn" type="button">CLEAR</button>
+        </div>
+        <div class="pwa-status-row">
+          <span id="pwaStatusText">PWA: checking offline app cache...</span>
+          <button id="pwaInstallBtn" class="pwa-install-btn" type="button">INSTALL APP</button>
         </div>
       </div>
 
@@ -1595,6 +1650,10 @@
         recStatusDot: $("recStatusDot"), recStatusText: $("recStatusText"), recPtsBadge: $("recPtsBadge"),
         recDistVal: $("recDistVal"), recDurVal: $("recDurVal"), recAvgVal: $("recAvgVal"), recMaxVal: $("recMaxVal"),
         recToggleBtn: $("recToggleBtn"), recExportBtn: $("recExportBtn"), recResetBtn: $("recResetBtn"),
+        offlineCacheStats: $("offlineCacheStats"), offlineProgressWrap: $("offlineProgressWrap"),
+        offlineProgressFill: $("offlineProgressFill"), offlineProgressTxt: $("offlineProgressTxt"),
+        offlineSaveRouteBtn: $("offlineSaveRouteBtn"), offlineSaveAreaBtn: $("offlineSaveAreaBtn"),
+        offlineClearBtn: $("offlineClearBtn"), pwaStatusText: $("pwaStatusText"), pwaInstallBtn: $("pwaInstallBtn"),
         diagModal: $("diagModal"), dMgrsPos: $("dMgrsPos"), dMgrsDest: $("dMgrsDest"),
         dAcc: $("dAcc"), dSpdHdg: $("dSpdHdg"), dEnv: $("dEnv"), dPerm: $("dPerm"),
         diagLog: $("diagLog"), retryGpsBtn: $("retryGpsBtn"), retryNetBtn: $("retryNetBtn"),
@@ -4769,25 +4828,186 @@
         return vectorTileCache.get(`${z}/${wrapX}/${ty}`) || null;
       }
 
+      const OFFLINE_DB_NAME = "motonav_offline_v1";
+      const OFFLINE_STORE_MVT = "mvt";
+      const OFFLINE_MAX_AUTO_TILES = 3500;
+      let offlineDbPromise = null;
+      const offlineCacheMeta = { count: 0, bytes: 0, loaded: false, downloading: false, cancelRequested: false };
+
+      function openOfflineTileDb() {
+        if (offlineDbPromise) return offlineDbPromise;
+        if (typeof indexedDB === "undefined") return Promise.resolve(null);
+        offlineDbPromise = new Promise((resolve) => {
+          try {
+            const req = indexedDB.open(OFFLINE_DB_NAME, 1);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains(OFFLINE_STORE_MVT)) {
+                db.createObjectStore(OFFLINE_STORE_MVT);
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+        return offlineDbPromise;
+      }
+
+      async function offlineTileGet(key) {
+        const db = await openOfflineTileDb();
+        if (!db) return null;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(OFFLINE_STORE_MVT, "readonly");
+            const req = tx.objectStore(OFFLINE_STORE_MVT).get(key);
+            req.onsuccess = () => {
+              const val = req.result;
+              resolve(val && val.ab ? val.ab : null);
+            };
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      }
+
+      async function offlineTilePut(key, arrayBuffer, isExplicit) {
+        const db = await openOfflineTileDb();
+        if (!db || !arrayBuffer) return false;
+        if (!isExplicit && offlineCacheMeta.loaded && offlineCacheMeta.count >= OFFLINE_MAX_AUTO_TILES) {
+          return false;
+        }
+        const byteLen = arrayBuffer.byteLength || 0;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(OFFLINE_STORE_MVT, "readwrite");
+            const store = tx.objectStore(OFFLINE_STORE_MVT);
+            const checkReq = store.get(key);
+            checkReq.onsuccess = () => {
+              const prevBytes = (checkReq.result && checkReq.result.bytes) ? checkReq.result.bytes : 0;
+              const hadPrev = Boolean(checkReq.result);
+              store.put({ ab: arrayBuffer, bytes: byteLen, ts: Date.now() }, key);
+              tx.oncomplete = () => {
+                if (offlineCacheMeta.loaded) {
+                  if (!hadPrev) offlineCacheMeta.count += 1;
+                  offlineCacheMeta.bytes = Math.max(0, offlineCacheMeta.bytes - prevBytes + byteLen);
+                }
+                resolve(true);
+              };
+              tx.onerror = () => resolve(false);
+            };
+            checkReq.onerror = () => resolve(false);
+          } catch (_) {
+            resolve(false);
+          }
+        });
+      }
+
+      async function refreshOfflineCacheStats() {
+        const db = await openOfflineTileDb();
+        if (!db) {
+          offlineCacheMeta.count = 0;
+          offlineCacheMeta.bytes = 0;
+          offlineCacheMeta.loaded = true;
+          return offlineCacheMeta;
+        }
+        return new Promise((resolve) => {
+          try {
+            let count = 0;
+            let bytes = 0;
+            const tx = db.transaction(OFFLINE_STORE_MVT, "readonly");
+            const req = tx.objectStore(OFFLINE_STORE_MVT).openCursor();
+            req.onsuccess = () => {
+              const cursor = req.result;
+              if (cursor) {
+                count += 1;
+                bytes += (cursor.value && cursor.value.bytes) ? cursor.value.bytes : 0;
+                cursor.continue();
+              } else {
+                offlineCacheMeta.count = count;
+                offlineCacheMeta.bytes = bytes;
+                offlineCacheMeta.loaded = true;
+                resolve(offlineCacheMeta);
+              }
+            };
+            req.onerror = () => resolve(offlineCacheMeta);
+          } catch (_) {
+            resolve(offlineCacheMeta);
+          }
+        });
+      }
+
+      async function clearOfflineTileCache() {
+        const db = await openOfflineTileDb();
+        if (db) {
+          await new Promise((resolve) => {
+            try {
+              const tx = db.transaction(OFFLINE_STORE_MVT, "readwrite");
+              tx.objectStore(OFFLINE_STORE_MVT).clear();
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => resolve();
+            } catch (_) {
+              resolve();
+            }
+          });
+        }
+        offlineCacheMeta.count = 0;
+        offlineCacheMeta.bytes = 0;
+        offlineCacheMeta.loaded = true;
+      }
+
+      function makeEmptyVectorTileData() {
+        return {
+          extent: 4096,
+          water: [],
+          waterwayMajor: [],
+          waterwayMinor: [],
+          roads: [[], [], [], [], []],
+          railways: [],
+          surfaceRailways: [],
+          roadBrunnels: [],
+          streetLabels: [],
+          placeLabels: []
+        };
+      }
+
+      async function fetchRawVectorTileBytes(z, wrapX, ty) {
+        const buildUrl = (tpl) => tpl.replace("{z}", z).replace("{x}", wrapX).replace("{y}", ty);
+        const tryTpl = async (tpl) => {
+          const res = await fetchWithTimeout(buildUrl(tpl), { method: "GET" }, 8000);
+          if (res.status === 204 || res.status === 404) return new ArrayBuffer(0);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.arrayBuffer();
+        };
+        return tryTpl(openFreeMapTileTemplate).catch(() => tryTpl(openFreeMapFallbackTemplate));
+      }
+
       function startVectorTileFetch(entry) {
         const { z, tx: wrapX, ty } = entry;
+        const key = `${z}/${wrapX}/${ty}`;
         entry.loading = true;
         entry.failed = false;
 
-        const buildUrl = (tpl) => tpl.replace("{z}", z).replace("{x}", wrapX).replace("{y}", ty);
-        const loadFrom = async (tpl) => {
-          const res = await fetchWithTimeout(buildUrl(tpl), { method: "GET" }, 8000);
-          if (res.status === 204 || res.status === 404) {
-            return { extent: 4096, water: [], waterwayMajor: [], waterwayMinor: [], roads: [[], [], [], [], []], streetLabels: [], placeLabels: [] };
-          }
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const rawAb = await res.arrayBuffer();
+        const parseRaw = async (rawAb) => {
+          if (!rawAb || rawAb.byteLength === 0) return makeEmptyVectorTileData();
           const ab = await maybeGunzipBuffer(rawAb);
           return parseMvtTile(ab);
         };
 
-        loadFrom(openFreeMapTileTemplate)
-          .catch(() => loadFrom(openFreeMapFallbackTemplate))
+        offlineTileGet(key)
+          .then((cachedAb) => {
+            if (cachedAb !== null) {
+              return parseRaw(cachedAb);
+            }
+            return fetchRawVectorTileBytes(z, wrapX, ty).then((rawAb) => {
+              if (rawAb && rawAb.byteLength > 0) {
+                offlineTilePut(key, rawAb, false);
+              }
+              return parseRaw(rawAb);
+            });
+          })
           .then((parsed) => {
             entry.data = parsed;
             entry.ready = true;
@@ -6935,6 +7155,8 @@
           if (!built || built.coords.length < 2) throw new Error("No route found.");
 
           state.route = built;
+          saveActiveRouteOffline();
+          updateOfflineMapsUI();
           updatePrecipUI();
           if (isPrecipLayerVisible()) ensurePrecipMetadata(false);
           state.riderGeomIdx = 0;
@@ -11530,7 +11752,7 @@
           } else if (tr) {
             el.gpxMenuBtn.textContent = `GPX · ${formatDistance(tr.totalDistM)}`;
           } else {
-            el.gpxMenuBtn.textContent = "GPX / REC";
+            el.gpxMenuBtn.textContent = "GPX · REC · OFFLINE";
           }
         }
 
@@ -11581,16 +11803,327 @@
         }
         if (el.recExportBtn) el.recExportBtn.disabled = r.points.length < 2;
         if (el.recResetBtn) el.recResetBtn.disabled = !r.active && r.points.length === 0;
+        updateOfflineMapsUI();
       }
 
       function openGpxModal() {
         if (!el.gpxModal) return;
         el.gpxModal.classList.add("open");
         updateGpxUI();
+        refreshOfflineCacheStats().then(() => updateOfflineMapsUI());
       }
 
       function closeGpxModal() {
         if (el.gpxModal) el.gpxModal.classList.remove("open");
+      }
+
+      /* ===================== OFFLINE KAARDID (TASE 1) & PWA ===================== */
+
+      const OFFLINE_ROUTE_KEY = "motonav_active_route_v1";
+      let deferredPwaPrompt = null;
+      let swRegisteredOk = false;
+
+      function formatMb(bytes) {
+        const mb = (bytes || 0) / (1024 * 1024);
+        return mb < 0.1 && bytes > 0 ? `${Math.round(bytes / 1024)} KB` : `${mb.toFixed(1)} MB`;
+      }
+
+      function saveActiveRouteOffline() {
+        try {
+          if (!state.destination || !state.route) {
+            localStorage.removeItem(OFFLINE_ROUTE_KEY);
+            return;
+          }
+          const payload = {
+            destination: state.destination,
+            waypoints: state.waypoints,
+            routeProfile: state.routeProfile,
+            route: state.route,
+            ts: Date.now()
+          };
+          const json = JSON.stringify(payload);
+          if (json.length <= 420000) {
+            localStorage.setItem(OFFLINE_ROUTE_KEY, json);
+          }
+        } catch (_) {}
+      }
+
+      function clearActiveRouteOffline() {
+        try { localStorage.removeItem(OFFLINE_ROUTE_KEY); } catch (_) {}
+      }
+
+      function restoreActiveRouteOffline() {
+        try {
+          const raw = localStorage.getItem(OFFLINE_ROUTE_KEY);
+          if (!raw) return false;
+          const p = JSON.parse(raw);
+          if (!p || !p.destination || !p.route || !Array.isArray(p.route.coords) || p.route.coords.length < 2) return false;
+          // Ära taasta üle 48h vanu marsruute
+          if (p.ts && (Date.now() - p.ts) > 48 * 3600 * 1000) return false;
+          state.destination = p.destination;
+          state.waypoints = Array.isArray(p.waypoints) ? p.waypoints : [];
+          if (p.routeProfile && ROUTE_PROFILES[p.routeProfile]) {
+            applyRouteProfile(p.routeProfile, false, false);
+          }
+          state.route = p.route;
+          if (el.searchInput && p.destination.name) el.searchInput.value = p.destination.name;
+          if (el.clearBtn) el.clearBtn.style.display = "inline-block";
+          updateWaypointBadge();
+          updateNavigation();
+          addLog(`Restored offline route → ${p.destination.name}`);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function collectCorridorTiles(polylineList, zooms, bufferTilesByZ, maxTotal) {
+        const seen = new Set();
+        const tiles = [];
+        for (let zi = 0; zi < zooms.length; zi++) {
+          const z = zooms[zi];
+          const maxT = Math.pow(2, z);
+          const buf = bufferTilesByZ[z] || 0;
+          for (let li = 0; li < polylineList.length; li++) {
+            const pts = polylineList[li];
+            if (!pts || pts.length === 0) continue;
+            let lastX = -1, lastY = -1;
+            for (let i = 0; i < pts.length; i++) {
+              const t = latLonToTileXY(pts[i].lat, pts[i].lon, z);
+              const ix = ((Math.floor(t.x) % maxT) + maxT) % maxT;
+              const iy = Math.max(0, Math.min(maxT - 1, Math.floor(t.y)));
+              if (ix === lastX && iy === lastY) continue;
+              lastX = ix; lastY = iy;
+              for (let dy = -buf; dy <= buf; dy++) {
+                const ny = iy + dy;
+                if (ny < 0 || ny >= maxT) continue;
+                for (let dx = -buf; dx <= buf; dx++) {
+                  const nx = ((ix + dx) % maxT + maxT) % maxT;
+                  const key = `${z}/${nx}/${ny}`;
+                  if (!seen.has(key)) {
+                    seen.add(key);
+                    tiles.push({ z, tx: nx, ty: ny, key });
+                    if (tiles.length >= maxTotal) return tiles;
+                  }
+                }
+              }
+            }
+          }
+        }
+        return tiles;
+      }
+
+      function collectAreaTiles(center, radiusM, maxTotal) {
+        if (!center) return [];
+        const rM = Math.max(2500, Math.min(35000, radiusM || 10000));
+        const dLat = rM / 111320;
+        const dLon = rM / (111320 * Math.max(0.2, Math.cos(toRad(center.lat))));
+        const zooms = [10, 12, 14];
+        const tiles = [];
+        const seen = new Set();
+        for (let zi = 0; zi < zooms.length; zi++) {
+          const z = zooms[zi];
+          const maxT = Math.pow(2, z);
+          const nw = latLonToTileXY(center.lat + dLat, center.lon - dLon, z);
+          const se = latLonToTileXY(center.lat - dLat, center.lon + dLon, z);
+          const x0 = Math.floor(nw.x), x1 = Math.floor(se.x);
+          const y0 = Math.max(0, Math.floor(nw.y)), y1 = Math.min(maxT - 1, Math.floor(se.y));
+          for (let ty = y0; ty <= y1; ty++) {
+            for (let tx = x0; tx <= x1; tx++) {
+              const nx = ((tx % maxT) + maxT) % maxT;
+              const key = `${z}/${nx}/${ty}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                tiles.push({ z, tx: nx, ty, key });
+                if (tiles.length >= maxTotal) return tiles;
+              }
+            }
+          }
+        }
+        return tiles;
+      }
+
+      async function downloadOfflineTilesList(tileList, label) {
+        if (offlineCacheMeta.downloading) {
+          offlineCacheMeta.cancelRequested = true;
+          return;
+        }
+        if (!tileList || tileList.length === 0) {
+          showToast("No area or route available to save offline", 2500);
+          return;
+        }
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          showToast("Connect to internet first to download offline maps", 2800);
+          return;
+        }
+        offlineCacheMeta.downloading = true;
+        offlineCacheMeta.cancelRequested = false;
+        updateOfflineMapsUI();
+        if (el.offlineProgressWrap) el.offlineProgressWrap.classList.add("show");
+
+        const total = tileList.length;
+        let done = 0;
+        let downloaded = 0;
+        let skipped = 0;
+        let failed = 0;
+        let nextIdx = 0;
+
+        const updateProg = () => {
+          const pct = Math.round((done / total) * 100);
+          if (el.offlineProgressFill) el.offlineProgressFill.style.width = `${pct}%`;
+          if (el.offlineProgressTxt) {
+            el.offlineProgressTxt.textContent = `${label}: ${done}/${total} (${pct}%) · ${formatMb(offlineCacheMeta.bytes)}`;
+          }
+          if (el.offlineCacheStats) {
+            el.offlineCacheStats.textContent = `${offlineCacheMeta.count} tiles · ${formatMb(offlineCacheMeta.bytes)}`;
+          }
+        };
+        updateProg();
+
+        const worker = async () => {
+          while (!offlineCacheMeta.cancelRequested) {
+            const idx = nextIdx++;
+            if (idx >= total) break;
+            const item = tileList[idx];
+            try {
+              const existing = await offlineTileGet(item.key);
+              if (existing !== null) {
+                skipped++;
+              } else {
+                const rawAb = await fetchRawVectorTileBytes(item.z, item.tx, item.ty);
+                if (rawAb && rawAb.byteLength > 0) {
+                  await offlineTilePut(item.key, rawAb, true);
+                  downloaded++;
+                }
+              }
+            } catch (_) {
+              failed++;
+            }
+            done++;
+            if (done % 3 === 0 || done === total) updateProg();
+          }
+        };
+
+        const concurrency = 5;
+        await Promise.all(Array.from({ length: concurrency }, () => worker()));
+        const wasCancelled = offlineCacheMeta.cancelRequested;
+        offlineCacheMeta.downloading = false;
+        offlineCacheMeta.cancelRequested = false;
+        await refreshOfflineCacheStats();
+        updateOfflineMapsUI();
+        if (el.offlineProgressWrap) el.offlineProgressWrap.classList.remove("show");
+
+        const summary = wasCancelled
+          ? `Offline save stopped (${downloaded} new, ${skipped} already cached)`
+          : `Offline saved: ${downloaded} new, ${skipped} cached${failed ? `, ${failed} failed` : ""} (${formatMb(offlineCacheMeta.bytes)})`;
+        addLog(summary);
+        showToast(summary, 3400);
+      }
+
+      function saveRouteOrGpxOffline() {
+        const lines = [];
+        if (state.route && state.route.coords && state.route.coords.length >= 2) {
+          lines.push(state.route.coords);
+        }
+        if (state.gpxTrack && state.gpxTrack.drawSegments) {
+          for (let i = 0; i < state.gpxTrack.drawSegments.length; i++) {
+            lines.push(state.gpxTrack.drawSegments[i]);
+          }
+        }
+        if (lines.length === 0) {
+          showToast("Create a route or import a GPX track first", 2600);
+          return;
+        }
+        const tiles = collectCorridorTiles(lines, [9, 11, 12, 14], { 9: 0, 11: 1, 12: 1, 14: 1 }, 900);
+        downloadOfflineTilesList(tiles, "Route/GPX");
+      }
+
+      function saveCurrentAreaOffline() {
+        const center = getMapCenter();
+        if (!center) {
+          showToast("Start GPS or pan map to an area first", 2500);
+          return;
+        }
+        const areaR = Math.max(4000, Math.min(18000, Math.round(state.radarRadiusM * 3)));
+        const tiles = collectAreaTiles(center, areaR, 360);
+        downloadOfflineTilesList(tiles, "Area");
+      }
+
+      function updateOfflineMapsUI() {
+        if (el.offlineCacheStats) {
+          el.offlineCacheStats.textContent = offlineCacheMeta.count > 0
+            ? `${offlineCacheMeta.count} tiles · ${formatMb(offlineCacheMeta.bytes)}`
+            : "0 tiles · 0 MB";
+        }
+        const hasRouteOrGpx = Boolean(
+          (state.route && state.route.coords && state.route.coords.length >= 2) ||
+          (state.gpxTrack && state.gpxTrack.drawSegments && state.gpxTrack.drawSegments.length > 0)
+        );
+        if (el.offlineSaveRouteBtn) {
+          if (offlineCacheMeta.downloading) {
+            el.offlineSaveRouteBtn.textContent = "STOP DOWNLOAD";
+            el.offlineSaveRouteBtn.classList.remove("primary");
+            el.offlineSaveRouteBtn.classList.add("danger");
+            el.offlineSaveRouteBtn.disabled = false;
+          } else {
+            el.offlineSaveRouteBtn.textContent = "SAVE ROUTE / GPX";
+            el.offlineSaveRouteBtn.classList.add("primary");
+            el.offlineSaveRouteBtn.classList.remove("danger");
+            el.offlineSaveRouteBtn.disabled = !hasRouteOrGpx;
+          }
+        }
+        if (el.offlineSaveAreaBtn) {
+          el.offlineSaveAreaBtn.disabled = offlineCacheMeta.downloading;
+        }
+        if (el.offlineClearBtn) {
+          el.offlineClearBtn.disabled = offlineCacheMeta.downloading || offlineCacheMeta.count === 0;
+        }
+        if (el.pwaInstallBtn) {
+          el.pwaInstallBtn.classList.toggle("show", Boolean(deferredPwaPrompt));
+        }
+        if (el.pwaStatusText) {
+          const isStandalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+          if (isStandalone) {
+            el.pwaStatusText.textContent = swRegisteredOk
+              ? "PWA installed · App shell cached offline"
+              : "Running in standalone app mode";
+          } else if (swRegisteredOk) {
+            el.pwaStatusText.textContent = deferredPwaPrompt
+              ? "App ready offline · Tap INSTALL APP"
+              : "App shell cached offline · iOS: Share → Add to Home Screen";
+          } else {
+            el.pwaStatusText.textContent = "PWA offline shell requires HTTPS";
+          }
+        }
+      }
+
+      function initPwaSupport() {
+        window.addEventListener("beforeinstallprompt", (ev) => {
+          ev.preventDefault();
+          deferredPwaPrompt = ev;
+          updateOfflineMapsUI();
+        });
+        window.addEventListener("appinstalled", () => {
+          deferredPwaPrompt = null;
+          updateOfflineMapsUI();
+          showToast("MotoNav installed as app!", 2600);
+          addLog("PWA installed");
+        });
+        if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
+          navigator.serviceWorker.register("/sw.js", { scope: "/" })
+            .then(() => {
+              swRegisteredOk = true;
+              updateOfflineMapsUI();
+              addLog("PWA Service Worker active (offline shell ready)");
+            })
+            .catch(() => {
+              swRegisteredOk = false;
+              updateOfflineMapsUI();
+            });
+        } else {
+          updateOfflineMapsUI();
+        }
+        refreshOfflineCacheStats().then(() => updateOfflineMapsUI());
       }
 
       /* ===================== ABI & SÜNDMUSED ===================== */
@@ -12616,6 +13149,8 @@
         setWaypointPickMode(false);
         el.results.classList.remove("open");
         state.destination = null; state.waypoints = []; state.route = null;
+        clearActiveRouteOffline();
+        updateOfflineMapsUI();
         state.announcedPrompts.clear();
         stopVoiceSpeech();
         updateWaypointBadge();
@@ -13014,6 +13549,41 @@
           resetTripRecorder();
         });
       }
+      if (el.offlineSaveRouteBtn) {
+        el.offlineSaveRouteBtn.addEventListener("click", () => {
+          if (offlineCacheMeta.downloading) {
+            offlineCacheMeta.cancelRequested = true;
+          } else {
+            saveRouteOrGpxOffline();
+          }
+        });
+      }
+      if (el.offlineSaveAreaBtn) {
+        el.offlineSaveAreaBtn.addEventListener("click", () => {
+          if (!offlineCacheMeta.downloading) saveCurrentAreaOffline();
+        });
+      }
+      if (el.offlineClearBtn) {
+        el.offlineClearBtn.addEventListener("click", () => {
+          if (offlineCacheMeta.downloading) return;
+          clearOfflineTileCache().then(() => {
+            updateOfflineMapsUI();
+            showToast("Offline map cache cleared", 2200);
+            addLog("Offline map cache cleared");
+          });
+        });
+      }
+      if (el.pwaInstallBtn) {
+        el.pwaInstallBtn.addEventListener("click", async () => {
+          if (!deferredPwaPrompt) return;
+          try {
+            deferredPwaPrompt.prompt();
+            await deferredPwaPrompt.userChoice;
+          } catch (_) {}
+          deferredPwaPrompt = null;
+          updateOfflineMapsUI();
+        });
+      }
       window.addEventListener("dragover", (ev) => {
         if (ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes("Files")) {
           ev.preventDefault();
@@ -13084,7 +13654,9 @@
       setMapControlsOpen(savedControlsOpen, false);
       setLandscapePanelHidden(savedLsPanelHidden, false);
       restoreGpxAndRecorderFromStorage();
+      restoreActiveRouteOffline();
       updateGpxUI();
+      initPwaSupport();
       if (el.groupNameInput && savedGroupName) el.groupNameInput.value = savedGroupName;
       if (el.groupCodeInput && (urlGroupCode || savedGroupCode)) el.groupCodeInput.value = urlGroupCode || savedGroupCode;
       updateGroupUI();

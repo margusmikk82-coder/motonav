@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#11161f"/>
+      <stop offset="100%" stop-color="#05070a"/>
+    </linearGradient>
+    <linearGradient id="route" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00c853"/>
+      <stop offset="100%" stop-color="#00e676"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#2c3748" stroke-width="10"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#ffaa00" stroke-width="6" stroke-dasharray="18 28" opacity="0.65"/>
+  <path d="M168 416 C174 334, 240 318, 256 248 C272 178, 336 164, 344 96" fill="none" stroke="#000000" stroke-width="46" stroke-linecap="round"/>
+  <path d="M168 416 C174 334, 240 318, 256 248 C272 178, 336 164, 344 96" fill="none" stroke="url(#route)" stroke-width="30" stroke-linecap="round"/>
+  <circle cx="344" cy="96" r="20" fill="#ffaa00" stroke="#000000" stroke-width="8"/>
+  <polygon points="256,144 334,334 256,286 178,334" fill="#ff2438" stroke="#ffffff" stroke-width="14" stroke-linejoin="round"/>
+</svg>
