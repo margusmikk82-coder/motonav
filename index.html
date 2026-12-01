@@ -9417,28 +9417,29 @@
             ctx.lineJoin = "round";
 
             const hasGraphicRoads = graphicMaxRoadW > 0;
-            const routeAheadW = hasGraphicRoads
-              ? Math.max(6.5, graphicMaxRoadW + 3.0)
-              : (isMinimalCompass ? 7.5 : 6.5);
-            const routeAheadCasingW = hasGraphicRoads
-              ? Math.max(10, routeAheadW + 3.5)
-              : (isMinimalCompass ? 11.5 : 10);
-            const routeAheadMin3d = hasGraphicRoads ? Math.min(routeAheadW, graphicMaxRoadW + 2.2) : 0;
-            const routeAheadMax3d = hasGraphicRoads ? Math.min(routeAheadW * 1.55, Math.max(routeAheadW * 1.18, 12)) : 0;
-            const routeAheadCasingMin3d = hasGraphicRoads ? routeAheadMin3d + 3.5 : 0;
-            const routeAheadCasingMax3d = hasGraphicRoads ? routeAheadMax3d + 3.5 : 0;
-            const routePassedW = hasGraphicRoads
-              ? Math.max(6, graphicMaxRoadW + 2.2)
-              : (isMinimalCompass ? 5 : 6);
-            const routePassedMin3d = hasGraphicRoads ? Math.min(routePassedW, graphicMaxRoadW + 1.6) : 0;
-            const routePassedMax3d = hasGraphicRoads ? Math.min(routePassedW * 1.55, Math.max(routePassedW * 1.18, 10)) : 0;
+            // Marsruudijoone minimaalne laius = täpne laius 150 m suumi juures (parem loetavus suurtel kiirustel)
+            const refPxPerM150 = radiusPx / 150;
+            const refZoomScale150 = Math.max(0.65, Math.min(1.7, Math.sqrt(refPxPerM150 * 1.45)));
+            const refGraphicMaxRoadW150 = 3.75 * refZoomScale150 * computeVectorRoadZoomMultiplier(150) * (cam.is3d ? 1.05 : 1);
+            const effectiveRouteRoadW = hasGraphicRoads
+              ? Math.max(graphicMaxRoadW, refGraphicMaxRoadW150)
+              : refGraphicMaxRoadW150;
+            const routeAheadW = Math.max(isMinimalCompass ? 7.5 : 6.5, effectiveRouteRoadW + 3.0);
+            const routeAheadCasingW = Math.max(isMinimalCompass ? 11.5 : 10, routeAheadW + 3.5);
+            const routeAheadMin3d = Math.min(routeAheadW, effectiveRouteRoadW + 2.2);
+            const routeAheadMax3d = Math.min(routeAheadW * 1.55, Math.max(routeAheadW * 1.18, 12));
+            const routeAheadCasingMin3d = routeAheadMin3d + 3.5;
+            const routeAheadCasingMax3d = routeAheadMax3d + 3.5;
+            const routePassedW = Math.max(isMinimalCompass ? 5 : 6, effectiveRouteRoadW + 2.2);
+            const routePassedMin3d = Math.min(routePassedW, effectiveRouteRoadW + 1.6);
+            const routePassedMax3d = Math.min(routePassedW * 1.55, Math.max(routePassedW * 1.18, 10));
 
             if (splitSegIdx > 0 || (drawProj && drawProj.t > 0.001)) {
               const passedPts = [];
               for (let i = 0; i <= splitSegIdx; i++) passedPts.push(toRotXY(coords[i]));
               passedPts.push(rotSplit);
               if (isMinimalCompass) {
-                drawRoutePolyline(ctx, passedPts, pal.bg, 8.5, [], cam);
+                drawRoutePolyline(ctx, passedPts, pal.bg, routePassedW + 2.5, [], cam, routePassedMin3d + 2.5, routePassedMax3d + 2.5);
               }
               drawRoutePolyline(ctx, passedPts, pal.passed, routePassedW, [], cam, routePassedMin3d, routePassedMax3d);
             }
