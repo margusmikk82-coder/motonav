@@ -2451,10 +2451,9 @@
         let target;
         if (kmh <= 50) target = 30;                                     // 0–50 km/h: 30 m (linnasõit, max detailid)
         else if (kmh <= 70) target = 30 + ((kmh - 50) / 20) * 70;       // 50–70 km/h: sujuvalt 30 m -> 100 m
-        else if (kmh <= 80) target = 100 + ((kmh - 70) / 10) * 320;     // 70–80 km/h: sujuvalt 100 m -> 420 m
-        else if (kmh <= 90) target = 420 + ((kmh - 80) / 10) * 380;     // 80–90 km/h: sujuvalt 420 m -> 800 m
-        else if (kmh <= 130) target = 800 + ((kmh - 90) / 40) * 1400;   // 90–130 km/h: sujuvalt 800 m -> 2200 m
-        else target = 2200;
+        else if (kmh <= 90) target = 100 + ((kmh - 70) / 20) * 200;     // 70–90 km/h: sujuvalt 100 m -> 300 m
+        else if (kmh <= 130) target = 300 + ((kmh - 90) / 40) * 300;    // 90–130 km/h: sujuvalt 300 m -> 600 m
+        else target = 600;
 
         if (state.route && !state.offRoute && Number.isFinite(state.distToNextTurnM)) {
           const d = state.distToNextTurnM;
@@ -2462,7 +2461,7 @@
           else if (d <= 250) target = Math.min(target, 30 + ((d - 80) / 170) * 70);  // 80–250 m: 30 m -> 100 m
           else if (d <= 600) target = Math.min(target, 100 + ((d - 250) / 350) * 50);// 250–600 m: 100 m -> 150 m
         }
-        return Math.round(Math.max(30, Math.min(2200, target)));
+        return Math.round(Math.max(30, Math.min(600, target)));
       }
 
       function computeVectorRoadZoomMultiplier(radiusM) {
