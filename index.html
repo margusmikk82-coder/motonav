@@ -12469,8 +12469,8 @@
         if (hasActiveRoute && spd < 0.6) return;   // Seistes (>= 2 km/h) ei häiri parklas
         if (!hasActiveRoute && spd < 2.0) return;  // Vabal sõidul nõua selget liikumissuunda (>= 7 km/h)
 
-        const LOOKAHEAD_M = 240;
-        const TRIGGER_MAX_M = 165; // Käivitub ~150 m enne ülesõitu (ka maanteekiirusel)
+        const LOOKAHEAD_M = 380;
+        const TRIGGER_MAX_M = 315; // Käivitub ~300 m enne ülesõitu (ka maanteekiirusel)
         const TRIGGER_MIN_M = 15;
         const pathPts = [];
 
@@ -12502,8 +12502,8 @@
           const mvHdg = getMovementHeadingDeg();
           if (mvHdg === null) return;
           pathPts.push({ lat: pos.lat, lon: pos.lon, distM: 0 });
-          const endPt = advanceCoordByHeading(pos, mvHdg, 200);
-          pathPts.push({ lat: endPt.lat, lon: endPt.lon, distM: 200 });
+          const endPt = advanceCoordByHeading(pos, mvHdg, 330);
+          pathPts.push({ lat: endPt.lat, lon: endPt.lon, distM: 330 });
         }
         if (pathPts.length < 2) return;
 
@@ -12566,11 +12566,11 @@
 
         if (!nearest) return;
 
-        // Puhasta vanad hoiatused (> 90 s) ja väldi kordamist sama mitmerööpmelise ülesõidu juures (< 65 m / 60 s)
-        state.railAlertHistory = state.railAlertHistory.filter((h) => (nowMs - h.ts) < 90000);
+        // Puhasta vanad hoiatused (> 120 s) ja väldi kordamist sama mitmerööpmelise ülesõidu juures (< 65 m / 90 s)
+        state.railAlertHistory = state.railAlertHistory.filter((h) => (nowMs - h.ts) < 120000);
         for (let i = 0; i < state.railAlertHistory.length; i++) {
           const prevAlert = state.railAlertHistory[i];
-          if ((nowMs - prevAlert.ts) < 60000 && distanceMeters(nearest, prevAlert) < 65) {
+          if ((nowMs - prevAlert.ts) < 90000 && distanceMeters(nearest, prevAlert) < 65) {
             return;
           }
         }
