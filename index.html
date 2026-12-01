@@ -2467,22 +2467,22 @@
 
       function computeVectorRoadZoomMultiplier(radiusM) {
         const r = Math.max(0, Number(radiusM) || 0);
-        if (r <= 30) return 3.0;
+        if (r <= 30) return 2.10; // -30% vs 3.0x (ka marsruudijoon 30 m juures ~26% peenem)
         if (r <= 90) {
           const t = (r - 30) / 60;
           const s = t * t * (3 - 2 * t);
-          return 3.0 - s * 1.0; // 30 m -> 90 m: sujuvalt 3.0x -> 2.0x
+          return 2.10 - s * 0.62; // 30 m -> 90 m: sujuvalt 2.10x -> 1.48x (-30% -> -26%)
         }
         if (r <= 140) {
           const t = (r - 90) / 50;
-          return 2.0 - t * 0.1; // 91 m -> 140 m: ~2.0x (2.0x -> 1.9x)
+          return 1.48 - t * 0.06; // 91 m -> 140 m: 1.48x -> 1.42x (-26% -> -25%)
         }
         if (r < 200) {
           const t = (r - 140) / 60;
           const s = t * t * (3 - 2 * t);
-          return 1.9 - s * 0.9; // 140 m -> 200 m: sujuvalt 1.9x -> 1.0x
+          return 1.42 - s * 0.57; // 140 m -> 200 m: sujuvalt 1.42x -> 0.85x (-25% -> -15%)
         }
-        return 1.0; // alates 200 m: muutmata (1.0x)
+        return 0.85; // alates 200 m: -15% (et kaugemad teed ei läheks juuspeeneks)
       }
 
       function updateScaleBadge() {
