@@ -9200,11 +9200,36 @@
           // A) RASTER-ALUSKAARDID (AINULT TEEKONNA VAATES — KOMPASSIVAATES PUHAS TAUST)
           if (!isMinimalCompass && !bm.isVectorGraphic && bm.layers && bm.layers.length > 0) {
             const isDrawableTile = (e) => Boolean(e && e.ready && e.img && e.img.complete && e.img.naturalWidth > 0);
+            // Eeltöötle öörežiimi rasterplaadi filter 1 kord plaadi kohta vahe-canvasele,
+            // et joonistamistsükkel ei peaks 60x sekundis iga plaadi peal kallist ctx.filter-it käivitama
+            const getDrawableTileSource = (e, nightFilter) => {
+              if (!nightFilter) return e.img;
+              if (e.nightCanvas && e.nightFilterKey === nightFilter) return e.nightCanvas;
+              const img = e.img;
+              const tw = img.naturalWidth || 256;
+              const th = img.naturalHeight || 256;
+              try {
+                const c = document.createElement("canvas");
+                c.width = tw;
+                c.height = th;
+                const cctx = c.getContext("2d");
+                if (cctx && typeof cctx.filter === "string") {
+                  cctx.filter = nightFilter;
+                  cctx.drawImage(img, 0, 0, tw, th);
+                  cctx.filter = "none";
+                  e.nightCanvas = c;
+                  e.nightFilterKey = nightFilter;
+                  return c;
+                }
+              } catch (_) {}
+              return img;
+            };
             const drawRasterLayers = (tCtx, targetScale, reachPx, shiftFwdPx) => {
               const baseAlpha = state.dayMode ? 0.96 : 0.90;
               const shiftX = shiftFwdPx * sinH;
               const shiftY = -shiftFwdPx * cosH;
               const reachSq = reachPx * reachPx;
+              if (typeof tCtx.filter === "string") tCtx.filter = "none";
               for (let li = 0; li < bm.layers.length; li++) {
                 const layerCfg = bm.layers[li];
                 const maxLayerZ = layerCfg.maxZoom || bm.maxZoom;
@@ -9218,13 +9243,12 @@
                 let drewAny = false;
 
                 tCtx.globalAlpha = layerCfg.overlay ? 0.95 : baseAlpha;
-                if (!state.dayMode && typeof tCtx.filter === "string") {
+                let nightFilter = "";
+                if (!state.dayMode) {
                   if (bm.invertNight) {
-                    tCtx.filter = "invert(100%) hue-rotate(180deg) brightness(88%) contrast(108%) saturate(55%)";
+                    nightFilter = "invert(100%) hue-rotate(180deg) brightness(88%) contrast(108%) saturate(55%)";
                   } else if (!layerCfg.overlay) {
-                    tCtx.filter = "brightness(80%) contrast(108%)";
-                  } else {
-                    tCtx.filter = "none";
+                    nightFilter = "brightness(80%) contrast(108%)";
                   }
                 }
 
@@ -9254,7 +9278,8 @@
 
                   const entry = getTileImage(layerCfg, layerZ, tx, ty, vt.distSq);
                   if (isDrawableTile(entry)) {
-                    tCtx.drawImage(entry.img, drawX, drawY, layerTileSizePx + 0.8, layerTileSizePx + 0.8);
+                    const src = getDrawableTileSource(entry, nightFilter);
+                    tCtx.drawImage(src, drawX, drawY, layerTileSizePx + 0.8, layerTileSizePx + 0.8);
                     drewAny = true;
                   } else if (!layerCfg.overlay) {
                     let drewFallback = false;
@@ -9271,8 +9296,9 @@
                         const subY = ((ty % scale) + scale) % scale;
                         const sw = parent.img.naturalWidth / scale;
                         const sh = parent.img.naturalHeight / scale;
+                        const parentSrc = getDrawableTileSource(parent, nightFilter);
                         tCtx.drawImage(
-                          parent.img,
+                          parentSrc,
                           subX * sw, subY * sh, sw, sh,
                           drawX, drawY, layerTileSizePx + 0.8, layerTileSizePx + 0.8
                         );
@@ -9293,8 +9319,9 @@
                           for (let sy = 0; sy < scale; sy++) {
                             const child = peekCachedTile(layerCfg, cz, tx * scale + sx, ty * scale + sy);
                             if (isDrawableTile(child)) {
+                              const childSrc = getDrawableTileSource(child, nightFilter);
                               tCtx.drawImage(
-                                child.img,
+                                childSrc,
                                 drawX + sx * cSize, drawY + sy * cSize,
                                 cSize + 0.8, cSize + 0.8
                               );
@@ -9334,16 +9361,16 @@
                       bestList = [];
                     }
                     if (bestList.length < 24) {
-                      bestList.push({ img: e.img, x: eDrawX, y: eDrawY, size: eSize });
+                      bestList.push({ entry: e, x: eDrawX, y: eDrawY, size: eSize });
                     }
                   }
                   for (let bi = 0; bi < bestList.length; bi++) {
                     const item = bestList[bi];
-                    tCtx.drawImage(item.img, item.x, item.y, item.size + 0.8, item.size + 0.8);
+                    const itemSrc = getDrawableTileSource(item.entry, nightFilter);
+                    tCtx.drawImage(itemSrc, item.x, item.y, item.size + 0.8, item.size + 0.8);
                   }
                 }
               }
-              if (typeof tCtx.filter === "string") tCtx.filter = "none";
               tCtx.globalAlpha = 1.0;
             };
 
