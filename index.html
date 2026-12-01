@@ -289,17 +289,20 @@
 
     .canvas-overlay-top {
       position: absolute; top: 8px; left: 8px; right: 8px;
-      display: flex; justify-content: space-between; pointer-events: none; gap: 8px;
+      display: flex; flex-direction: row; flex-wrap: nowrap;
+      justify-content: space-between; align-items: center;
+      pointer-events: none; gap: 6px;
     }
 
     .badge {
       padding: 5px 9px; border-radius: 8px;
       background: rgba(18, 18, 18, 0.86); border: 1px solid var(--border);
       color: #ffffff; font-size: 12px; font-weight: 700;
+      white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     }
     .badge-btn {
       pointer-events: auto; cursor: pointer;
-      font-family: inherit;
+      font-family: inherit; flex-shrink: 0;
     }
     .badge-btn.auto-on {
       border-color: var(--accent);
@@ -399,39 +402,45 @@
       left: calc(env(safe-area-inset-left, 0px) + 8px);
       right: calc(env(safe-area-inset-right, 0px) + 8px);
       flex-direction: row;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
       gap: 6px;
     }
     body.landscape-panel-hidden .badge {
-      padding: 8px 12px;
-      border-radius: 12px;
+      padding: 6px 10px;
+      border-radius: 10px;
       border-width: 2px;
-      font-size: clamp(19px, 4.9vw, 24px);
+      font-size: clamp(13px, 3.8vw, 20px);
       font-weight: 800;
       line-height: 1.15;
     }
     body.landscape-panel-hidden .precip-legend {
-      top: calc(env(safe-area-inset-top, 0px) + 174px);
+      top: calc(env(safe-area-inset-top, 0px) + 162px);
       right: calc(env(safe-area-inset-right, 0px) + 8px);
       left: auto;
     }
     @media (orientation: portrait) and (min-width: 620px) {
       body.landscape-panel-hidden .maneuver-box {
-        max-width: min(370px, 52vw);
+        max-width: min(350px, 46vw);
       }
       body.landscape-panel-hidden .canvas-overlay-top {
         top: calc(env(safe-area-inset-top, 0px) + 8px);
         left: auto;
         right: calc(env(safe-area-inset-right, 0px) + 8px);
-        flex-direction: column;
+        max-width: calc(54vw - 20px);
+        flex-direction: row;
         flex-wrap: nowrap;
-        align-items: flex-end;
+        justify-content: flex-end;
+        align-items: center;
         gap: 6px;
       }
+      body.landscape-panel-hidden .badge {
+        font-size: clamp(13px, 2.2vw, 19px);
+        padding: 6px 10px;
+      }
       body.landscape-panel-hidden .precip-legend {
-        top: calc(env(safe-area-inset-top, 0px) + 114px);
+        top: calc(env(safe-area-inset-top, 0px) + 54px);
       }
     }
     body.landscape-panel-hidden .poi-toast {
@@ -1166,22 +1175,23 @@
         top: 8px;
         left: auto;
         right: 8px;
-        flex-direction: column;
+        max-width: calc(100% - min(380px, 46vw));
+        flex-direction: row;
         flex-wrap: nowrap;
-        align-items: flex-end;
-        justify-content: flex-start;
+        align-items: center;
+        justify-content: flex-end;
         gap: 6px;
       }
       body.landscape-panel-hidden .badge {
-        padding: 8px 13px;
-        border-radius: 12px;
+        padding: 6px 10px;
+        border-radius: 10px;
         border-width: 2px;
-        font-size: clamp(20px, 2.4vw, 24px);
+        font-size: clamp(14px, 1.9vw, 20px);
         font-weight: 800;
         line-height: 1.15;
       }
       body.landscape-panel-hidden .precip-legend {
-        top: 112px;
+        top: 54px;
         right: 8px;
         left: auto;
       }
@@ -1246,22 +1256,25 @@
       .fab { min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
       .fab.precip-fab { font-size: 10px; }
       .precip-legend { top: 34px; width: 142px; padding: 4px 6px; }
-      body.landscape-panel-hidden .precip-legend { top: 96px; right: 6px; left: auto; width: 142px; padding: 4px 6px; }
+      body.landscape-panel-hidden .precip-legend { top: 44px; right: 6px; left: auto; width: 142px; padding: 4px 6px; }
       .osm-credit { right: 54px; font-size: 9px; }
       .badge { padding: 3px 7px; font-size: 11px; }
       body.landscape-panel-hidden .canvas-overlay-top {
         top: 6px;
         left: auto;
         right: 6px;
-        flex-direction: column;
-        align-items: flex-end;
+        max-width: calc(100% - min(320px, 44vw));
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: flex-end;
         gap: 5px;
       }
       body.landscape-panel-hidden .badge {
-        padding: 6px 10px;
-        border-radius: 10px;
+        padding: 5px 8px;
+        border-radius: 9px;
         border-width: 2px;
-        font-size: clamp(18px, 2.5vw, 22px);
+        font-size: clamp(13px, 1.85vw, 17px);
         font-weight: 800;
         line-height: 1.12;
       }
