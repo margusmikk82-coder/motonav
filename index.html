@@ -851,6 +851,53 @@
       background: var(--accent); color: #000000; border-color: var(--accent);
     }
 
+    .curve-warn-banner {
+      position: absolute;
+      right: calc(env(safe-area-inset-right, 0px) + 10px);
+      top: 46%;
+      transform: translateY(-50%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      min-width: 84px;
+      padding: 8px 10px 7px;
+      border-radius: 14px;
+      border: 2.5px solid #f59e0b;
+      background: rgba(14, 16, 20, 0.94);
+      color: #ffffff;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      z-index: 16;
+      text-align: center;
+    }
+    .curve-warn-banner.show { display: flex; }
+    .curve-warn-banner.hairpin {
+      border-color: #ef4444;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25), 0 6px 22px rgba(0, 0, 0, 0.6);
+    }
+    body.day .curve-warn-banner {
+      background: rgba(255, 255, 255, 0.96);
+      color: #0f172a;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+    }
+    .curve-warn-icon {
+      width: 52px; height: 48px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .curve-warn-icon svg { width: 52px; height: 48px; display: block; }
+    .curve-warn-dist {
+      font-size: 16px; font-weight: 900; line-height: 1.05;
+      color: #fbbf24; font-variant-numeric: tabular-nums;
+    }
+    .curve-warn-banner.hairpin .curve-warn-dist { color: #f87171; }
+    body.day .curve-warn-dist { color: #b45309; }
+    body.day .curve-warn-banner.hairpin .curve-warn-dist { color: #dc2626; }
+    .curve-warn-label {
+      font-size: 10px; font-weight: 900; letter-spacing: 0.4px;
+      text-transform: uppercase; color: var(--muted); line-height: 1.1;
+    }
+
     .skip-stop-btn {
       display: none;
       width: 100%;
@@ -1332,6 +1379,12 @@
           <div id="groupAlertActions" class="group-alert-actions"></div>
         </div>
 
+        <div id="curveWarnBanner" class="curve-warn-banner" aria-live="polite">
+          <div id="curveWarnIcon" class="curve-warn-icon"></div>
+          <div id="curveWarnDist" class="curve-warn-dist">--</div>
+          <div id="curveWarnLabel" class="curve-warn-label">CURVE</div>
+        </div>
+
         <div id="gpsCta" class="gps-cta">
           <p id="gpsCtaText">Tap «START GPS» (outdoors) or «NET GPS» (indoors).</p>
           <div class="cta-row">
@@ -1614,6 +1667,8 @@
         poiToast: $("poiToast"), wpPickBanner: $("wpPickBanner"), wpPickCancelBtn: $("wpPickCancelBtn"),
         groupAlertBanner: $("groupAlertBanner"), groupAlertText: $("groupAlertText"),
         groupAlertSub: $("groupAlertSub"), groupAlertActions: $("groupAlertActions"),
+        curveWarnBanner: $("curveWarnBanner"), curveWarnIcon: $("curveWarnIcon"),
+        curveWarnDist: $("curveWarnDist"), curveWarnLabel: $("curveWarnLabel"),
         gpsCta: $("gpsCta"), gpsCtaText: $("gpsCtaText"),
         startGpsDirectBtn: $("startGpsDirectBtn"), startNetGpsBtn: $("startNetGpsBtn"),
         hideCtaBtn: $("hideCtaBtn"),
@@ -2194,6 +2249,7 @@
         zoomIndex: 0,
         radarRadiusM: 30,
         targetRadiusM: 30,
+        autoZoomOutSinceMs: 0,
         currentTileZ: null,
         canvasW: 0,
         canvasH: 0,
@@ -2207,6 +2263,9 @@
         ctaDismissed: false,
         railAlertHistory: [],
         lastRailCheckMs: 0,
+        curveAlertHistory: [],
+        lastCurveCheckMs: 0,
+        activeCurveWarn: null,
         logs: [],
 
         gps: {
@@ -2512,8 +2571,10 @@
             updateMgrsBar();
           }
           state.targetRadiusM = computeAutoZoomTarget();
+          state.autoZoomOutSinceMs = isExplicit ? (performance.now() - 1600) : 0;
         } else if (isExplicit) {
           state.autoZoomUserOff = true;
+          state.autoZoomOutSinceMs = 0;
         }
         el.autoZoomBtn.textContent = state.autoZoom ? "ZOOM: AUTO" : "ZOOM: MANUAL";
         el.autoZoomBtn.classList.toggle("active", state.autoZoom);
@@ -7262,6 +7323,7 @@
           const legLenM = Math.max(0, stepAlongM - cumDist[steps[prevTurnIdx].geomIdx]);
           checkVoiceTurnPrompts(step, nextIdx, distToTurn, speedMps, legLenM);
           checkRailwayCrossingAlert(pos, proj, speedMps);
+          checkSharpCurveAlert(pos, proj, speedMps);
         }
         state.lastRemSec = remSec;
         el.remDistVal.textContent = formatDistance(remDist);
@@ -7273,6 +7335,7 @@
         if (!hasValidGps()) {
           state.distToNextTurnM = null;
           state.lastRemSec = null;
+          hideCurveWarnBanner();
           updateClockUI();
           el.turnDesc.textContent = state.mode === "compass" ? "Compass mode (waiting for GPS)" : "Route mode (waiting for GPS)";
           el.turnStreet.textContent = state.destination ? `Destination: ${state.destination.name}` : "Start GPS, search a place, or long-press the map";
@@ -7306,6 +7369,7 @@
         if (state.mode === "compass" && !state.route) {
           state.distToNextTurnM = null;
           state.lastRemSec = null;
+          hideCurveWarnBanner();
           el.offrouteBanner.classList.remove("show");
           if (!state.destination) {
             el.turnDist.textContent = "--";
@@ -7337,6 +7401,7 @@
         if (!state.route) {
           state.distToNextTurnM = null;
           state.lastRemSec = null;
+          hideCurveWarnBanner();
           updateClockUI();
           renderManeuverIcon("straight");
           checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
@@ -7546,6 +7611,93 @@
           ctx.lineTo(p1.sx, p1.sy);
 
           needMove = ry1 > maxRy;
+          rx0 = rx1; ry0 = ry1;
+        }
+      }
+
+      function addClippedPolyline3DBands(bandPaths, hasBand, pts, tx0, ty0, a00, a01, a10, a11, cam, ryMidFar, ryNearMid) {
+        if (pts.length < 4) return;
+        const maxRy = cam.maxRy;
+        const minRy = cam.minRy;
+        let rx0 = tx0 + pts[0] * a00 + pts[1] * a01;
+        let ry0 = ty0 + pts[0] * a10 + pts[1] * a11;
+        let lastBand = -1;
+
+        const emitBandSeg = (bi, ax, ay, bx, by, lo, hi) => {
+          if ((ay < lo && by < lo) || (ay > hi && by > hi)) return;
+          let x0 = ax, y0 = ay, x1 = bx, y1 = by;
+          if (y0 < lo) {
+            const t = (lo - y0) / (y1 - y0);
+            x0 += (x1 - x0) * t; y0 = lo;
+          } else if (y0 > hi) {
+            const t = (hi - y0) / (y1 - y0);
+            x0 += (x1 - x0) * t; y0 = hi;
+          }
+          if (y1 < lo) {
+            const t = (lo - y0) / (y1 - y0);
+            x1 = x0 + (x1 - x0) * t; y1 = lo;
+          } else if (y1 > hi) {
+            const t = (hi - y0) / (y1 - y0);
+            x1 = x0 + (x1 - x0) * t; y1 = hi;
+          }
+          const p0 = cam.projectRot(x0, y0);
+          const p1 = cam.projectRot(x1, y1);
+          const path = bandPaths[bi];
+          path.moveTo(p0.sx, p0.sy);
+          path.lineTo(p1.sx, p1.sy);
+          hasBand[bi] = true;
+        };
+
+        for (let i = 2; i < pts.length; i += 2) {
+          const rx1 = tx0 + pts[i] * a00 + pts[i + 1] * a01;
+          const ry1 = ty0 + pts[i] * a10 + pts[i + 1] * a11;
+
+          if ((ry0 > maxRy && ry1 > maxRy) || (ry0 < minRy && ry1 < minRy)) {
+            rx0 = rx1; ry0 = ry1;
+            lastBand = -1;
+            continue;
+          }
+
+          let sx0 = rx0, sy0 = ry0, sx1 = rx1, sy1 = ry1;
+          let clippedStart = false;
+          if (sy0 > maxRy) {
+            const t = (maxRy - sy0) / (sy1 - sy0);
+            sx0 += (sx1 - sx0) * t; sy0 = maxRy; clippedStart = true;
+          } else if (sy0 < minRy) {
+            const t = (minRy - sy0) / (sy1 - sy0);
+            sx0 += (sx1 - sx0) * t; sy0 = minRy; clippedStart = true;
+          }
+          if (sy1 > maxRy) {
+            const t = (maxRy - sy0) / (sy1 - sy0);
+            sx1 = sx0 + (sx1 - sx0) * t; sy1 = maxRy;
+          } else if (sy1 < minRy) {
+            const t = (minRy - sy0) / (sy1 - sy0);
+            sx1 = sx0 + (sx1 - sx0) * t; sy1 = minRy;
+          }
+
+          // Kiirtee: enamik lühikesi teelõike asub täielikult ühes sügavusribas
+          let singleBand = -1;
+          if (sy0 >= ryNearMid && sy1 >= ryNearMid) singleBand = 2;
+          else if (sy0 >= ryMidFar && sy1 >= ryMidFar && sy0 <= ryNearMid && sy1 <= ryNearMid) singleBand = 1;
+          else if (sy0 <= ryMidFar && sy1 <= ryMidFar) singleBand = 0;
+
+          if (singleBand >= 0) {
+            const path = bandPaths[singleBand];
+            if (lastBand !== singleBand || clippedStart) {
+              const p0 = cam.projectRot(sx0, sy0);
+              path.moveTo(p0.sx, p0.sy);
+            }
+            const p1 = cam.projectRot(sx1, sy1);
+            path.lineTo(p1.sx, p1.sy);
+            hasBand[singleBand] = true;
+            lastBand = (ry1 > maxRy || ry1 < minRy) ? -1 : singleBand;
+          } else {
+            emitBandSeg(0, sx0, sy0, sx1, sy1, minRy, ryMidFar);
+            emitBandSeg(1, sx0, sy0, sx1, sy1, ryMidFar, ryNearMid);
+            emitBandSeg(2, sx0, sy0, sx1, sy1, ryNearMid, maxRy);
+            lastBand = -1;
+          }
+
           rx0 = rx1; ry0 = ry1;
         }
       }
@@ -8943,34 +9095,64 @@
                 }
               }
 
-              // 2) GRAAFILISED TEED JA TÄNAVAD (3D PERSPEKTIIVIS)
+              // 2) GRAAFILISED TEED JA TÄNAVAD (3D PERSPEKTIIVIS — 3 SÜGAVUSRIBA: KAUGEL 42%, KESKEL 68%, LÄHEDAL 100%)
+              const sinA3d = Math.max(0.0001, cam.sinA);
+              const ryNearMid = (-0.25 * cam.F) / sinA3d;   // k ≈ 0.80
+              const ryMidFar = (-0.818 * cam.F) / sinA3d;   // k ≈ 0.55
+              const tileMats3d = new Array(drawTiles.length);
               for (let ti = 0; ti < drawTiles.length; ti++) {
                 const dt = drawTiles[ti];
                 const d = dt.data;
                 const s = dt.size / (d.extent || 4096);
                 const ox = dt.drawX, oy = dt.drawY;
-                const a00 = s * cosH, a01 = s * sinH;
-                const a10 = -s * sinH, a11 = s * cosH;
-                const tx0 = ox * cosH + oy * sinH;
-                const ty0 = -ox * sinH + oy * cosH;
-
-                for (let tier = 0; tier < roadStyles.length; tier++) {
-                  const st = roadStyles[tier];
-                  if (!st.show) continue;
-                  const lines = d.roads[tier];
-                  if (!lines || !lines.length) continue;
-
-                  ctx.strokeStyle = st.col;
-                  ctx.lineWidth = st.w * (tier >= 3 ? 1.05 : 0.9);
-                  ctx.setLineDash(st.dash);
+                tileMats3d[ti] = {
+                  d,
+                  a00: s * cosH, a01: s * sinH,
+                  a10: -s * sinH, a11: s * cosH,
+                  tx0: ox * cosH + oy * sinH,
+                  ty0: -ox * sinH + oy * cosH
+                };
+              }
+              const usePath2D = typeof Path2D === "function";
+              const depthBandScales = [0.42, 0.68, 1.0];
+              const depthBandMinW = [0.85, 1.0, 1.1];
+              for (let tier = 0; tier < roadStyles.length; tier++) {
+                const st = roadStyles[tier];
+                if (!st.show) continue;
+                const baseW = st.w * (tier >= 3 ? 1.05 : 0.9);
+                ctx.strokeStyle = st.col;
+                ctx.setLineDash(st.dash);
+                if (usePath2D) {
+                  const bandPaths = [new Path2D(), new Path2D(), new Path2D()];
+                  const hasBand = [false, false, false];
+                  for (let ti = 0; ti < tileMats3d.length; ti++) {
+                    const m = tileMats3d[ti];
+                    const lines = m.d.roads[tier];
+                    if (!lines || !lines.length) continue;
+                    for (let li = 0; li < lines.length; li++) {
+                      addClippedPolyline3DBands(bandPaths, hasBand, lines[li], m.tx0, m.ty0, m.a00, m.a01, m.a10, m.a11, cam, ryMidFar, ryNearMid);
+                    }
+                  }
+                  for (let bi = 0; bi < 3; bi++) {
+                    if (!hasBand[bi]) continue;
+                    ctx.lineWidth = Math.max(depthBandMinW[bi], baseW * depthBandScales[bi]);
+                    ctx.stroke(bandPaths[bi]);
+                  }
+                } else {
+                  ctx.lineWidth = baseW;
                   ctx.beginPath();
-                  for (let li = 0; li < lines.length; li++) {
-                    addClippedPolyline3D(ctx, lines[li], tx0, ty0, a00, a01, a10, a11, cam);
+                  for (let ti = 0; ti < tileMats3d.length; ti++) {
+                    const m = tileMats3d[ti];
+                    const lines = m.d.roads[tier];
+                    if (!lines || !lines.length) continue;
+                    for (let li = 0; li < lines.length; li++) {
+                      addClippedPolyline3D(ctx, lines[li], m.tx0, m.ty0, m.a00, m.a01, m.a10, m.a11, cam);
+                    }
                   }
                   ctx.stroke();
                 }
-                ctx.setLineDash([]);
               }
+              ctx.setLineDash([]);
 
               // 2B) RAUDTEED (3D PERSPEKTIIVIS — RÖÖBAS + LIIPRID)
               if (showRailways) {
@@ -9852,17 +10034,43 @@
         }
 
         if (!state.isInteracting) {
-          if (state.autoZoom && state.followGps) {
+          const isAutoActive = state.autoZoom && state.followGps;
+          if (isAutoActive) {
             state.targetRadiusM = computeAutoZoomTarget();
+          } else {
+            state.autoZoomOutSinceMs = 0;
           }
           const rDiff = state.targetRadiusM - state.radarRadiusM;
-          if (Math.abs(rDiff) > Math.max(1.5, state.targetRadiusM * 0.006)) {
-            const rFactor = 1 - Math.exp(-3.6 * dtSec);
-            state.radarRadiusM += rDiff * rFactor;
-            state.needsRedraw = true;
+          const rThresh = Math.max(1.5, state.targetRadiusM * 0.006);
+          if (Math.abs(rDiff) > rThresh) {
+            let zoomRate = 4.5; // käsitsi suum (+/-) jääb koheseks
+            let allowZoomStep = true;
+            if (isAutoActive) {
+              if (rDiff < 0) {
+                // Sisse suumimine (pidurdamine / ristmikule lähenemine): kiire ja kindel
+                state.autoZoomOutSinceMs = 0;
+                zoomRate = 3.8;
+              } else {
+                // Tagasi välja suumimine (kiirendamine): 1.5 s viivitus + ~3x rahulikum liikumine
+                if (!state.autoZoomOutSinceMs) state.autoZoomOutSinceMs = ts;
+                if (ts - state.autoZoomOutSinceMs < 1500) {
+                  allowZoomStep = false;
+                } else {
+                  zoomRate = 1.15;
+                }
+              }
+            }
+            if (allowZoomStep) {
+              const rFactor = 1 - Math.exp(-zoomRate * dtSec);
+              state.radarRadiusM += rDiff * rFactor;
+              state.needsRedraw = true;
+            }
           } else if (state.radarRadiusM !== state.targetRadiusM) {
             state.radarRadiusM = state.targetRadiusM;
+            state.autoZoomOutSinceMs = 0;
             state.needsRedraw = true;
+          } else {
+            state.autoZoomOutSinceMs = 0;
           }
         }
 
@@ -12383,6 +12591,238 @@
         }
       }
 
+      /* ===================== JÄRSU KURVI HOIATUS MARSRUUDIL (100% OFFLINE) ===================== */
+
+      const CURVE_EXCLUDED_STEP_TYPES = new Set([
+        "turn", "end of road", "fork", "roundabout", "rotary",
+        "exit roundabout", "exit rotary", "off ramp", "on ramp",
+        "depart", "arrive"
+      ]);
+
+      function signedAngleDiffDeg(b1, b2) {
+        let d = (b2 - b1) % 360;
+        if (d > 180) d -= 360;
+        if (d <= -180) d += 360;
+        return d;
+      }
+
+      function samplePathAtDist(samples, targetD) {
+        if (!samples.length) return null;
+        if (targetD <= 0) return samples[0];
+        const last = samples[samples.length - 1];
+        if (targetD >= last.distM) return last;
+        let lo = 0, hi = samples.length - 1;
+        while (lo + 1 < hi) {
+          const mid = (lo + hi) >> 1;
+          if (samples[mid].distM <= targetD) lo = mid;
+          else hi = mid;
+        }
+        const a = samples[lo], b = samples[hi];
+        const span = Math.max(0.001, b.distM - a.distM);
+        const f = (targetD - a.distM) / span;
+        return { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f, distM: targetD };
+      }
+
+      function detectSharpCurveAhead(coords, steps, startSegIdx, startPt) {
+        if (!Array.isArray(coords) || coords.length < 4 || !startPt) return null;
+        const MAX_SCAN_M = 310;
+        const samples = [{ lat: startPt.lat, lon: startPt.lon, distM: 0 }];
+        let accM = 0;
+        let prev = startPt;
+        for (let i = Math.max(0, startSegIdx) + 1; i < coords.length && accM < MAX_SCAN_M; i++) {
+          const cur = coords[i];
+          const segM = distanceMeters(prev, cur);
+          if (segM < 0.5) continue;
+          if (accM + segM > MAX_SCAN_M) {
+            const f = (MAX_SCAN_M - accM) / segM;
+            samples.push({
+              lat: prev.lat + (cur.lat - prev.lat) * f,
+              lon: prev.lon + (cur.lon - prev.lon) * f,
+              distM: MAX_SCAN_M
+            });
+            accM = MAX_SCAN_M;
+            break;
+          }
+          accM += segM;
+          samples.push({ lat: cur.lat, lon: cur.lon, distM: accM });
+          prev = cur;
+        }
+        if (accM < 55) return null;
+
+        // Kogu ristmike pöörete punktid, et vältida valehäireid tavalistel linnaristmikel
+        const turnSteps = [];
+        if (Array.isArray(steps)) {
+          for (let si = 0; si < steps.length; si++) {
+            const st = steps[si];
+            if (!st || !Number.isFinite(st.lat) || !Number.isFinite(st.lon)) continue;
+            if (CURVE_EXCLUDED_STEP_TYPES.has(String(st.type || "").toLowerCase())) {
+              turnSteps.push(st);
+            }
+          }
+        }
+        const isNearTurnStep = (pt) => {
+          for (let ti = 0; ti < turnSteps.length; ti++) {
+            if (distanceMeters(pt, turnSteps[ti]) <= 35) return true;
+          }
+          return false;
+        };
+
+        let foundCurve = null;
+        const maxCandD = Math.min(255, accM - 24);
+        for (let d = 25; d <= maxCandD; d += 10) {
+          if (foundCurve && d > foundCurve.firstD + 45) break;
+          const midPt = samplePathAtDist(samples, d);
+          const inS = samplePathAtDist(samples, Math.max(0, d - 22));
+          const outS = samplePathAtDist(samples, Math.min(accM, d + 22));
+          const deltaS = signedAngleDiffDeg(bearingDegrees(inS, midPt), bearingDegrees(midPt, outS));
+
+          let deltaM = 0;
+          if (d >= 30 && d + 40 <= accM) {
+            const inM = samplePathAtDist(samples, Math.max(0, d - 40));
+            const outM = samplePathAtDist(samples, d + 40);
+            deltaM = signedAngleDiffDeg(bearingDegrees(inM, midPt), bearingDegrees(midPt, outM));
+          }
+
+          const absS = Math.abs(deltaS);
+          const absM = Math.abs(deltaM);
+          const isHairpin = absS >= 105 || absM >= 115;
+          const isSharp = absS >= 58 || absM >= 68;
+          if (!isSharp) continue;
+          if (isNearTurnStep(midPt)) continue;
+
+          const domDelta = absS >= absM ? deltaS : deltaM;
+          const absAngle = Math.abs(domDelta);
+          const dir = domDelta < 0 ? "left" : "right";
+          const severity = isHairpin ? "hairpin" : "sharp";
+
+          if (!foundCurve) {
+            foundCurve = {
+              firstD: d,
+              distM: d,
+              dir,
+              severity,
+              angleDeg: Math.round(absAngle),
+              lat: midPt.lat,
+              lon: midPt.lon
+            };
+          } else if (dir === foundCurve.dir && (absAngle > foundCurve.angleDeg || (severity === "hairpin" && foundCurve.severity !== "hairpin"))) {
+            foundCurve.distM = d;
+            foundCurve.angleDeg = Math.round(absAngle);
+            if (severity === "hairpin") foundCurve.severity = "hairpin";
+            foundCurve.lat = midPt.lat;
+            foundCurve.lon = midPt.lon;
+          }
+        }
+        return foundCurve;
+      }
+
+      function buildCurveWarnSvg(dir, severity) {
+        const isHairpin = severity === "hairpin";
+        const triStroke = isHairpin ? "#ef4444" : "#f59e0b";
+        const flip = dir === "left" ? ' transform="translate(52,0) scale(-1,1)"' : "";
+        const arrowPath = isHairpin
+          ? '<path d="M22 40 V25 C22 17 31 17 31 25 V33" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.2 29.8 L31 34.4 L34.8 29.8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'
+          : '<path d="M21 40 V29 C21 23 24 20 31 20 H34" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M30.2 15.8 L35.2 20 L30.2 24.2" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>';
+        return `<svg viewBox="0 0 52 48" aria-hidden="true">` +
+          `<polygon points="26,3 50,45 2,45" fill="rgba(245,158,11,0.12)" stroke="${triStroke}" stroke-width="3.4" stroke-linejoin="round"/>` +
+          `<g${flip}>${arrowPath}</g></svg>`;
+      }
+
+      function hideCurveWarnBanner() {
+        state.activeCurveWarn = null;
+        if (el.curveWarnBanner) {
+          el.curveWarnBanner.classList.remove("show", "hairpin");
+        }
+      }
+
+      function renderCurveWarnBanner(curve) {
+        if (!el.curveWarnBanner) return;
+        if (!curve) {
+          hideCurveWarnBanner();
+          return;
+        }
+        const key = `${curve.dir}:${curve.severity}`;
+        if (!state.activeCurveWarn || state.activeCurveWarn.key !== key) {
+          if (el.curveWarnIcon) el.curveWarnIcon.innerHTML = buildCurveWarnSvg(curve.dir, curve.severity);
+          if (el.curveWarnLabel) {
+            const prefix = curve.severity === "hairpin" ? "HAIRPIN" : "SHARP";
+            el.curveWarnLabel.textContent = `${prefix} ${curve.dir.toUpperCase()}`;
+          }
+        }
+        state.activeCurveWarn = { key, distM: curve.distM };
+        const dispDist = Math.max(20, Math.round(curve.distM / 10) * 10);
+        if (el.curveWarnDist) el.curveWarnDist.textContent = formatDistance(dispDist);
+        el.curveWarnBanner.classList.toggle("hairpin", curve.severity === "hairpin");
+        el.curveWarnBanner.classList.add("show");
+      }
+
+      function playSharpCurveAlert(severity) {
+        if (!state.soundOn) return;
+        try {
+          const ctx = getSharedAudioCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime + 0.01;
+          const notes = severity === "hairpin" ? [880, 660, 880] : [784, 587];
+          notes.forEach((freq, idx) => {
+            const t0 = now + idx * 0.14;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, t0);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(0.16, t0 + 0.008);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.11);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.12);
+          });
+        } catch (_) {}
+      }
+
+      function checkSharpCurveAlert(pos, proj, speedMps) {
+        const hasActiveRoute = Boolean(state.route && !state.offRoute && proj && state.route.coords.length >= 4);
+        if (!hasActiveRoute || !pos) {
+          hideCurveWarnBanner();
+          return;
+        }
+        const nowMs = Date.now();
+        if (nowMs - state.lastCurveCheckMs < 400) return;
+        state.lastCurveCheckMs = nowMs;
+
+        const speedKmh = (Number.isFinite(speedMps) ? speedMps : 0) * 3.6;
+        if (speedKmh < 18) {
+          hideCurveWarnBanner();
+          return;
+        }
+
+        const curve = detectSharpCurveAhead(
+          state.route.coords,
+          state.route.steps,
+          proj.segIdx,
+          proj.point || pos
+        );
+        if (!curve || curve.distM < 20 || curve.distM > 255) {
+          hideCurveWarnBanner();
+          return;
+        }
+
+        renderCurveWarnBanner(curve);
+
+        // Kõla-signaal ainult 1 kord kurvi kohta liikumiskiirusel >= 25 km/h ja <= 220 m enne kurvi
+        if (speedKmh >= 25 && curve.distM <= 220) {
+          state.curveAlertHistory = state.curveAlertHistory.filter((h) => (nowMs - h.ts) < 60000);
+          const alreadyAlerted = state.curveAlertHistory.some(
+            (h) => (nowMs - h.ts) < 45000 && distanceMeters(curve, h) < 90
+          );
+          if (!alreadyAlerted) {
+            state.curveAlertHistory.push({ lat: curve.lat, lon: curve.lon, ts: nowMs });
+            playSharpCurveAlert(curve.severity);
+            addLog(`${curve.severity === "hairpin" ? "Hairpin" : "Sharp"} ${curve.dir} curve (~${Math.round(curve.distM / 10) * 10} m, ${curve.angleDeg}°)`);
+          }
+        }
+      }
+
       /* ===================== HÄÄLJUHTIMISKÄSKLUSED (1 KM + 300 M) ===================== */
 
       let cachedEnglishVoice = null;
@@ -13152,6 +13592,7 @@
         el.results.classList.remove("open");
         state.destination = null; state.waypoints = []; state.route = null;
         clearActiveRouteOffline();
+        hideCurveWarnBanner();
         updateOfflineMapsUI();
         state.announcedPrompts.clear();
         stopVoiceSpeech();
