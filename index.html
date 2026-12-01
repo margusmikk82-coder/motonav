@@ -7883,14 +7883,17 @@
         visibleSteps.sort((a, b) => a.dist - b.dist);
         if (visibleSteps.length > 14) visibleSteps.length = 14;
 
-        const zScale = Math.max(0.75, Math.min(1.4, Math.sqrt(pxPerM * 1.15)));
+        const zoomScale = Math.max(0.65, Math.min(1.7, Math.sqrt(pxPerM * 1.45)));
+        const roadZoomMult = computeVectorRoadZoomMultiplier(state.radarRadiusM);
+        const roadScale = Math.max(0.75, zoomScale * roadZoomMult);
+        const trackDashScale = Math.max(0.85, 1 + (roadZoomMult - 1) * 0.65);
         const isDay = state.dayMode;
         const branchStyles = [
-          { col: isDay ? "#64748b" : "#7f8ea0", w: 2.3 * zScale, dash: [6, 5] }, // tier 0: pinnas / metsatee
-          { col: isDay ? "#64748b" : "#8898aa", w: 2.6 * zScale, dash: [] },     // tier 1: kõrvalharu
-          { col: isDay ? "#4b5563" : "#a6b5c6", w: 3.2 * zScale, dash: [] },     // tier 2: tavaline tee
-          { col: isDay ? "#334155" : "#cbd5e1", w: 3.8 * zScale, dash: [] },     // tier 3: põhitee
-          { col: isDay ? "#1e293b" : "#e2e8f0", w: 4.2 * zScale, dash: [] }      // tier 4: maantee
+          { col: isDay ? "#64748b" : "#7f8ea0", w: 1.15 * roadScale, dash: [5 * trackDashScale, 4 * trackDashScale] }, // tier 0: pinnas / metsatee
+          { col: isDay ? "#64748b" : "#8898aa", w: 1.35 * roadScale, dash: [] },                                         // tier 1: kõrvalharu
+          { col: isDay ? "#4b5563" : "#a6b5c6", w: 1.95 * roadScale, dash: [] },                                         // tier 2: tavaline tee
+          { col: isDay ? "#334155" : "#cbd5e1", w: 2.75 * roadScale, dash: [] },                                         // tier 3: põhitee
+          { col: isDay ? "#1e293b" : "#e2e8f0", w: 3.75 * roadScale, dash: [] }                                          // tier 4: maantee
         ];
 
         ctx.lineCap = "round";
@@ -9416,14 +9419,13 @@
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
 
-            const hasGraphicRoads = graphicMaxRoadW > 0;
-            // Marsruudijoone minimaalne laius = täpne laius 150 m suumi juures (parem loetavus suurtel kiirustel)
+            // Sama marsruudijoone laiuse põhimõte (30 m -> 150 m sujuv, min laius = 150 m suum) nii ROUTE kui COMPASS vaates
+            const curZoomScale = Math.max(0.65, Math.min(1.7, Math.sqrt(pxPerM * 1.45)));
+            const curGraphicRoadW = 3.75 * curZoomScale * computeVectorRoadZoomMultiplier(state.radarRadiusM) * (cam.is3d ? 1.05 : 1);
             const refPxPerM150 = radiusPx / 150;
             const refZoomScale150 = Math.max(0.65, Math.min(1.7, Math.sqrt(refPxPerM150 * 1.45)));
             const refGraphicMaxRoadW150 = 3.75 * refZoomScale150 * computeVectorRoadZoomMultiplier(150) * (cam.is3d ? 1.05 : 1);
-            const effectiveRouteRoadW = hasGraphicRoads
-              ? Math.max(graphicMaxRoadW, refGraphicMaxRoadW150)
-              : refGraphicMaxRoadW150;
+            const effectiveRouteRoadW = Math.max(graphicMaxRoadW, curGraphicRoadW, refGraphicMaxRoadW150);
             const routeAheadW = Math.max(isMinimalCompass ? 7.5 : 6.5, effectiveRouteRoadW + 3.0);
             const routeAheadCasingW = Math.max(isMinimalCompass ? 11.5 : 10, routeAheadW + 3.5);
             const routeAheadMin3d = Math.min(routeAheadW, effectiveRouteRoadW + 2.2);
