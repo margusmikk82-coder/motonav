@@ -91,7 +91,8 @@
       font-weight: 800; font-size: 12px; cursor: pointer; flex-shrink: 0;
     }
     .icon-btn.active { border-color: var(--ok); color: var(--ok); }
-    .icon-btn.accent-active { border-color: var(--accent); color: var(--accent); }
+    .icon-btn.accent-active,
+    .icon-btn.accent { border-color: var(--accent); color: var(--accent); }
 
     .search-wrap {
       position: relative; padding: 8px;
@@ -148,6 +149,7 @@
     .coord-row {
       display: flex; gap: 6px; margin-top: 6px; align-items: stretch;
     }
+    .coord-row.collapsed { display: none; }
     .coord-input {
       flex: 1; min-width: 0; min-height: 42px; padding: 0 10px;
       border-radius: 10px; border: 2px solid var(--border);
@@ -1326,9 +1328,8 @@
         <span id="gpsDot" class="dot"></span>
         <span id="gpsSummary">GPS: idle</span>
       </button>
-      <button id="wakeBtn" class="icon-btn" type="button" aria-pressed="false" title="Keep screen awake">AWAKE</button>
-      <button id="soundBtn" class="icon-btn active" type="button">SOUND</button>
-      <button id="themeBtn" class="icon-btn" type="button">NIGHT</button>
+      <button id="poiMenuBtn" class="icon-btn" type="button" title="Points of Interest nearby">POIs</button>
+      <button id="coordToggleBtn" class="icon-btn" type="button" aria-expanded="false" title="Show or hide coordinate entry">COORDS ▾</button>
     </div>
 
     <div id="searchWrap" class="search-wrap">
@@ -1338,7 +1339,7 @@
         <button id="wpBtn" class="icon-btn wp-btn" type="button" title="Add or edit waypoints">+ STOP</button>
         <button id="searchBtn" class="btn-primary" type="button">GO</button>
       </div>
-      <div class="coord-row">
+      <div id="coordRow" class="coord-row collapsed">
         <input id="coordInput" class="coord-input" type="text" placeholder="35V NF 24105 81230" autocomplete="off" spellcheck="false" aria-label="Coordinates" />
         <select id="coordSysSelect" class="coord-select" aria-label="Coordinate system" title="Coordinate system">
           <option value="mgrs">MGRS</option>
@@ -1427,10 +1428,11 @@
           <div id="mapControlsList" class="map-controls-list collapsed">
             <button id="gpxMenuBtn" class="map-chip span-2" type="button">GPX · REC · OFFLINE</button>
             <button id="groupMenuBtn" class="map-chip" type="button">GROUP</button>
-            <button id="poiMenuBtn" class="map-chip" type="button">POIs</button>
-            <button id="autoZoomBtn" class="map-chip active" type="button">ZOOM: AUTO</button>
+            <button id="wakeBtn" class="map-chip" type="button" aria-pressed="false" title="Keep screen awake">AWAKE</button>
+            <button id="soundBtn" class="map-chip active" type="button">SOUND</button>
+            <button id="themeBtn" class="map-chip" type="button">NIGHT</button>
             <button id="orientBtn" class="map-chip" type="button">HEADING UP</button>
-            <button id="baseMapBtn" class="map-chip span-2" type="button">MAP: GRAPHIC</button>
+            <button id="baseMapBtn" class="map-chip" type="button">MAP: GRAPHIC</button>
           </div>
           <button id="skipStopBtn" class="skip-stop-btn" type="button" title="Skip next waypoint">SKIP STOP</button>
           <div class="controls-toggle-row">
@@ -1689,6 +1691,7 @@
         searchWrap: $("searchWrap"),
         wakeBtn: $("wakeBtn"), soundBtn: $("soundBtn"), themeBtn: $("themeBtn"),
         searchInput: $("searchInput"), searchBtn: $("searchBtn"), wpBtn: $("wpBtn"), clearBtn: $("clearBtn"),
+        coordRow: $("coordRow"), coordToggleBtn: $("coordToggleBtn"),
         coordInput: $("coordInput"), coordSysSelect: $("coordSysSelect"), coordGoBtn: $("coordGoBtn"),
         routeProfileRow: $("routeProfileRow"),
         results: $("results"), maneuverIcon: $("maneuverIcon"), turnDist: $("turnDist"),
@@ -1708,7 +1711,7 @@
         landscapePanelBtn: $("landscapePanelBtn"),
         gpxMenuBtn: $("gpxMenuBtn"),
         groupMenuBtn: $("groupMenuBtn"),
-        poiMenuBtn: $("poiMenuBtn"), autoZoomBtn: $("autoZoomBtn"),
+        poiMenuBtn: $("poiMenuBtn"),
         orientBtn: $("orientBtn"), view3dBtn: $("view3dBtn"), baseMapBtn: $("baseMapBtn"), mapCredit: $("mapCredit"),
         offrouteBanner: $("offrouteBanner"), recalcBtn: $("recalcBtn"),
         recenterBtn: $("recenterBtn"), precipBtn: $("precipBtn"), zoomInBtn: $("zoomInBtn"), zoomOutBtn: $("zoomOutBtn"),
@@ -2607,8 +2610,6 @@
           state.autoZoomUserOff = true;
           state.autoZoomOutSinceMs = 0;
         }
-        el.autoZoomBtn.textContent = state.autoZoom ? "ZOOM: AUTO" : "ZOOM: MANUAL";
-        el.autoZoomBtn.classList.toggle("active", state.autoZoom);
         updateScaleBadge();
         state.needsRedraw = true;
       }
@@ -13461,7 +13462,6 @@
         showToast(state.autoZoom ? "Auto zoom: ON" : "Zoom: MANUAL", 1800);
       }
 
-      el.autoZoomBtn.addEventListener("click", toggleAutoZoomByUser);
       el.scaleBadge.addEventListener("click", toggleAutoZoomByUser);
 
       el.orientBtn.addEventListener("click", () => {
@@ -13796,6 +13796,7 @@
         state.dayMode = !state.dayMode;
         document.body.classList.toggle("day", state.dayMode);
         el.themeBtn.textContent = state.dayMode ? "DAY" : "NIGHT";
+        el.themeBtn.classList.toggle("accent", state.dayMode);
         state.needsRedraw = true;
       });
       el.soundBtn.addEventListener("click", () => {
@@ -13902,6 +13903,26 @@
         scheduleResizeCanvas();
       }
 
+      function setCoordRowOpen(open) {
+        const isOpen = Boolean(open);
+        if (el.coordRow) el.coordRow.classList.toggle("collapsed", !isOpen);
+        if (el.coordToggleBtn) {
+          el.coordToggleBtn.classList.toggle("accent-active", isOpen);
+          el.coordToggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+          el.coordToggleBtn.textContent = isOpen ? "COORDS ▴" : "COORDS ▾";
+        }
+        if (isOpen && el.coordInput) {
+          setTimeout(() => { try { el.coordInput.focus(); } catch (_) {} }, 40);
+        }
+        scheduleResizeCanvas();
+      }
+
+      if (el.coordToggleBtn) {
+        el.coordToggleBtn.addEventListener("click", () => {
+          const currentlyOpen = el.coordRow && !el.coordRow.classList.contains("collapsed");
+          setCoordRowOpen(!currentlyOpen);
+        });
+      }
       el.mapControlsToggleBtn.addEventListener("click", () => {
         const currentlyOpen = el.mapControlsList && !el.mapControlsList.classList.contains("collapsed");
         setMapControlsOpen(!currentlyOpen, true);
