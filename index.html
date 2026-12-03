@@ -363,7 +363,7 @@
     }
     body.landscape-panel-hidden .maneuver-box {
       position: absolute;
-      top: calc(env(safe-area-inset-top, 0px) + 8px);
+      top: calc(env(safe-area-inset-top, 0px) + 46px);
       left: calc(env(safe-area-inset-left, 0px) + 8px);
       right: auto;
       width: auto;
@@ -398,49 +398,37 @@
       font-size: 13px; line-height: 1.2;
     }
     body.landscape-panel-hidden .canvas-overlay-top {
-      top: calc(env(safe-area-inset-top, 0px) + 122px);
+      top: calc(env(safe-area-inset-top, 0px) + 6px);
       left: calc(env(safe-area-inset-left, 0px) + 8px);
       right: calc(env(safe-area-inset-right, 0px) + 8px);
+      max-width: none;
       flex-direction: row;
       flex-wrap: nowrap;
       justify-content: space-between;
       align-items: center;
       gap: 6px;
+      z-index: 21;
     }
     body.landscape-panel-hidden .badge {
-      padding: 6px 10px;
+      padding: 5px 10px;
       border-radius: 10px;
       border-width: 2px;
-      font-size: clamp(13px, 3.8vw, 20px);
+      font-size: clamp(13px, 3.6vw, 18px);
       font-weight: 800;
       line-height: 1.15;
     }
     body.landscape-panel-hidden .precip-legend {
-      top: calc(env(safe-area-inset-top, 0px) + 162px);
+      top: calc(env(safe-area-inset-top, 0px) + 46px);
       right: calc(env(safe-area-inset-right, 0px) + 8px);
       left: auto;
     }
     @media (orientation: portrait) and (min-width: 620px) {
       body.landscape-panel-hidden .maneuver-box {
-        max-width: min(350px, 46vw);
-      }
-      body.landscape-panel-hidden .canvas-overlay-top {
-        top: calc(env(safe-area-inset-top, 0px) + 8px);
-        left: auto;
-        right: calc(env(safe-area-inset-right, 0px) + 8px);
-        max-width: calc(54vw - 20px);
-        flex-direction: row;
-        flex-wrap: nowrap;
-        justify-content: flex-end;
-        align-items: center;
-        gap: 6px;
+        max-width: min(360px, 54vw);
       }
       body.landscape-panel-hidden .badge {
-        font-size: clamp(13px, 2.2vw, 19px);
-        padding: 6px 10px;
-      }
-      body.landscape-panel-hidden .precip-legend {
-        top: calc(env(safe-area-inset-top, 0px) + 54px);
+        font-size: clamp(14px, 2.2vw, 19px);
+        padding: 5px 10px;
       }
     }
     body.landscape-panel-hidden .poi-toast {
@@ -586,15 +574,31 @@
     .stat-arrival .stat-val { color: var(--accent); }
     .bottombar .stat-speed { grid-column: 1; grid-row: 1; }
     .bottombar .stat-rem { grid-column: 2; grid-row: 1; }
-    .bottombar .mode-btn { grid-column: 3; grid-row: 1; }
+    .bottombar .mode-btn-group {
+      grid-column: 3; grid-row: 1;
+      display: flex; gap: 4px; min-width: 0; align-items: stretch;
+    }
     .bottombar .stat-eta { grid-column: 1; grid-row: 2; }
     .bottombar .stat-arrival { grid-column: 2; grid-row: 2; }
     .bottombar .stat-clock { grid-column: 3; grid-row: 2; }
 
     .mode-btn {
-      min-height: 54px; padding: 0 8px; border-radius: 12px;
+      flex: 1.55; min-width: 0;
+      min-height: 54px; padding: 0 5px; border-radius: 12px;
       border: 2px solid var(--accent); background: var(--surface-2);
-      color: var(--text); font-size: clamp(15px, 4.1vw, 20px); font-weight: 900; cursor: pointer;
+      color: var(--text); font-size: clamp(12px, 3.3vw, 17px); font-weight: 900; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .mode-btn.view3d-btn {
+      flex: 0.85;
+      border-color: var(--border);
+      color: var(--text);
+      font-size: clamp(13px, 3.6vw, 18px);
+      padding: 0 4px;
+    }
+    .mode-btn.view3d-btn.active {
+      border-color: var(--ok);
+      color: var(--ok);
     }
 
     @media (min-width: 680px) and (orientation: portrait) {
@@ -603,7 +607,9 @@
       .stat-val { font-size: 42px; }
       .stat-speed .stat-val { font-size: 46px; }
       .stat-lbl { font-size: 15px; }
-      .mode-btn { min-height: 68px; padding: 0 12px; font-size: 22px; }
+      .bottombar .mode-btn-group { gap: 6px; }
+      .mode-btn { min-height: 68px; padding: 0 8px; font-size: 19px; }
+      .mode-btn.view3d-btn { font-size: 20px; padding: 0 8px; }
       .map-controls-list,
       .controls-toggle-row {
         grid-template-columns: repeat(2, minmax(136px, 156px));
@@ -623,10 +629,10 @@
       .bottombar .stat-eta,
       .bottombar .stat-arrival,
       .bottombar .stat-clock,
-      .bottombar .mode-btn { grid-column: auto; grid-row: auto; }
+      .bottombar .mode-btn-group { grid-column: auto; grid-row: auto; }
       .stat-val { font-size: 38px; }
       .stat-speed .stat-val { font-size: 44px; }
-      .mode-btn { min-height: 70px; padding: 0 16px; font-size: 20px; }
+      .mode-btn { min-height: 70px; padding: 0 14px; font-size: 19px; }
     }
 
     .modal-backdrop {
@@ -1148,7 +1154,7 @@
       }
       body.landscape-panel-hidden .maneuver-box {
         position: absolute;
-        top: 8px;
+        top: 46px;
         left: calc(env(safe-area-inset-left, 0px) + 8px);
         right: auto;
         width: auto;
@@ -1172,26 +1178,27 @@
       body.landscape-panel-hidden .turn-desc { font-size: 17px; }
       body.landscape-panel-hidden .turn-street { font-size: 13px; }
       body.landscape-panel-hidden .canvas-overlay-top {
-        top: 8px;
-        left: auto;
+        top: 6px;
+        left: calc(env(safe-area-inset-left, 0px) + 8px);
         right: 8px;
-        max-width: calc(100% - min(380px, 46vw));
+        max-width: none;
         flex-direction: row;
         flex-wrap: nowrap;
         align-items: center;
-        justify-content: flex-end;
+        justify-content: space-between;
         gap: 6px;
+        z-index: 21;
       }
       body.landscape-panel-hidden .badge {
-        padding: 6px 10px;
+        padding: 5px 10px;
         border-radius: 10px;
         border-width: 2px;
-        font-size: clamp(14px, 1.9vw, 20px);
+        font-size: clamp(14px, 1.9vw, 19px);
         font-weight: 800;
         line-height: 1.15;
       }
       body.landscape-panel-hidden .precip-legend {
-        top: 54px;
+        top: 46px;
         right: 8px;
         left: auto;
       }
@@ -1209,7 +1216,7 @@
       .landscape-panel-btn { min-height: 52px; font-size: 16px; }
       .map-controls-list .map-chip { min-height: 48px; font-size: 14px; }
 
-      /* Parem paneel: kiirus, jäänud vahemaa, aeg, kohalejõudmine, kell ja TEEKOND/KOMPASS lüliti */
+      /* Parem paneel: kiirus, jäänud vahemaa, aeg, kohalejõudmine, kell ja TEEKOND/KOMPASS + 2D/3D lülitid */
       .bottombar {
         grid-column: 3;
         grid-row: 1 / -1;
@@ -1235,8 +1242,15 @@
       .stat-val { font-size: clamp(28px, 3.6vw, 38px); letter-spacing: -0.5px; }
       .stat-speed .stat-val { font-size: clamp(32px, 4.2vw, 44px); }
       .stat-lbl { font-size: clamp(12px, 1.4vw, 15px); margin-top: 2px; }
+      .bottombar .mode-btn-group {
+        width: 100%; display: flex; gap: 4px; flex-shrink: 0;
+      }
       .mode-btn {
-        min-height: 54px; padding: 0 8px; font-size: clamp(16px, 2vw, 22px); width: 100%;
+        flex: 1.6; min-width: 0;
+        min-height: 54px; padding: 0 5px; font-size: clamp(12px, 1.6vw, 17px);
+      }
+      .mode-btn.view3d-btn {
+        flex: 0.9; padding: 0 4px; font-size: clamp(13px, 1.75vw, 18px);
       }
     }
 
@@ -1256,25 +1270,26 @@
       .fab { min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
       .fab.precip-fab { font-size: 10px; }
       .precip-legend { top: 34px; width: 142px; padding: 4px 6px; }
-      body.landscape-panel-hidden .precip-legend { top: 44px; right: 6px; left: auto; width: 142px; padding: 4px 6px; }
+      body.landscape-panel-hidden .precip-legend { top: 38px; right: 6px; left: auto; width: 142px; padding: 4px 6px; }
       .osm-credit { right: 54px; font-size: 9px; }
       .badge { padding: 3px 7px; font-size: 11px; }
       body.landscape-panel-hidden .canvas-overlay-top {
         top: 6px;
-        left: auto;
+        left: calc(env(safe-area-inset-left, 0px) + 6px);
         right: 6px;
-        max-width: calc(100% - min(320px, 44vw));
+        max-width: none;
         flex-direction: row;
         flex-wrap: nowrap;
         align-items: center;
-        justify-content: flex-end;
+        justify-content: space-between;
         gap: 5px;
+        z-index: 21;
       }
       body.landscape-panel-hidden .badge {
-        padding: 5px 8px;
+        padding: 4px 8px;
         border-radius: 9px;
         border-width: 2px;
-        font-size: clamp(13px, 1.85vw, 17px);
+        font-size: clamp(12px, 1.8vw, 16px);
         font-weight: 800;
         line-height: 1.12;
       }
@@ -1283,7 +1298,7 @@
       body.landscape-panel-hidden .maneuver-icon { width: 80px; height: 80px; border-radius: 13px; }
       body.landscape-panel-hidden .turn-dist { font-size: 32px; }
       body.landscape-panel-hidden .maneuver-box {
-        top: 6px;
+        top: 38px;
         left: calc(env(safe-area-inset-left, 0px) + 6px);
         right: auto;
         max-width: min(310px, 46vw);
@@ -1297,7 +1312,9 @@
       .stat-val { font-size: clamp(24px, min(7vh, 3.6vw), 32px); letter-spacing: -0.6px; line-height: 1; }
       .stat-speed .stat-val { font-size: clamp(28px, min(7.8vh, 4.4vw), 38px); }
       .stat-lbl { font-size: 11px; margin-top: 1px; line-height: 1; }
-      .mode-btn { min-height: 42px; font-size: clamp(14px, 3.8vh, 18px); }
+      .bottombar .mode-btn-group { gap: 3px; }
+      .mode-btn { min-height: 42px; padding: 0 4px; font-size: clamp(11px, 3.2vh, 15px); }
+      .mode-btn.view3d-btn { padding: 0 4px; font-size: clamp(12px, 3.4vh, 16px); }
     }
   </style>
 </head>
@@ -1309,13 +1326,12 @@
         <span id="gpsDot" class="dot"></span>
         <span id="gpsSummary">GPS: idle</span>
       </button>
-      <button id="searchToggleBtn" class="icon-btn" type="button" aria-expanded="false" title="Show or hide search">SEARCH</button>
       <button id="wakeBtn" class="icon-btn" type="button" aria-pressed="false" title="Keep screen awake">AWAKE</button>
       <button id="soundBtn" class="icon-btn active" type="button">SOUND</button>
       <button id="themeBtn" class="icon-btn" type="button">NIGHT</button>
     </div>
 
-    <div id="searchWrap" class="search-wrap collapsed">
+    <div id="searchWrap" class="search-wrap">
       <div class="search-row">
         <input id="searchInput" class="search-input" type="search" placeholder="Enter address or place (3+ chars)" autocomplete="off" />
         <button id="clearBtn" class="icon-btn clear-btn" type="button" style="display:none;" title="Clear destination">✕</button>
@@ -1414,8 +1430,7 @@
             <button id="poiMenuBtn" class="map-chip" type="button">POIs</button>
             <button id="autoZoomBtn" class="map-chip active" type="button">ZOOM: AUTO</button>
             <button id="orientBtn" class="map-chip" type="button">HEADING UP</button>
-            <button id="view3dBtn" class="map-chip" type="button">VIEW: 2D</button>
-            <button id="baseMapBtn" class="map-chip" type="button">MAP: GRAPHIC</button>
+            <button id="baseMapBtn" class="map-chip span-2" type="button">MAP: GRAPHIC</button>
           </div>
           <button id="skipStopBtn" class="skip-stop-btn" type="button" title="Skip next waypoint">SKIP STOP</button>
           <div class="controls-toggle-row">
@@ -1445,7 +1460,10 @@
       <div class="stat stat-eta"><span id="etaVal" class="stat-val">--</span><span class="stat-lbl">Time</span></div>
       <div class="stat stat-arrival"><span id="arrivalVal" class="stat-val">--</span><span class="stat-lbl">ETA</span></div>
       <div class="stat stat-clock"><span id="clockVal" class="stat-val">--:--</span><span class="stat-lbl">Clock</span></div>
-      <button id="modeBtn" class="mode-btn" type="button">ROUTE</button>
+      <div class="mode-btn-group">
+        <button id="modeBtn" class="mode-btn" type="button">ROUTE</button>
+        <button id="view3dBtn" class="mode-btn view3d-btn" type="button" title="Toggle 2D / 3D view">2D</button>
+      </div>
     </div>
   </div>
 
@@ -1668,7 +1686,7 @@
 
       const el = {
         gpsPill: $("gpsPill"), gpsDot: $("gpsDot"), gpsSummary: $("gpsSummary"),
-        searchToggleBtn: $("searchToggleBtn"), searchWrap: $("searchWrap"),
+        searchWrap: $("searchWrap"),
         wakeBtn: $("wakeBtn"), soundBtn: $("soundBtn"), themeBtn: $("themeBtn"),
         searchInput: $("searchInput"), searchBtn: $("searchBtn"), wpBtn: $("wpBtn"), clearBtn: $("clearBtn"),
         coordInput: $("coordInput"), coordSysSelect: $("coordSysSelect"), coordGoBtn: $("coordGoBtn"),
@@ -3388,11 +3406,11 @@
         const w = state.canvasW, h = state.canvasH;
         const p = state.pitchFactor || 0;
         const isLandscape = w > h * 1.05;
-        const isHeadingRoute = state.mode !== "compass" && state.orientMode === "heading";
-        const baseCyRatio = isHeadingRoute
+        const isHeadingUp = state.orientMode === "heading";
+        const baseCyRatio = isHeadingUp
           ? (isLandscape ? 0.68 : 0.70)
           : (isLandscape ? 0.52 : 0.54);
-        const tiltCyRatio = isHeadingRoute
+        const tiltCyRatio = isHeadingUp
           ? (isLandscape ? 0.75 : 0.76)
           : (isLandscape ? 0.66 : 0.68);
         const cx = w / 2;
@@ -13459,7 +13477,7 @@
         state.view3d = Boolean(enabled);
         if (instant) state.pitchFactor = state.view3d ? 1 : 0;
         if (el.view3dBtn) {
-          el.view3dBtn.textContent = state.view3d ? "VIEW: 3D" : "VIEW: 2D";
+          el.view3dBtn.textContent = state.view3d ? "3D" : "2D";
           el.view3dBtn.classList.toggle("active", state.view3d);
         }
         if (saveToStorage) {
@@ -13830,11 +13848,6 @@
       function setSearchPanelOpen(open, saveToStorage) {
         const isOpen = Boolean(open);
         if (el.searchWrap) el.searchWrap.classList.toggle("collapsed", !isOpen);
-        if (el.searchToggleBtn) {
-          el.searchToggleBtn.classList.toggle("accent-active", isOpen);
-          el.searchToggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-          el.searchToggleBtn.textContent = isOpen ? "HIDE" : "SEARCH";
-        }
         if (!isOpen && el.results) el.results.classList.remove("open");
         if (saveToStorage) {
           try { localStorage.setItem("motonav_search_open", isOpen ? "1" : "0"); } catch (_) {}
@@ -13876,6 +13889,12 @@
       function setLandscapePanelHidden(hidden, saveToStorage) {
         const isHidden = Boolean(hidden);
         document.body.classList.toggle("landscape-panel-hidden", isHidden);
+        if (!isHidden && el.searchWrap) {
+          el.searchWrap.classList.remove("collapsed");
+        }
+        if (isHidden && el.results) {
+          el.results.classList.remove("open");
+        }
         updatePanelToggleBtnLabel();
         if (saveToStorage) {
           try { localStorage.setItem("motonav_ls_panel_hidden", isHidden ? "1" : "0"); } catch (_) {}
@@ -13883,10 +13902,6 @@
         scheduleResizeCanvas();
       }
 
-      el.searchToggleBtn.addEventListener("click", () => {
-        const currentlyOpen = el.searchWrap && !el.searchWrap.classList.contains("collapsed");
-        setSearchPanelOpen(!currentlyOpen, true);
-      });
       el.mapControlsToggleBtn.addEventListener("click", () => {
         const currentlyOpen = el.mapControlsList && !el.mapControlsList.classList.contains("collapsed");
         setMapControlsOpen(!currentlyOpen, true);
@@ -13894,7 +13909,7 @@
       el.landscapePanelBtn.addEventListener("click", () => {
         const currentlyHidden = document.body.classList.contains("landscape-panel-hidden");
         setLandscapePanelHidden(!currentlyHidden, true);
-        if (currentlyHidden && el.searchWrap && el.searchWrap.classList.contains("collapsed")) {
+        if (currentlyHidden) {
           setSearchPanelOpen(true, true);
         }
       });
