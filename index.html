@@ -575,70 +575,93 @@
     }
     .stat-arrival .stat-val { color: var(--accent); }
     .route-progress-wrap {
+      position: absolute;
+      right: 8px;
+      top: 42px;
+      bottom: 170px;
+      width: 38px;
       display: none;
+      flex-direction: column;
       align-items: center;
-      gap: 8px;
-      padding: 4px 9px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      min-width: 0;
+      gap: 6px;
+      padding: 6px 4px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: rgba(18, 18, 18, 0.86);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42);
+      pointer-events: none;
+      z-index: 9;
     }
     .route-progress-wrap.show { display: flex; }
-    .route-progress-done {
-      font-size: 11px; font-weight: 800; color: var(--muted);
+    body.day .route-progress-wrap {
+      background: rgba(255, 255, 255, 0.90);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+    }
+    body.landscape-panel-hidden .route-progress-wrap {
+      top: calc(env(safe-area-inset-top, 0px) + 46px);
+      right: calc(env(safe-area-inset-right, 0px) + 8px);
+    }
+    body.has-route-progress .curve-warn-banner {
+      right: calc(env(safe-area-inset-right, 0px) + 52px);
+    }
+    body.has-route-progress .precip-legend {
+      right: calc(env(safe-area-inset-right, 0px) + 52px);
+    }
+    .route-progress-pct {
+      font-size: 11px; font-weight: 900; color: var(--ok);
       font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0;
+      line-height: 1; text-align: center;
     }
     .route-progress-track {
       position: relative;
       flex: 1;
-      height: 8px;
+      width: 8px;
+      min-height: 24px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.16);
       overflow: visible;
-      min-width: 36px;
     }
-    body.day .route-progress-track { background: rgba(15, 23, 42, 0.14); }
+    body.day .route-progress-track { background: rgba(15, 23, 42, 0.16); }
     .route-progress-fill {
       position: absolute;
-      left: 0; top: 0; bottom: 0;
-      width: 0%;
+      left: 0; right: 0; bottom: 0;
+      height: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #00c853 0%, #00e676 68%, #ffaa00 100%);
-      transition: width 0.25s linear;
+      background: linear-gradient(0deg, #00c853 0%, #00e676 68%, #ffaa00 100%);
+      transition: height 0.25s linear;
     }
     body.day .route-progress-fill {
-      background: linear-gradient(90deg, #008a3e 0%, #00b248 68%, #d96b00 100%);
+      background: linear-gradient(0deg, #008a3e 0%, #00b248 68%, #d96b00 100%);
     }
     .route-progress-stops {
       position: absolute; inset: 0; pointer-events: none;
     }
     .route-progress-stop {
-      position: absolute; top: 50%;
-      width: 7px; height: 7px; border-radius: 50%;
-      transform: translate(-50%, -50%);
+      position: absolute; left: 50%;
+      width: 8px; height: 8px; border-radius: 50%;
+      transform: translate(-50%, 50%);
       background: var(--accent);
       border: 1.5px solid var(--bg);
       z-index: 2;
     }
     .route-progress-stop.passed { background: var(--ok); }
     .route-progress-end {
-      position: absolute; right: -1px; top: 50%;
+      position: absolute; top: -1px; left: 50%;
       width: 8px; height: 8px; border-radius: 50%;
-      transform: translateY(-50%);
+      transform: translateX(-50%);
       background: var(--text);
       border: 1.5px solid var(--bg);
-      opacity: 0.72;
+      opacity: 0.78;
       z-index: 1;
     }
     .route-progress-marker {
-      position: absolute; top: 50%; left: 0%;
-      width: 13px; height: 13px; border-radius: 50%;
-      transform: translate(-50%, -50%);
+      position: absolute; left: 50%; bottom: 0%;
+      width: 14px; height: 14px; border-radius: 50%;
+      transform: translate(-50%, 50%);
       background: #ffffff;
       border: 2.5px solid var(--ok);
-      box-shadow: 0 0 8px rgba(0, 230, 118, 0.75);
-      transition: left 0.25s linear;
+      box-shadow: 0 0 8px rgba(0, 230, 118, 0.8);
+      transition: bottom 0.25s linear;
       z-index: 3;
     }
     body.day .route-progress-marker {
@@ -646,12 +669,10 @@
       border-color: #008a3e;
       box-shadow: 0 0 6px rgba(0, 138, 62, 0.45);
     }
-    .route-progress-pct {
-      font-size: 12px; font-weight: 900; color: var(--ok);
-      font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0;
-      min-width: 30px; text-align: right;
+    .route-progress-start {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--ok); opacity: 0.75; flex-shrink: 0;
     }
-    .bottombar .route-progress-wrap { grid-column: 1 / -1; grid-row: 1; }
     .bottombar .stat-speed { grid-column: 1; grid-row: 1; }
     .bottombar .stat-rem { grid-column: 2; grid-row: 1; }
     .bottombar .mode-btn-group {
@@ -661,12 +682,6 @@
     .bottombar .stat-eta { grid-column: 1; grid-row: 2; }
     .bottombar .stat-arrival { grid-column: 2; grid-row: 2; }
     .bottombar .stat-clock { grid-column: 3; grid-row: 2; }
-    .bottombar.has-progress .stat-speed,
-    .bottombar.has-progress .stat-rem,
-    .bottombar.has-progress .mode-btn-group { grid-row: 2; }
-    .bottombar.has-progress .stat-eta,
-    .bottombar.has-progress .stat-arrival,
-    .bottombar.has-progress .stat-clock { grid-row: 3; }
 
     .mode-btn {
       flex: 1.55; min-width: 0;
@@ -689,10 +704,9 @@
 
     @media (min-width: 680px) and (orientation: portrait) {
       .bottombar { gap: 8px; padding: 8px 10px; }
-      .route-progress-wrap { padding: 5px 11px; gap: 10px; }
-      .route-progress-track { height: 9px; }
-      .route-progress-done { font-size: 13px; }
-      .route-progress-pct { font-size: 14px; }
+      .route-progress-wrap { width: 42px; padding: 7px 4px; }
+      .route-progress-track { width: 9px; }
+      .route-progress-pct { font-size: 12px; }
       .stat { padding: 8px 6px; border-radius: 12px; }
       .stat-val { font-size: 42px; }
       .stat-speed .stat-val { font-size: 46px; }
@@ -719,13 +733,7 @@
       .bottombar .stat-eta,
       .bottombar .stat-arrival,
       .bottombar .stat-clock,
-      .bottombar .mode-btn-group,
-      .bottombar.has-progress .stat-speed,
-      .bottombar.has-progress .stat-rem,
-      .bottombar.has-progress .stat-eta,
-      .bottombar.has-progress .stat-arrival,
-      .bottombar.has-progress .stat-clock,
-      .bottombar.has-progress .mode-btn-group { grid-column: auto; grid-row: auto; }
+      .bottombar .mode-btn-group { grid-column: auto; grid-row: auto; }
       .stat-val { font-size: 38px; }
       .stat-speed .stat-val { font-size: 44px; }
       .mode-btn { min-height: 70px; padding: 0 14px; font-size: 19px; }
@@ -1325,15 +1333,16 @@
         border-top: none;
         border-left: 2px solid var(--border);
       }
-      .route-progress-wrap {
-        flex-shrink: 0;
-        padding: 4px 6px;
-        gap: 6px;
+      body.landscape-panel-hidden .route-progress-wrap {
+        top: 46px;
+        right: 8px;
       }
-      .route-progress-done { display: none; }
-      .route-progress-track { height: 7px; }
-      .route-progress-marker { width: 11px; height: 11px; border-width: 2px; }
-      .route-progress-pct { font-size: 12px; min-width: 28px; }
+      body.has-route-progress .precip-legend {
+        right: 52px;
+      }
+      body.has-route-progress .curve-warn-banner {
+        right: 52px;
+      }
       .stat {
         flex: 1;
         background: var(--bg);
@@ -1413,10 +1422,26 @@
       body.landscape-panel-hidden .turn-desc { font-size: 15px; }
       body.landscape-panel-hidden .turn-street { font-size: 12px; }
       .bottombar { gap: 3px; padding: 4px 5px; }
-      .route-progress-wrap { padding: 3px 5px; gap: 5px; border-radius: 8px; }
-      .route-progress-track { height: 6px; }
-      .route-progress-marker { width: 10px; height: 10px; }
-      .route-progress-pct { font-size: 11px; min-width: 26px; }
+      .route-progress-wrap {
+        right: 6px;
+        top: 34px;
+        bottom: 136px;
+        width: 34px;
+        padding: 5px 3px;
+        gap: 4px;
+        border-radius: 10px;
+      }
+      body.landscape-panel-hidden .route-progress-wrap {
+        top: 38px;
+        right: 6px;
+      }
+      body.has-route-progress .precip-legend,
+      body.has-route-progress .curve-warn-banner {
+        right: 46px;
+      }
+      .route-progress-track { width: 7px; }
+      .route-progress-marker { width: 12px; height: 12px; border-width: 2px; }
+      .route-progress-pct { font-size: 10px; }
       .stat { flex: 1; padding: 3px 4px; border-radius: 9px; justify-content: center; }
       .stat-val { font-size: clamp(24px, min(7vh, 3.6vw), 32px); letter-spacing: -0.6px; line-height: 1; }
       .stat-speed .stat-val { font-size: clamp(28px, min(7.8vh, 4.4vw), 38px); }
@@ -1554,6 +1579,17 @@
 
         <div id="mapCredit" class="osm-credit">© OpenFreeMap · OpenStreetMap</div>
 
+        <div id="routeProgressWrap" class="route-progress-wrap" role="progressbar" aria-label="Route progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="routeProgressPct" class="route-progress-pct">0%</span>
+          <div class="route-progress-track">
+            <div id="routeProgressFill" class="route-progress-fill"></div>
+            <div id="routeProgressStops" class="route-progress-stops"></div>
+            <div class="route-progress-end"></div>
+            <div id="routeProgressMarker" class="route-progress-marker"></div>
+          </div>
+          <span class="route-progress-start" aria-hidden="true"></span>
+        </div>
+
         <div class="canvas-controls-right">
           <button id="recenterBtn" class="fab recenter" type="button" title="Recenter to my location">◎</button>
           <button id="precipBtn" class="fab precip-fab" type="button" aria-pressed="false" title="Precipitation radar layer (500 km around route)">RAIN</button>
@@ -1564,16 +1600,6 @@
     </div>
 
     <div id="bottombar" class="bottombar">
-      <div id="routeProgressWrap" class="route-progress-wrap" role="progressbar" aria-label="Route progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <span id="routeProgressDone" class="route-progress-done">0 m</span>
-        <div class="route-progress-track">
-          <div id="routeProgressFill" class="route-progress-fill"></div>
-          <div id="routeProgressStops" class="route-progress-stops"></div>
-          <div class="route-progress-end"></div>
-          <div id="routeProgressMarker" class="route-progress-marker"></div>
-        </div>
-        <span id="routeProgressPct" class="route-progress-pct">0%</span>
-      </div>
       <div class="stat stat-speed"><span id="speedVal" class="stat-val">0</span><span class="stat-lbl">km/h</span></div>
       <div class="stat stat-rem"><span id="remDistVal" class="stat-val">--</span><span class="stat-lbl">Left</span></div>
       <div class="stat stat-eta"><span id="etaVal" class="stat-val">--</span><span class="stat-lbl">Time</span></div>
@@ -7447,16 +7473,14 @@
       function updateRouteProgressBar(alongM, totalM) {
         if (!el.routeProgressWrap) return;
         const shouldShow = Boolean(state.route && Number.isFinite(totalM) && totalM > 0);
-        const wasVisible = el.routeProgressWrap.classList.contains("show");
         el.routeProgressWrap.classList.toggle("show", shouldShow);
-        if (el.bottombar) el.bottombar.classList.toggle("has-progress", shouldShow);
+        if (document.body) document.body.classList.toggle("has-route-progress", shouldShow);
 
         if (!shouldShow) {
           if (lastRouteProgressStopsKey !== "") {
             lastRouteProgressStopsKey = "";
             if (el.routeProgressStops) el.routeProgressStops.innerHTML = "";
           }
-          if (wasVisible && typeof scheduleResizeCanvas === "function") scheduleResizeCanvas();
           return;
         }
 
@@ -7465,10 +7489,9 @@
         const pctRounded = Math.round(pct);
         const pctCss = `${pct.toFixed(1)}%`;
 
-        if (el.routeProgressFill) el.routeProgressFill.style.width = pctCss;
-        if (el.routeProgressMarker) el.routeProgressMarker.style.left = pctCss;
+        if (el.routeProgressFill) el.routeProgressFill.style.height = pctCss;
+        if (el.routeProgressMarker) el.routeProgressMarker.style.bottom = pctCss;
         if (el.routeProgressPct) el.routeProgressPct.textContent = `${pctRounded}%`;
-        if (el.routeProgressDone) el.routeProgressDone.textContent = formatDistance(safeDone);
         el.routeProgressWrap.setAttribute("aria-valuenow", String(pctRounded));
 
         if (el.routeProgressStops) {
@@ -7482,13 +7505,11 @@
             } else {
               const stops = computeRouteWaypointFracs(state.route, state.waypoints);
               el.routeProgressStops.innerHTML = stops
-                .map((s) => `<span class="route-progress-stop${s.passed ? " passed" : ""}" style="left:${(s.frac * 100).toFixed(1)}%"></span>`)
+                .map((s) => `<span class="route-progress-stop${s.passed ? " passed" : ""}" style="bottom:${(s.frac * 100).toFixed(1)}%"></span>`)
                 .join("");
             }
           }
         }
-
-        if (!wasVisible && typeof scheduleResizeCanvas === "function") scheduleResizeCanvas();
       }
 
       function updateRouteProgressUI(proj, pos, speedMps) {
