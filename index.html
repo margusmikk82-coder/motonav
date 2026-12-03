@@ -313,6 +313,86 @@
     .badge-btn:active { transform: scale(0.96); }
     body.day .badge { background: rgba(242, 242, 242, 0.92); color: #000000; }
 
+    .compass-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px 3px 5px;
+    }
+    .compass-dial {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      display: block;
+    }
+    .compass-dial-ring {
+      fill: rgba(0, 0, 0, 0.45);
+      stroke: rgba(255, 255, 255, 0.28);
+      stroke-width: 1.5;
+    }
+    body.day .compass-dial-ring {
+      fill: rgba(15, 23, 42, 0.08);
+      stroke: rgba(15, 23, 42, 0.28);
+    }
+    .compass-dial-tick {
+      stroke: rgba(255, 255, 255, 0.45);
+      stroke-width: 1.3;
+      stroke-linecap: round;
+    }
+    body.day .compass-dial-tick {
+      stroke: rgba(15, 23, 42, 0.42);
+    }
+    .compass-readout {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      min-width: 0;
+    }
+    .compass-card {
+      color: var(--accent);
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      min-width: 1.4em;
+      text-align: center;
+    }
+    .compass-deg {
+      font-variant-numeric: tabular-nums;
+      font-weight: 900;
+    }
+    .compass-src {
+      font-size: 0.68em;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 1px 4px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      letter-spacing: 0.3px;
+      align-self: center;
+    }
+    body.day .compass-src {
+      background: rgba(15, 23, 42, 0.09);
+    }
+    body.landscape-panel-hidden .compass-badge {
+      padding: 3px 10px 3px 6px;
+      gap: 7px;
+    }
+    body.landscape-panel-hidden .compass-dial {
+      width: 28px;
+      height: 28px;
+    }
+    @media (orientation: landscape) and (max-height: 480px) {
+      .compass-badge,
+      body.landscape-panel-hidden .compass-badge {
+        padding: 2px 8px 2px 4px;
+        gap: 5px;
+      }
+      .compass-dial,
+      body.landscape-panel-hidden .compass-dial {
+        width: 22px;
+        height: 22px;
+      }
+    }
+
     .poi-toast {
       position: absolute; top: 42px; left: 50%; transform: translateX(-50%);
       padding: 6px 12px; border-radius: 10px;
@@ -1539,7 +1619,26 @@
         <canvas id="radarCanvas"></canvas>
 
         <div class="canvas-overlay-top">
-          <div id="headingBadge" class="badge">Heading: 0° (North)</div>
+          <div id="headingBadge" class="badge compass-badge" aria-label="Heading compass">
+            <svg class="compass-dial" viewBox="0 0 36 36" aria-hidden="true">
+              <circle class="compass-dial-ring" cx="18" cy="18" r="15.5" />
+              <polygon points="18,0.5 21.2,5.2 14.8,5.2" fill="var(--accent)" />
+              <g id="headingDialRose" style="transform-origin:18px 18px;">
+                <line class="compass-dial-tick" x1="18" y1="3.4" x2="18" y2="6.4" style="stroke:#ff3d57;stroke-width:2;" />
+                <line class="compass-dial-tick" x1="32.6" y1="18" x2="29.6" y2="18" />
+                <line class="compass-dial-tick" x1="18" y1="32.6" x2="18" y2="29.6" />
+                <line class="compass-dial-tick" x1="3.4" y1="18" x2="6.4" y2="18" />
+                <polygon points="18,6.2 21.3,18 14.7,18" fill="#ff3d57" />
+                <polygon points="18,29.8 21.3,18 14.7,18" fill="rgba(160,174,192,0.78)" />
+                <circle cx="18" cy="18" r="2.2" fill="var(--bg)" stroke="var(--text)" stroke-width="1.2" />
+              </g>
+            </svg>
+            <span class="compass-readout">
+              <span id="headingCard" class="compass-card">N</span>
+              <span id="headingDeg" class="compass-deg">0°</span>
+            </span>
+            <span id="headingSrc" class="compass-src">N-UP</span>
+          </div>
           <button id="scaleBadge" class="badge badge-btn auto-on" type="button" title="Tap to toggle Auto Zoom">AUTO · 30 m</button>
         </div>
 
@@ -1870,7 +1969,9 @@
         results: $("results"), maneuverIcon: $("maneuverIcon"), turnDist: $("turnDist"),
         turnDesc: $("turnDesc"), turnStreet: $("turnStreet"),
         mgrsLive: $("mgrsLive"), roadsStatus: $("roadsStatus"),
-        radarCanvas: $("radarCanvas"), headingBadge: $("headingBadge"), scaleBadge: $("scaleBadge"),
+        radarCanvas: $("radarCanvas"), headingBadge: $("headingBadge"),
+        headingDialRose: $("headingDialRose"), headingCard: $("headingCard"),
+        headingDeg: $("headingDeg"), headingSrc: $("headingSrc"), scaleBadge: $("scaleBadge"),
         poiToast: $("poiToast"), wpPickBanner: $("wpPickBanner"), wpPickCancelBtn: $("wpPickCancelBtn"),
         groupAlertBanner: $("groupAlertBanner"), groupAlertText: $("groupAlertText"),
         groupAlertSub: $("groupAlertSub"), groupAlertActions: $("groupAlertActions"),
@@ -8931,12 +9032,27 @@
         const hdgDeg = state.displayHeading;
         const hdgRad = toRad(hdgDeg);
 
-        const hdgTxt = state.followGps
-          ? `Heading: ${Math.round(hdgDeg)}° (${hdgInfo.source})`
-          : `Free view · ${Math.round(hdgDeg)}°`;
-        if (hdgTxt !== state.lastHeadingText) {
-          state.lastHeadingText = hdgTxt;
-          el.headingBadge.textContent = hdgTxt;
+        const compassDeg = ((state.orientMode === "north" && Number.isFinite(hdgInfo.deg) ? hdgInfo.deg : hdgDeg) % 360 + 360) % 360;
+        const compassRounded = Math.round(compassDeg) % 360;
+        const rawSrc = String(hdgInfo.source || "");
+        const srcTag = !state.followGps
+          ? "FREE"
+          : (rawSrc === "GPS" ? "GPS"
+            : rawSrc === "Compass" ? "CMP"
+            : rawSrc === "Route" ? "RTE"
+            : rawSrc === "North" ? "N-UP"
+            : rawSrc.slice(0, 4).toUpperCase());
+        const hdgKey = `${compassRounded}|${srcTag}`;
+        if (hdgKey !== state.lastHeadingText) {
+          state.lastHeadingText = hdgKey;
+          const cardDirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+          const cardIdx = Math.round(compassDeg / 45) % 8;
+          if (el.headingDialRose) {
+            el.headingDialRose.setAttribute("transform", `rotate(${(-compassDeg).toFixed(1)} 18 18)`);
+          }
+          if (el.headingCard) el.headingCard.textContent = cardDirs[cardIdx];
+          if (el.headingDeg) el.headingDeg.textContent = `${compassRounded}°`;
+          if (el.headingSrc) el.headingSrc.textContent = srcTag;
         }
         updateScaleBadge();
 
