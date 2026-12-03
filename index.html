@@ -677,10 +677,18 @@
       border: 2px solid var(--border);
       background: rgba(18, 18, 18, 0.86);
       box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42);
-      pointer-events: none;
+      pointer-events: auto;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
       z-index: 9;
     }
     .route-progress-wrap.show { display: flex; }
+    .route-progress-wrap:active { transform: scale(0.96); }
+    .route-progress-wrap.overview-on {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(255, 170, 0, 0.32), 0 3px 12px rgba(0, 0, 0, 0.48);
+    }
     body.day .route-progress-wrap {
       background: rgba(255, 255, 255, 0.90);
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
@@ -2555,6 +2563,10 @@
         isInteracting: false,
         soundOn: true,
         dayMode: false,
+        themeMode: "night",
+        routeOverviewActive: false,
+        preOverviewAutoZoom: true,
+        preOverviewRadiusM: null,
         wakeLock: null,
         wakeDesired: false,
         wakeBusy: false,
@@ -2717,7 +2729,14 @@
         }
       }
 
+      function clearRouteOverviewFlag() {
+        state.routeOverviewActive = false;
+        if (el.routeProgressWrap) el.routeProgressWrap.classList.remove("overview-on");
+      }
+
       function recenterMap() {
+        const wasOverview = state.routeOverviewActive;
+        clearRouteOverviewFlag();
         state.followGps = true;
         state.viewCenter = null;
         el.recenterBtn.classList.remove("show");
@@ -2726,9 +2745,122 @@
           setAutoZoomMode(true, false);
         } else if (state.autoZoom) {
           state.targetRadiusM = computeAutoZoomTarget();
+        } else if (wasOverview && Number.isFinite(state.preOverviewRadiusM)) {
+          state.targetRadiusM = state.preOverviewRadiusM;
+          updateScaleBadge();
         }
         fetchNearbyRoads(false);
         state.needsRedraw = true;
+      }
+
+      function toggleRouteOverview() {
+        if (!state.route || !Array.isArray(state.route.coords) || state.route.coords.length < 2) return;
+        if (state.routeOverviewActive) {
+          const restoreAuto = state.preOverviewAutoZoom !== false;
+          const prevRadius = state.preOverviewRadiusM;
+          clearRouteOverviewFlag();
+          state.followGps = true;
+          state.viewCenter = null;
+          el.recenterBtn.classList.remove("show");
+          updateMgrsBar();
+          setAutoZoomMode(restoreAuto, false);
+          if (!restoreAuto) {
+            state.targetRadiusM = Number.isFinite(prevRadius) ? prevRadius : computeAutoZoomTarget();
+            updateScaleBadge();
+          }
+          state.needsRedraw = true;
+          return;
+        }
+
+        const pts = state.route.coords;
+        let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+        const step = Math.max(1, Math.floor(pts.length / 400));
+        const includePt = (p) => {
+          if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lon)) return;
+          if (p.lat < minLat) minLat = p.lat;
+          if (p.lat > maxLat) maxLat = p.lat;
+          if (p.lon < minLon) minLon = p.lon;
+          if (p.lon > maxLon) maxLon = p.lon;
+        };
+        for (let i = 0; i < pts.length; i += step) includePt(pts[i]);
+        includePt(pts[pts.length - 1]);
+        if (state.destination) includePt(state.destination);
+        if (hasValidGps()) includePt({ lat: state.gps.lat, lon: state.gps.lon });
+        if (!Number.isFinite(minLat)) return;
+
+        const centerLat = (minLat + maxLat) * 0.5;
+        const centerLon = (minLon + maxLon) * 0.5;
+        const spanM = distanceMeters({ lat: minLat, lon: minLon }, { lat: maxLat, lon: maxLon });
+        const fitR = Math.max(150, Math.min(1000000, Math.round(spanM * (state.view3d ? 0.72 : 0.62))));
+
+        state.preOverviewAutoZoom = state.autoZoom;
+        state.preOverviewRadiusM = state.targetRadiusM;
+        state.routeOverviewActive = true;
+        state.followGps = false;
+        state.autoZoom = false;
+        state.viewCenter = { lat: centerLat, lon: centerLon };
+        state.targetRadiusM = fitR;
+        if (el.recenterBtn) el.recenterBtn.classList.add("show");
+        if (el.routeProgressWrap) el.routeProgressWrap.classList.add("overview-on");
+        updateScaleBadge();
+        updateMgrsBar();
+        state.needsRedraw = true;
+        showToast("Route overview · Tap bar or ◎ to resume", 2000);
+      }
+
+      /* ===================== AUTOMAATNE PÄEV / ÖÖ (PÄIKESETÕUS JA -LOOJANG, 100% OFFLINE) ===================== */
+
+      function computeSolarElevationDeg(lat, lon, dateObj) {
+        const d = dateObj instanceof Date ? dateObj : new Date();
+        const jd = d.getTime() / 86400000 + 2440587.5;
+        const n = jd - 2451545.0;
+        const L = ((280.460 + 0.9856474 * n) % 360 + 360) % 360;
+        const g = toRad(((357.528 + 0.9856003 * n) % 360 + 360) % 360);
+        const lam = toRad(L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g));
+        const eps = toRad(23.439 - 0.0000004 * n);
+        const sinDec = Math.sin(eps) * Math.sin(lam);
+        const dec = Math.asin(Math.max(-1, Math.min(1, sinDec)));
+        const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+        const gmstDeg = ((280.46061837 + 360.98564736629 * n) % 360 + 360) % 360;
+        const ha = toRad(gmstDeg + lon) - ra;
+        const latRad = toRad(lat);
+        const sinAlt = Math.sin(latRad) * sinDec + Math.cos(latRad) * Math.cos(dec) * Math.cos(ha);
+        return toDeg(Math.asin(Math.max(-1, Math.min(1, sinAlt))));
+      }
+
+      function computeAutoDayMode(dateObj) {
+        const center = (typeof getMapCenter === "function" ? getMapCenter() : null) ||
+          (hasValidGps() ? { lat: state.gps.lat, lon: state.gps.lon } : null) ||
+          { lat: 59.437, lon: 24.7536 };
+        const elev = computeSolarElevationDeg(center.lat, center.lon, dateObj);
+        return elev >= -1.5; // päevarežiim kuni hämariku alguseni (-1.5° horisondist)
+      }
+
+      function applyThemeMode(mode, saveToStorage) {
+        const validMode = (mode === "day" || mode === "auto") ? mode : "night";
+        state.themeMode = validMode;
+        const nextDay = validMode === "day" ? true : (validMode === "night" ? false : computeAutoDayMode());
+        const changed = state.dayMode !== nextDay;
+        state.dayMode = nextDay;
+        document.body.classList.toggle("day", state.dayMode);
+        if (el.themeBtn) {
+          if (validMode === "auto") {
+            el.themeBtn.textContent = state.dayMode ? "AUTO · DAY" : "AUTO · NIGHT";
+            el.themeBtn.classList.add("active");
+            el.themeBtn.classList.remove("accent");
+          } else if (validMode === "day") {
+            el.themeBtn.textContent = "DAY";
+            el.themeBtn.classList.remove("active");
+            el.themeBtn.classList.add("accent");
+          } else {
+            el.themeBtn.textContent = "NIGHT";
+            el.themeBtn.classList.remove("active", "accent");
+          }
+        }
+        if (saveToStorage) {
+          try { localStorage.setItem("motonav_theme_mode", validMode); } catch (_) {}
+        }
+        if (changed) state.needsRedraw = true;
       }
 
       function fetchWithTimeout(url, options, timeoutMs) {
@@ -2878,6 +3010,7 @@
         if (state.autoZoom) {
           state.autoZoomUserOff = false;
           if (!state.followGps && hasValidGps()) {
+            clearRouteOverviewFlag();
             state.followGps = true;
             state.viewCenter = null;
             el.recenterBtn.classList.remove("show");
@@ -7688,6 +7821,7 @@
         if (document.body) document.body.classList.toggle("has-route-progress", shouldShow);
 
         if (!shouldShow) {
+          clearRouteOverviewFlag();
           if (lastRouteProgressStopsKey !== "") {
             lastRouteProgressStopsKey = "";
             if (el.routeProgressStops) el.routeProgressStops.innerHTML = "";
@@ -14244,12 +14378,21 @@
         setManualRadius(state.zoomLevels[Math.min(state.zoomLevels.length - 1, curIdx + 1)], false);
       });
       el.themeBtn.addEventListener("click", () => {
-        state.dayMode = !state.dayMode;
-        document.body.classList.toggle("day", state.dayMode);
-        el.themeBtn.textContent = state.dayMode ? "DAY" : "NIGHT";
-        el.themeBtn.classList.toggle("accent", state.dayMode);
-        state.needsRedraw = true;
+        const order = ["night", "day", "auto"];
+        const nextMode = order[(order.indexOf(state.themeMode) + 1) % order.length];
+        applyThemeMode(nextMode, true);
+        const msg = nextMode === "auto"
+          ? `Theme: AUTO (${state.dayMode ? "DAY" : "NIGHT"} by sun)`
+          : `Theme: ${nextMode.toUpperCase()}`;
+        showToast(msg, 2000);
+        addLog(msg);
       });
+      if (el.routeProgressWrap) {
+        el.routeProgressWrap.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          toggleRouteOverview();
+        });
+      }
       el.soundBtn.addEventListener("click", () => {
         state.soundOn = !state.soundOn;
         el.soundBtn.classList.toggle("active", state.soundOn);
@@ -14716,6 +14859,7 @@
       let savedPrecipOn = false;
       let savedLsPanelHidden = true;
       let savedStatsPanelHidden = false;
+      let savedThemeMode = "auto";
       let savedCoordSys = "mgrs";
       let savedGroupName = "";
       let savedGroupCode = "";
@@ -14733,6 +14877,8 @@
         const storedLs = localStorage.getItem("motonav_ls_panel_hidden");
         if (storedLs !== null) savedLsPanelHidden = storedLs !== "0";
         savedStatsPanelHidden = localStorage.getItem("motonav_stats_panel_hidden") === "1";
+        const storedTheme = localStorage.getItem("motonav_theme_mode");
+        if (storedTheme === "night" || storedTheme === "day" || storedTheme === "auto") savedThemeMode = storedTheme;
         const storedCoordSys = localStorage.getItem("motonav_coord_sys");
         if (storedCoordSys && COORD_SYSTEMS[storedCoordSys]) savedCoordSys = storedCoordSys;
         savedGroupName = localStorage.getItem("motonav_group_name") || "";
@@ -14749,6 +14895,7 @@
       applyView3dMode(savedView3d, false, true);
       applyRouteProfile(savedProfile, false, false);
       applyCoordSystem(savedCoordSys, false);
+      applyThemeMode(savedThemeMode, false);
       setSearchPanelOpen(savedSearchOpen, false);
       setMapControlsOpen(savedControlsOpen, false);
       setLandscapePanelHidden(savedLsPanelHidden, false);
@@ -14785,6 +14932,7 @@
       }, 1000);
       setInterval(() => {
         if (!document.hidden && isPrecipLayerVisible()) ensurePrecipMetadata(false);
+        if (state.themeMode === "auto") applyThemeMode("auto", false);
       }, 60000);
       requestAnimationFrame(renderLoop);
       try { initCompassListener(); } catch (_) {}
