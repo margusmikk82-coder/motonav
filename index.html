@@ -346,15 +346,23 @@
     .map-controls-list.collapsed { display: none; }
     .controls-toggle-row {
       display: grid;
-      grid-template-columns: repeat(2, minmax(112px, 136px));
+      grid-template-columns: minmax(96px, 122px) minmax(90px, 114px) 52px;
       gap: 6px;
     }
     .controls-toggle,
-    .landscape-panel-btn {
-      min-height: 52px; padding: 0 10px; border-radius: 12px;
+    .landscape-panel-btn,
+    .stats-panel-btn {
+      min-height: 52px; padding: 0 8px; border-radius: 12px;
       font-size: 15px; font-weight: 900;
       display: inline-flex; align-items: center; justify-content: center;
       text-align: center; white-space: nowrap;
+    }
+    .stats-panel-btn {
+      padding: 0;
+      font-size: 18px;
+    }
+    body.stats-panel-hidden .bottombar {
+      display: none;
     }
 
     /* PEIDETUD ÜLEMINE MENÜÜ/OTSING PÜSTVAATES: MAKSIMAALNE KAARDIRUUM + SUUR PÖÖRDE INFO ÜLAL VASAKUS NURGAS */
@@ -714,13 +722,18 @@
       .bottombar .mode-btn-group { gap: 6px; }
       .mode-btn { min-height: 68px; padding: 0 8px; font-size: 19px; }
       .mode-btn.view3d-btn { font-size: 20px; padding: 0 8px; }
-      .map-controls-list,
-      .controls-toggle-row {
+      .map-controls-list {
         grid-template-columns: repeat(2, minmax(136px, 156px));
         gap: 8px;
       }
+      .controls-toggle-row {
+        grid-template-columns: minmax(128px, 148px) minmax(120px, 142px) 58px;
+        gap: 8px;
+      }
       .controls-toggle,
-      .landscape-panel-btn { min-height: 56px; font-size: 17px; }
+      .landscape-panel-btn,
+      .stats-panel-btn { min-height: 56px; font-size: 17px; }
+      .stats-panel-btn { font-size: 20px; }
       .map-controls-list .map-chip { min-height: 52px; font-size: 14px; }
     }
 
@@ -1157,7 +1170,7 @@
       .topbar {
         grid-column: 1; grid-row: 1;
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 4px;
         padding: 6px;
         border-right: 2px solid var(--border);
@@ -1247,9 +1260,15 @@
         min-height: 0;
       }
 
-      /* PEIDETUD VASAK PANEEL RÕHTVAATES: MAKSIMAALNE KAARDIRUUM + PÖÖRDE INFO ÜLAL VASAKUS NURGAS */
+      /* PEIDETUD VASAK / PAREM PANEEL RÕHTVAATES: MAKSIMAALNE KAARDIRUUM */
       body.landscape-panel-hidden .app {
         grid-template-columns: 0px minmax(0, 1fr) clamp(138px, 19vw, 210px);
+      }
+      body.stats-panel-hidden .app {
+        grid-template-columns: clamp(205px, 27vw, 310px) minmax(0, 1fr) 0px;
+      }
+      body.landscape-panel-hidden.stats-panel-hidden .app {
+        grid-template-columns: 0px minmax(0, 1fr) 0px;
       }
       body.landscape-panel-hidden .topbar,
       body.landscape-panel-hidden .search-wrap,
@@ -1311,13 +1330,18 @@
         bottom: 68px;
       }
 
-      .map-controls-list,
-      .controls-toggle-row {
+      .map-controls-list {
         grid-template-columns: repeat(2, minmax(128px, 150px));
         gap: 7px;
       }
+      .controls-toggle-row {
+        grid-template-columns: minmax(118px, 142px) minmax(112px, 136px) 56px;
+        gap: 7px;
+      }
       .controls-toggle,
-      .landscape-panel-btn { min-height: 52px; font-size: 16px; }
+      .landscape-panel-btn,
+      .stats-panel-btn { min-height: 52px; font-size: 16px; }
+      .stats-panel-btn { font-size: 19px; }
       .map-controls-list .map-chip { min-height: 48px; font-size: 14px; }
 
       /* Parem paneel: kiirus, jäänud vahemaa, aeg, kohalejõudmine, kell ja TEEKOND/KOMPASS + 2D/3D lülitid */
@@ -1370,16 +1394,21 @@
 
     @media (orientation: landscape) and (max-height: 480px) {
       .canvas-controls-left { bottom: 6px; left: 6px; gap: 5px; max-width: calc(100% - 62px); }
-      .map-controls-list,
-      .controls-toggle-row {
+      .map-controls-list {
         grid-template-columns: repeat(2, minmax(112px, 132px));
+        gap: 5px;
+      }
+      .controls-toggle-row {
+        grid-template-columns: minmax(100px, 124px) minmax(94px, 118px) 46px;
         gap: 5px;
       }
       .canvas-controls-right { gap: 5px; bottom: 6px; right: 6px; }
       .map-chip { min-height: 40px; padding: 0 6px; font-size: 12px; border-radius: 10px; }
       .map-controls-list .map-chip { min-height: 40px; padding: 0 6px; font-size: 12px; }
       .controls-toggle,
-      .landscape-panel-btn { min-height: 42px; padding: 0 8px; border-radius: 10px; font-size: 14px; }
+      .landscape-panel-btn,
+      .stats-panel-btn { min-height: 42px; padding: 0 6px; border-radius: 10px; font-size: 14px; }
+      .stats-panel-btn { padding: 0; font-size: 16px; }
       body.landscape-panel-hidden .poi-toast { bottom: 56px; }
       .fab { min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
       .fab.precip-fab { font-size: 10px; }
@@ -1570,6 +1599,7 @@
           <div class="controls-toggle-row">
             <button id="landscapePanelBtn" class="map-chip landscape-panel-btn" type="button" aria-expanded="false" title="Show or hide search panel">▼ SEARCH</button>
             <button id="mapControlsToggleBtn" class="map-chip controls-toggle" type="button" aria-expanded="false">MENU ▴</button>
+            <button id="statsPanelBtn" class="map-chip stats-panel-btn" type="button" aria-expanded="true" title="Hide or show speed/info panel">▼</button>
           </div>
         </div>
 
@@ -1852,6 +1882,7 @@
         mapControlsList: $("mapControlsList"), mapControlsToggleBtn: $("mapControlsToggleBtn"),
         skipStopBtn: $("skipStopBtn"),
         landscapePanelBtn: $("landscapePanelBtn"),
+        statsPanelBtn: $("statsPanelBtn"),
         gpxMenuBtn: $("gpxMenuBtn"),
         groupMenuBtn: $("groupMenuBtn"),
         poiMenuBtn: $("poiMenuBtn"),
@@ -14101,15 +14132,41 @@
         return typeof window !== "undefined" && window.matchMedia && window.matchMedia("(orientation: landscape) and (min-width: 560px)").matches;
       }
 
-      function updatePanelToggleBtnLabel() {
-        if (!el.landscapePanelBtn) return;
-        const isHidden = document.body.classList.contains("landscape-panel-hidden");
+      function updateStatsPanelBtnLabel() {
+        if (!el.statsPanelBtn) return;
+        const isHidden = document.body.classList.contains("stats-panel-hidden");
         const ls = isLandscapeViewport();
-        el.landscapePanelBtn.classList.toggle("accent", !isHidden);
-        el.landscapePanelBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
-        el.landscapePanelBtn.textContent = ls
-          ? (isHidden ? "▶ SEARCH" : "◀ HIDE")
-          : (isHidden ? "▼ SEARCH" : "▲ HIDE");
+        el.statsPanelBtn.classList.toggle("accent", isHidden);
+        el.statsPanelBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
+        el.statsPanelBtn.textContent = ls
+          ? (isHidden ? "◀" : "▶")
+          : (isHidden ? "▲" : "▼");
+        el.statsPanelBtn.title = ls
+          ? (isHidden ? "Show right panel" : "Hide right panel")
+          : (isHidden ? "Show bottom panel" : "Hide bottom panel");
+      }
+
+      function updatePanelToggleBtnLabel() {
+        if (el.landscapePanelBtn) {
+          const isHidden = document.body.classList.contains("landscape-panel-hidden");
+          const ls = isLandscapeViewport();
+          el.landscapePanelBtn.classList.toggle("accent", !isHidden);
+          el.landscapePanelBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
+          el.landscapePanelBtn.textContent = ls
+            ? (isHidden ? "▶ SEARCH" : "◀ HIDE")
+            : (isHidden ? "▼ SEARCH" : "▲ HIDE");
+        }
+        updateStatsPanelBtnLabel();
+      }
+
+      function setStatsPanelHidden(hidden, saveToStorage) {
+        const isHidden = Boolean(hidden);
+        document.body.classList.toggle("stats-panel-hidden", isHidden);
+        updateStatsPanelBtnLabel();
+        if (saveToStorage) {
+          try { localStorage.setItem("motonav_stats_panel_hidden", isHidden ? "1" : "0"); } catch (_) {}
+        }
+        scheduleResizeCanvas();
       }
 
       function setLandscapePanelHidden(hidden, saveToStorage) {
@@ -14159,6 +14216,12 @@
           setSearchPanelOpen(true, true);
         }
       });
+      if (el.statsPanelBtn) {
+        el.statsPanelBtn.addEventListener("click", () => {
+          const currentlyHidden = document.body.classList.contains("stats-panel-hidden");
+          setStatsPanelHidden(!currentlyHidden, true);
+        });
+      }
 
       el.gpsPill.addEventListener("click", () => { updateGpsUI(); el.diagModal.classList.add("open"); });
       el.closeDiagBtn.addEventListener("click", () => el.diagModal.classList.remove("open"));
@@ -14457,6 +14520,7 @@
       let savedControlsOpen = false;
       let savedPrecipOn = false;
       let savedLsPanelHidden = true;
+      let savedStatsPanelHidden = false;
       let savedCoordSys = "mgrs";
       let savedGroupName = "";
       let savedGroupCode = "";
@@ -14473,6 +14537,7 @@
         savedPrecipOn = localStorage.getItem("motonav_precip_on") === "1";
         const storedLs = localStorage.getItem("motonav_ls_panel_hidden");
         if (storedLs !== null) savedLsPanelHidden = storedLs !== "0";
+        savedStatsPanelHidden = localStorage.getItem("motonav_stats_panel_hidden") === "1";
         const storedCoordSys = localStorage.getItem("motonav_coord_sys");
         if (storedCoordSys && COORD_SYSTEMS[storedCoordSys]) savedCoordSys = storedCoordSys;
         savedGroupName = localStorage.getItem("motonav_group_name") || "";
@@ -14492,6 +14557,7 @@
       setSearchPanelOpen(savedSearchOpen, false);
       setMapControlsOpen(savedControlsOpen, false);
       setLandscapePanelHidden(savedLsPanelHidden, false);
+      setStatsPanelHidden(savedStatsPanelHidden, false);
       restoreGpxAndRecorderFromStorage();
       restoreActiveRouteOffline();
       updateGpxUI();
