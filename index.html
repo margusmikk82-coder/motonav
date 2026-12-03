@@ -7340,45 +7340,86 @@
         };
       }
 
-      function pickBestCandidate(candidates, profile) {
+      function buildOffsetShapingPoint(start, end, lateralFrac) {
+        if (!start || !end) return null;
+        const airM = distanceMeters(start, end);
+        if (!Number.isFinite(airM) || airM < 3500 || airM > 350000) return null;
+        const mid = { lat: (start.lat + end.lat) * 0.5, lon: (start.lon + end.lon) * 0.5 };
+        const brg = bearingDegrees(start, end);
+        const perpBrg = (brg + (lateralFrac >= 0 ? 90 : -90) + 360) % 360;
+        const offsetM = Math.min(35000, Math.max(900, airM * Math.abs(lateralFrac)));
+        return advanceCoordByHeading(mid, perpBrg, offsetM);
+      }
+
+      async function fetchDirectDistanceRef(points) {
+        try {
+          if (!points || points.length < 2) return 0;
+          const coordStr = points.map((p) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
+          const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=false&steps=false`;
+          const res = await fetchWithTimeout(url, {}, 3500);
+          if (!res.ok) return 0;
+          const data = await res.json();
+          const d = data && data.routes && data.routes[0] ? parseFloat(data.routes[0].distance) : 0;
+          return Number.isFinite(d) && d > 0 ? d : 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      function pickBestCandidate(candidates, profile, directRefDistM) {
         const valid = candidates.filter(Boolean);
         if (!valid.length) return null;
         if (valid.length === 1 || profile === "direct") return valid[0];
 
-        const minDist = Math.min(...valid.map((c) => c.totalDistance || Infinity));
+        const minCandDist = Math.min(...valid.map((c) => c.totalDistance || Infinity));
+        const refDist = (Number.isFinite(directRefDistM) && directRefDistM > 0)
+          ? Math.min(directRefDistM, minCandDist > 0 ? minCandDist * 1.15 : directRefDistM)
+          : minCandDist;
+
+        const shortestValid = valid.reduce((a, b) => ((b.totalDistance || Infinity) < (a.totalDistance || Infinity) ? b : a), valid[0]);
+
         if (profile === "curvy") {
-          let best = valid[0], bestScore = -Infinity;
+          let best = null, bestScore = -Infinity;
           for (let i = 0; i < valid.length; i++) {
             const c = valid[i];
-            const ratio = minDist > 0 ? c.totalDistance / minDist : 1;
-            if (ratio > 1.55) continue;
-            const detourPenalty = ratio > 1.25 ? (ratio - 1.25) * 45 : 0;
+            const ratio = refDist > 0 ? c.totalDistance / refDist : 1;
+            if (ratio > 1.50) continue; // CURVY max 1.5x DIRECT pikkusest
+            const detourPenalty = ratio > 1.25 ? (ratio - 1.25) * 30 : 0;
             const score = (c.curviness || 0) - detourPenalty;
             if (score > bestScore) { bestScore = score; best = c; }
           }
-          return best;
+          return best || shortestValid;
         }
         if (profile === "gravel") {
-          let best = valid[0], bestScore = -Infinity;
+          let best = null, bestScore = -Infinity;
           for (let i = 0; i < valid.length; i++) {
             const c = valid[i];
-            const ratio = minDist > 0 ? c.totalDistance / minDist : 1;
-            if (ratio > 1.75) continue;
-            const score = (c.roughM || 0) * 4 + (c.curviness || 0) * 15 - (ratio - 1) * 1200;
+            const ratio = refDist > 0 ? c.totalDistance / refDist : 1;
+            if (ratio > 2.00) continue; // GRAVEL max 2.0x DIRECT pikkusest
+            const score = (c.roughM || 0) * 4.5 + (c.curviness || 0) * 15 - Math.max(0, ratio - 1) * 900;
             if (score > bestScore) { bestScore = score; best = c; }
           }
-          return best;
+          return best || shortestValid;
         }
         return valid[0];
       }
 
       async function fetchRouteFromValhalla(points, profile, startHeading) {
-        const callOnce = async (useHeading) => {
-          const locations = points.map((pt, idx) => {
+        let motoOpts;
+        if (profile === "gravel") {
+          motoOpts = { use_highways: 0.0, use_tolls: 0.0, use_trails: 1.0, exclude_unpaved: false, top_speed: 68 };
+        } else if (profile === "curvy") {
+          motoOpts = { use_highways: 0.0, use_tolls: 0.0, use_trails: 0.0, exclude_unpaved: true, maneuver_penalty: 2 };
+        } else {
+          motoOpts = { use_highways: 1.0, use_tolls: 0.5, use_trails: 0.0, exclude_unpaved: true };
+        }
+
+        const queryValhalla = async (pts, useHeading, altCount, timeoutMs) => {
+          const locations = pts.map((pt, idx) => {
             const loc = {
               lat: Number(pt.lat.toFixed(6)),
               lon: Number(pt.lon.toFixed(6)),
-              type: (idx === 0 || idx === points.length - 1) ? "break" : "through"
+              type: (idx === 0 || idx === pts.length - 1) ? "break" : "through"
             };
             if (idx === 0 && useHeading && Number.isFinite(startHeading)) {
               loc.heading = Math.round((startHeading + 360) % 360);
@@ -7387,28 +7428,19 @@
             return loc;
           });
 
-          let motoOpts;
-          if (profile === "gravel") {
-            motoOpts = { use_highways: 0.0, use_tolls: 0.0, use_trails: 1.0, exclude_unpaved: false, top_speed: 75 };
-          } else if (profile === "curvy") {
-            motoOpts = { use_highways: 0.0, use_tolls: 0.0, use_trails: 0.15, exclude_unpaved: false, maneuver_penalty: 2 };
-          } else {
-            motoOpts = { use_highways: 1.0, use_tolls: 0.5, use_trails: 0.0, exclude_unpaved: true };
-          }
-
           const payload = {
             locations,
             costing: "motorcycle",
             costing_options: { motorcycle: motoOpts },
             units: "kilometers",
-            alternates: profile === "direct" ? 0 : 2
+            alternates: altCount
           };
 
           const res = await fetchWithTimeout(VALHALLA_ENDPOINT, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
-          }, 9500);
+          }, timeoutMs || 9500);
           if (!res.ok) throw new Error(`Valhalla HTTP ${res.status}`);
           const data = await res.json();
           const trips = [];
@@ -7416,19 +7448,66 @@
           if (data && Array.isArray(data.alternates)) {
             data.alternates.forEach((a) => { if (a && a.trip) trips.push(a.trip); });
           }
-          const built = trips.map(buildRouteFromValhallaTrip).filter(Boolean);
-          if (!built.length) throw new Error("Valhalla empty route");
-          return pickBestCandidate(built, profile);
+          return trips.map(buildRouteFromValhallaTrip).filter(Boolean);
         };
 
-        try {
-          return await callOnce(Number.isFinite(startHeading));
-        } catch (err) {
-          if (Number.isFinite(startHeading)) {
-            return await callOnce(false);
+        const runBase = async () => {
+          const altCount = profile === "direct" ? 0 : 2;
+          try {
+            const list = await queryValhalla(points, Number.isFinite(startHeading), altCount, 9500);
+            if (list.length) return list;
+            throw new Error("Valhalla empty route");
+          } catch (err) {
+            if (Number.isFinite(startHeading)) {
+              const list = await queryValhalla(points, false, altCount, 9500);
+              if (list.length) return list;
+            }
+            throw err;
           }
-          throw err;
+        };
+
+        if (profile === "direct") {
+          const baseList = await runBase();
+          return baseList[0];
         }
+
+        // CURVY (<= 1.5x DIRECT) ja GRAVEL (<= 2.0x DIRECT):
+        // otsi paralleelselt juurde vasak- ja parempoolse kaare alternatiivid + DIRECT baaspikkus
+        const tasks = [runBase()];
+        const useOffsets = points.length === 2;
+        if (useOffsets) {
+          const latFrac = profile === "gravel" ? 0.28 : 0.18;
+          const leftPt = buildOffsetShapingPoint(points[0], points[1], -latFrac);
+          const rightPt = buildOffsetShapingPoint(points[0], points[1], latFrac);
+          if (leftPt) tasks.push(queryValhalla([points[0], leftPt, points[1]], false, 0, 7500).catch(() => []));
+          if (rightPt) tasks.push(queryValhalla([points[0], rightPt, points[1]], false, 0, 7500).catch(() => []));
+        }
+        const directRefPromise = fetchDirectDistanceRef(points);
+
+        const [settled, directRefDistM] = await Promise.all([
+          Promise.allSettled(tasks),
+          directRefPromise
+        ]);
+
+        const allCandidates = [];
+        for (let i = 0; i < settled.length; i++) {
+          if (settled[i].status === "fulfilled" && Array.isArray(settled[i].value)) {
+            for (let j = 0; j < settled[i].value.length; j++) {
+              allCandidates.push(settled[i].value[j]);
+            }
+          }
+        }
+        if (!allCandidates.length) {
+          if (settled[0] && settled[0].status === "rejected") throw settled[0].reason;
+          throw new Error("Valhalla empty route");
+        }
+
+        const chosen = pickBestCandidate(allCandidates, profile, directRefDistM);
+        if (chosen && directRefDistM > 0) {
+          const ratioStr = (chosen.totalDistance / directRefDistM).toFixed(2);
+          addLog(`${profile.toUpperCase()}: picked best of ${allCandidates.length} candidates (${ratioStr}x direct)`);
+        }
+        return chosen;
       }
 
       async function fetchRouteFromOsrm(points, profile, startHeading) {
