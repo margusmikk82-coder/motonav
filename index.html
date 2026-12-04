@@ -656,6 +656,14 @@
       letter-spacing: -0.5px; font-variant-numeric: tabular-nums;
       white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
     }
+    .bottombar .stat.stat-speed {
+      border: 2px solid var(--err);
+      box-shadow: inset 0 0 0 1px rgba(255, 61, 87, 0.18);
+    }
+    body.day .bottombar .stat.stat-speed {
+      border-color: var(--err);
+      box-shadow: inset 0 0 0 1px rgba(198, 40, 40, 0.14);
+    }
     .stat-speed .stat-val { font-size: clamp(32px, 8.8vw, 44px); }
     .stat-lbl {
       font-size: clamp(12px, 3vw, 15px); font-weight: 800; color: var(--muted);
@@ -697,7 +705,7 @@
       top: calc(env(safe-area-inset-top, 0px) + 46px);
       right: calc(env(safe-area-inset-right, 0px) + 8px);
     }
-    body.has-route-progress .curve-warn-banner {
+    body.has-route-progress .right-warn-stack {
       right: calc(env(safe-area-inset-right, 0px) + 64px);
     }
     body.has-route-progress .precip-legend {
@@ -1071,11 +1079,20 @@
       background: var(--accent); color: #000000; border-color: var(--accent);
     }
 
-    .curve-warn-banner {
+    .right-warn-stack {
       position: absolute;
       right: calc(env(safe-area-inset-right, 0px) + 10px);
       top: 46%;
       transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 16;
+    }
+
+    .curve-warn-banner {
       display: none;
       flex-direction: column;
       align-items: center;
@@ -1088,7 +1105,6 @@
       color: #ffffff;
       box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
       pointer-events: none;
-      z-index: 16;
       text-align: center;
     }
     .curve-warn-banner.show { display: flex; }
@@ -1117,6 +1133,63 @@
       font-size: 10px; font-weight: 900; letter-spacing: 0.4px;
       text-transform: uppercase; color: var(--muted); line-height: 1.1;
     }
+
+    .speed-warn-banner {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 84px;
+      padding: 8px 10px 7px;
+      border-radius: 14px;
+      border: 2.5px solid #ef4444;
+      background: rgba(14, 16, 20, 0.95);
+      color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.28), 0 6px 22px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      text-align: center;
+    }
+    .speed-warn-banner.show { display: flex; }
+    body.day .speed-warn-banner {
+      background: rgba(255, 255, 255, 0.97);
+      color: #0f172a;
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.22), 0 6px 20px rgba(0, 0, 0, 0.22);
+    }
+    .speed-warn-sign {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 6px solid #dc2626;
+      color: #0f172a;
+      font-size: 20px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.6px;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .speed-warn-cur {
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1.05;
+      color: #ff4d67;
+      font-variant-numeric: tabular-nums;
+    }
+    body.day .speed-warn-cur { color: #dc2626; }
+    .speed-warn-over {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.35px;
+      text-transform: uppercase;
+      color: #fca5a5;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    body.day .speed-warn-over { color: #b91c1c; }
 
     .skip-stop-btn {
       display: none;
@@ -1452,7 +1525,7 @@
       body.has-route-progress .precip-legend {
         right: 64px;
       }
-      body.has-route-progress .curve-warn-banner {
+      body.has-route-progress .right-warn-stack {
         right: 64px;
       }
       .stat {
@@ -1553,9 +1626,12 @@
         right: 6px;
       }
       body.has-route-progress .precip-legend,
-      body.has-route-progress .curve-warn-banner {
+      body.has-route-progress .right-warn-stack {
         right: 54px;
       }
+      .speed-warn-banner { min-width: 72px; padding: 6px 8px 5px; gap: 3px; }
+      .speed-warn-sign { width: 44px; height: 44px; border-width: 5px; font-size: 17px; }
+      .speed-warn-cur { font-size: 14px; }
       .route-progress-track { width: 12px; }
       .route-progress-stop,
       .route-progress-end { width: 10px; height: 10px; }
@@ -1680,10 +1756,17 @@
           <div id="groupAlertActions" class="group-alert-actions"></div>
         </div>
 
-        <div id="curveWarnBanner" class="curve-warn-banner" aria-live="polite">
-          <div id="curveWarnIcon" class="curve-warn-icon"></div>
-          <div id="curveWarnDist" class="curve-warn-dist">--</div>
-          <div id="curveWarnLabel" class="curve-warn-label">CURVE</div>
+        <div class="right-warn-stack">
+          <div id="speedWarnBanner" class="speed-warn-banner" role="status" aria-live="polite">
+            <div id="speedWarnLimit" class="speed-warn-sign">--</div>
+            <div id="speedWarnCur" class="speed-warn-cur">--</div>
+            <div id="speedWarnOver" class="speed-warn-over">+15 km/h</div>
+          </div>
+          <div id="curveWarnBanner" class="curve-warn-banner" aria-live="polite">
+            <div id="curveWarnIcon" class="curve-warn-icon"></div>
+            <div id="curveWarnDist" class="curve-warn-dist">--</div>
+            <div id="curveWarnLabel" class="curve-warn-label">CURVE</div>
+          </div>
         </div>
 
         <div id="gpsCta" class="gps-cta">
@@ -1704,6 +1787,7 @@
             <button id="themeBtn" class="map-chip" type="button">NIGHT</button>
             <button id="orientBtn" class="map-chip" type="button">HEADING UP</button>
             <button id="baseMapBtn" class="map-chip" type="button">MAP: GRAPHIC</button>
+            <button id="speedWarnBtn" class="map-chip active span-2" type="button" aria-pressed="true" title="Visual +15 km/h speed warning when speed panel is hidden">SPEED WARN: ON</button>
           </div>
           <button id="skipStopBtn" class="skip-stop-btn" type="button" title="Skip next waypoint">SKIP STOP</button>
           <div class="controls-toggle-row">
@@ -1986,6 +2070,8 @@
         poiToast: $("poiToast"), wpPickBanner: $("wpPickBanner"), wpPickCancelBtn: $("wpPickCancelBtn"),
         groupAlertBanner: $("groupAlertBanner"), groupAlertText: $("groupAlertText"),
         groupAlertSub: $("groupAlertSub"), groupAlertActions: $("groupAlertActions"),
+        speedWarnBanner: $("speedWarnBanner"), speedWarnLimit: $("speedWarnLimit"),
+        speedWarnCur: $("speedWarnCur"), speedWarnOver: $("speedWarnOver"),
         curveWarnBanner: $("curveWarnBanner"), curveWarnIcon: $("curveWarnIcon"),
         curveWarnDist: $("curveWarnDist"), curveWarnLabel: $("curveWarnLabel"),
         gpsCta: $("gpsCta"), gpsCtaText: $("gpsCtaText"),
@@ -1995,6 +2081,7 @@
         skipStopBtn: $("skipStopBtn"),
         landscapePanelBtn: $("landscapePanelBtn"),
         statsPanelBtn: $("statsPanelBtn"),
+        speedWarnBtn: $("speedWarnBtn"),
         gpxMenuBtn: $("gpxMenuBtn"),
         groupMenuBtn: $("groupMenuBtn"),
         poiMenuBtn: $("poiMenuBtn"),
@@ -2570,6 +2657,16 @@
         routeOverviewActive: false,
         preOverviewAutoZoom: true,
         preOverviewRadiusM: null,
+        statsPanelHidden: false,
+        speedWarnEnabled: true,
+        speedWarnActive: false,
+        speedLimits: {
+          ways: [],
+          center: null,
+          radiusM: 0,
+          fetching: false,
+          lastFetchMs: 0
+        },
         wakeLock: null,
         wakeDesired: false,
         wakeBusy: false,
@@ -6683,13 +6780,16 @@
           el.gpsSummary.textContent = acc !== null ? `${lbl} ±${acc} m` : `${lbl} OK`;
           el.dAcc.textContent = acc !== null ? `±${acc} m (${lbl})` : lbl;
           const kmh = Math.round(g.smoothSpeedKmh || 0);
-          el.dSpdHdg.textContent = `${kmh} km/h · ${Math.round(getActiveHeading().deg)}°`;
+          const hdgDegNow = getActiveHeading().deg;
+          el.dSpdHdg.textContent = `${kmh} km/h · ${Math.round(hdgDegNow)}°`;
           el.speedVal.textContent = String(kmh);
+          checkSpeedLimitWarning({ lat: g.lat, lon: g.lon }, g.smoothSpeedKmh || 0, hdgDegNow);
           if (!state.destination) {
             el.turnDesc.textContent = state.mode === "compass" ? "Compass ready" : "Position locked";
             el.turnStreet.textContent = "Search a place, pick a POI, or long-press the map";
           }
         } else {
+          hideSpeedWarnBanner();
           el.dMgrsPos.textContent = "--";
           el.gpsCta.classList.toggle("hidden", state.ctaDismissed);
           el.gpsDot.className = "dot " + (g.status === "init" ? "warn" : "");
@@ -13878,6 +13978,209 @@
         }
       }
 
+      /* ===================== KIIRUSEÜLETUSE VISUAALNE HOIATUS (+15 KM/H, HELITU, AINULT PEIDETUD PANEELIGA) ===================== */
+
+      function parseOsmMaxspeedKmh(tags) {
+        if (!tags || typeof tags !== "object") return null;
+        const candidates = [tags.maxspeed, tags["zone:maxspeed"], tags["source:maxspeed"]];
+        for (let i = 0; i < candidates.length; i++) {
+          const raw = candidates[i];
+          if (!raw) continue;
+          const s = String(raw).trim().toLowerCase();
+          if (!s || s === "none" || s === "signals" || s === "variable" || s === "implicit") {
+            if (i === 0) return null; // eksplitsiitne maxspeed=none/signals/variable ei tohiks anda valehäiret
+            continue;
+          }
+          const mphMatch = s.match(/^(\d+(?:\.\d+)?)\s*mph$/);
+          if (mphMatch) {
+            const v = Math.round(parseFloat(mphMatch[1]) * 1.60934);
+            if (v >= 10 && v <= 140) return v;
+            continue;
+          }
+          const numMatch = s.match(/^(\d{2,3})(?:\s*km\/?h)?$/);
+          if (numMatch) {
+            const v = parseInt(numMatch[1], 10);
+            if (v >= 10 && v <= 140) return v;
+            continue;
+          }
+          const zoneNum = s.match(/(?:^|:|zone)(\d{2,3})$/);
+          if (zoneNum) {
+            const v = parseInt(zoneNum[1], 10);
+            if (v >= 10 && v <= 140) return v;
+            continue;
+          }
+          if (s.includes("living_street") || s === "walk") return 20;
+          if (s.includes("urban")) return 50;
+          if (s.includes("rural")) return 90;
+        }
+        return null;
+      }
+
+      async function fetchSpeedLimitRoads(force) {
+        if (!state.speedWarnEnabled || !state.statsPanelHidden) return;
+        if (!hasValidGps()) return;
+        const sl = state.speedLimits;
+        if (sl.fetching) return;
+
+        const pos = { lat: state.gps.lat, lon: state.gps.lon };
+        const now = Date.now();
+        if (!force && sl.center) {
+          const moved = distanceMeters(sl.center, pos);
+          if (moved < 1100) return;
+          if (now - sl.lastFetchMs < 12000) return;
+        } else if (!force && (now - sl.lastFetchMs < 10000)) {
+          return;
+        }
+
+        sl.fetching = true;
+        sl.lastFetchMs = now;
+        const halfSpanM = 2500;
+        const dLat = halfSpanM / 111320;
+        const dLon = halfSpanM / (111320 * Math.max(0.2, Math.cos(toRad(pos.lat))));
+        const s = (pos.lat - dLat).toFixed(4);
+        const n = (pos.lat + dLat).toFixed(4);
+        const w = (pos.lon - dLon).toFixed(4);
+        const e = (pos.lon + dLon).toFixed(4);
+
+        const query =
+          `[out:json][timeout:10];` +
+          `(` +
+          `way["highway"]["maxspeed"](${s},${w},${n},${e});` +
+          `way["highway"]["zone:maxspeed"](${s},${w},${n},${e});` +
+          `way["highway"]["source:maxspeed"](${s},${w},${n},${e});` +
+          `);` +
+          `out tags geom qt;`;
+
+        const data = await enqueueOverpass(query, "SpeedLimit-Overpass");
+        sl.fetching = false;
+        if (!data || !Array.isArray(data.elements)) return;
+
+        const ways = [];
+        for (let i = 0; i < data.elements.length; i++) {
+          const elem = data.elements[i];
+          if (!elem.geometry || elem.geometry.length < 2) continue;
+          const limitKmh = parseOsmMaxspeedKmh(elem.tags);
+          if (!limitKmh) continue;
+          const pts = [];
+          let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+          for (let j = 0; j < elem.geometry.length; j++) {
+            const c = toValidCoord(elem.geometry[j].lat, elem.geometry[j].lon);
+            if (!c) continue;
+            pts.push(c);
+            if (c.lat < minLat) minLat = c.lat;
+            if (c.lat > maxLat) maxLat = c.lat;
+            if (c.lon < minLon) minLon = c.lon;
+            if (c.lon > maxLon) maxLon = c.lon;
+          }
+          if (pts.length >= 2) {
+            ways.push({ limitKmh, bbox: [minLat, maxLat, minLon, maxLon], pts });
+          }
+        }
+        sl.ways = ways;
+        sl.center = pos;
+        sl.radiusM = halfSpanM;
+
+        if (hasValidGps() && state.speedWarnEnabled && state.statsPanelHidden) {
+          checkSpeedLimitWarning(
+            { lat: state.gps.lat, lon: state.gps.lon },
+            state.gps.smoothSpeedKmh || 0,
+            getActiveHeading().deg
+          );
+        }
+      }
+
+      function lookupCurrentSpeedLimitKmh(pos, headingDeg) {
+        const ways = state.speedLimits && state.speedLimits.ways;
+        if (!pos || !ways || !ways.length) return null;
+        const padLat = 0.00045;
+        const padLon = 0.0009;
+        const hasHdg = Number.isFinite(headingDeg);
+        let bestScore = Infinity;
+        let bestRawDist = Infinity;
+        let bestLimit = null;
+
+        for (let i = 0; i < ways.length; i++) {
+          const w = ways[i];
+          const b = w.bbox;
+          if (pos.lat < b[0] - padLat || pos.lat > b[1] + padLat || pos.lon < b[2] - padLon || pos.lon > b[3] + padLon) {
+            continue;
+          }
+          const pts = w.pts;
+          for (let j = 0; j < pts.length - 1; j++) {
+            const a = pts[j], c = pts[j + 1];
+            const dM = pointSegDistMeters(pos, a, c);
+            if (dM > 32) continue;
+            let penalty = 0;
+            if (hasHdg) {
+              const segBrg = bearingDegrees(a, c);
+              const diff = Math.abs(shortestAngleDelta(headingDeg, segBrg));
+              const alignDiff = Math.min(diff, 180 - diff); // mõlemasuunaline tee
+              penalty = (alignDiff / 90) * 18;
+            }
+            const score = dM + penalty;
+            if (score < bestScore) {
+              bestScore = score;
+              bestRawDist = dM;
+              bestLimit = w.limitKmh;
+            }
+          }
+        }
+        return bestRawDist <= 32 ? bestLimit : null;
+      }
+
+      function hideSpeedWarnBanner() {
+        state.speedWarnActive = false;
+        if (el.speedWarnBanner) el.speedWarnBanner.classList.remove("show");
+      }
+
+      function checkSpeedLimitWarning(pos, speedKmh, headingDeg) {
+        if (!state.speedWarnEnabled || !state.statsPanelHidden || !pos) {
+          hideSpeedWarnBanner();
+          return;
+        }
+        fetchSpeedLimitRoads(false);
+        const curKmh = Number.isFinite(speedKmh) ? speedKmh : 0;
+        const limitKmh = lookupCurrentSpeedLimitKmh(pos, headingDeg);
+        if (!Number.isFinite(limitKmh) || limitKmh <= 0) {
+          hideSpeedWarnBanner();
+          return;
+        }
+        // Käivita >= +15 km/h ületamisel, kustuta < +12 km/h (hüsterees vilkumise vastu); HELITU!
+        const shouldShow = state.speedWarnActive
+          ? (curKmh >= limitKmh + 12)
+          : (curKmh >= limitKmh + 15);
+        if (!shouldShow) {
+          hideSpeedWarnBanner();
+          return;
+        }
+        state.speedWarnActive = true;
+        if (el.speedWarnLimit) el.speedWarnLimit.textContent = String(limitKmh);
+        if (el.speedWarnCur) el.speedWarnCur.textContent = `${Math.round(curKmh)} km/h`;
+        if (el.speedWarnOver) el.speedWarnOver.textContent = `+${Math.max(1, Math.round(curKmh - limitKmh))}`;
+        if (el.speedWarnBanner) el.speedWarnBanner.classList.add("show");
+      }
+
+      function applySpeedWarnEnabled(enabled, saveToStorage) {
+        state.speedWarnEnabled = Boolean(enabled);
+        if (el.speedWarnBtn) {
+          el.speedWarnBtn.textContent = state.speedWarnEnabled ? "SPEED WARN: ON" : "SPEED WARN: OFF";
+          el.speedWarnBtn.classList.toggle("active", state.speedWarnEnabled);
+          el.speedWarnBtn.setAttribute("aria-pressed", state.speedWarnEnabled ? "true" : "false");
+        }
+        if (saveToStorage) {
+          try { localStorage.setItem("motonav_speed_warn", state.speedWarnEnabled ? "1" : "0"); } catch (_) {}
+        }
+        if (!state.speedWarnEnabled) {
+          hideSpeedWarnBanner();
+        } else if (state.statsPanelHidden && hasValidGps()) {
+          checkSpeedLimitWarning(
+            { lat: state.gps.lat, lon: state.gps.lon },
+            state.gps.smoothSpeedKmh || 0,
+            getActiveHeading().deg
+          );
+        }
+      }
+
       /* ===================== HÄÄLJUHTIMISKÄSKLUSED (1 KM + 300 M) ===================== */
 
       let cachedEnglishVoice = null;
@@ -14892,10 +15195,20 @@
 
       function setStatsPanelHidden(hidden, saveToStorage) {
         const isHidden = Boolean(hidden);
+        state.statsPanelHidden = isHidden;
         document.body.classList.toggle("stats-panel-hidden", isHidden);
         updateStatsPanelBtnLabel();
         if (saveToStorage) {
           try { localStorage.setItem("motonav_stats_panel_hidden", isHidden ? "1" : "0"); } catch (_) {}
+        }
+        if (!isHidden) {
+          hideSpeedWarnBanner();
+        } else if (state.speedWarnEnabled && hasValidGps()) {
+          checkSpeedLimitWarning(
+            { lat: state.gps.lat, lon: state.gps.lon },
+            state.gps.smoothSpeedKmh || 0,
+            getActiveHeading().deg
+          );
         }
         scheduleResizeCanvas();
       }
@@ -14951,6 +15264,16 @@
         el.statsPanelBtn.addEventListener("click", () => {
           const currentlyHidden = document.body.classList.contains("stats-panel-hidden");
           setStatsPanelHidden(!currentlyHidden, true);
+        });
+      }
+      if (el.speedWarnBtn) {
+        el.speedWarnBtn.addEventListener("click", () => {
+          applySpeedWarnEnabled(!state.speedWarnEnabled, true);
+          const msg = state.speedWarnEnabled
+            ? "Speed warning: ON (+15 km/h when panel hidden)"
+            : "Speed warning: OFF";
+          showToast(msg, 2200);
+          addLog(msg);
         });
       }
 
@@ -15252,6 +15575,7 @@
       let savedPrecipOn = false;
       let savedLsPanelHidden = true;
       let savedStatsPanelHidden = false;
+      let savedSpeedWarnEnabled = true;
       let savedThemeMode = "auto";
       let savedCoordSys = "mgrs";
       let savedGroupName = "";
@@ -15270,6 +15594,8 @@
         const storedLs = localStorage.getItem("motonav_ls_panel_hidden");
         if (storedLs !== null) savedLsPanelHidden = storedLs !== "0";
         savedStatsPanelHidden = localStorage.getItem("motonav_stats_panel_hidden") === "1";
+        const storedSpdWarn = localStorage.getItem("motonav_speed_warn");
+        if (storedSpdWarn !== null) savedSpeedWarnEnabled = storedSpdWarn !== "0";
         const storedTheme = localStorage.getItem("motonav_theme_mode");
         if (storedTheme === "night" || storedTheme === "day" || storedTheme === "auto") savedThemeMode = storedTheme;
         const storedCoordSys = localStorage.getItem("motonav_coord_sys");
@@ -15292,6 +15618,7 @@
       setSearchPanelOpen(savedSearchOpen, false);
       setMapControlsOpen(savedControlsOpen, false);
       setLandscapePanelHidden(savedLsPanelHidden, false);
+      applySpeedWarnEnabled(savedSpeedWarnEnabled, false);
       setStatsPanelHidden(savedStatsPanelHidden, false);
       restoreGpxAndRecorderFromStorage();
       restoreActiveRouteOffline();
