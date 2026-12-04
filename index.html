@@ -711,7 +711,7 @@
     .route-progress-track {
       position: relative;
       flex: 1;
-      width: 10px;
+      width: 14px;
       min-height: 24px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.16);
@@ -734,28 +734,28 @@
     }
     .route-progress-stop {
       position: absolute; left: 50%;
-      width: 9px; height: 9px; border-radius: 50%;
+      width: 12px; height: 12px; border-radius: 50%;
       transform: translate(-50%, 50%);
       background: var(--accent);
-      border: 1.5px solid var(--bg);
+      border: 2px solid var(--bg);
       z-index: 2;
     }
     .route-progress-stop.passed { background: var(--ok); }
     .route-progress-end {
       position: absolute; top: -1px; left: 50%;
-      width: 9px; height: 9px; border-radius: 50%;
+      width: 12px; height: 12px; border-radius: 50%;
       transform: translateX(-50%);
       background: var(--text);
-      border: 1.5px solid var(--bg);
-      opacity: 0.78;
+      border: 2px solid var(--bg);
+      opacity: 0.82;
       z-index: 1;
     }
     .route-progress-marker {
       position: absolute; left: 50%; bottom: 0%;
-      width: 16px; height: 16px; border-radius: 50%;
+      width: 20px; height: 20px; border-radius: 50%;
       transform: translate(-50%, 50%);
       background: #ffffff;
-      border: 2.5px solid var(--ok);
+      border: 3px solid var(--ok);
       box-shadow: 0 0 8px rgba(0, 230, 118, 0.8);
       transition: bottom 0.25s linear;
       z-index: 3;
@@ -766,8 +766,8 @@
       box-shadow: 0 0 6px rgba(0, 138, 62, 0.45);
     }
     .route-progress-start {
-      width: 7px; height: 7px; border-radius: 50%;
-      background: var(--ok); opacity: 0.75; flex-shrink: 0;
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--ok); opacity: 0.78; flex-shrink: 0;
     }
     .bottombar .stat-speed { grid-column: 1; grid-row: 1; }
     .bottombar .stat-rem { grid-column: 2; grid-row: 1; }
@@ -801,7 +801,7 @@
     @media (min-width: 680px) and (orientation: portrait) {
       .bottombar { gap: 8px; padding: 8px 10px; }
       .route-progress-wrap { width: 50px; padding: 8px 4px; }
-      .route-progress-track { width: 10px; }
+      .route-progress-track { width: 14px; }
       .route-progress-pct { font-size: 12px; }
       .stat { padding: 8px 6px; border-radius: 12px; }
       .stat-val { font-size: 42px; }
@@ -1445,25 +1445,15 @@
         border-top: none;
         border-left: 2px solid var(--border);
       }
-      .route-progress-wrap {
-        width: 38px;
-        padding: 6px 4px;
-      }
-      .route-progress-pct { font-size: 11px; }
-      .route-progress-track { width: 8px; }
-      .route-progress-stop,
-      .route-progress-end { width: 8px; height: 8px; }
-      .route-progress-marker { width: 14px; height: 14px; }
-      .route-progress-start { width: 6px; height: 6px; }
       body.landscape-panel-hidden .route-progress-wrap {
         top: 46px;
         right: 8px;
       }
       body.has-route-progress .precip-legend {
-        right: 52px;
+        right: 64px;
       }
       body.has-route-progress .curve-warn-banner {
-        right: 52px;
+        right: 64px;
       }
       .stat {
         flex: 1;
@@ -1553,7 +1543,7 @@
         right: 6px;
         top: 34px;
         bottom: 136px;
-        width: 34px;
+        width: 42px;
         padding: 5px 3px;
         gap: 4px;
         border-radius: 10px;
@@ -1564,11 +1554,14 @@
       }
       body.has-route-progress .precip-legend,
       body.has-route-progress .curve-warn-banner {
-        right: 46px;
+        right: 54px;
       }
-      .route-progress-track { width: 7px; }
-      .route-progress-marker { width: 12px; height: 12px; border-width: 2px; }
-      .route-progress-pct { font-size: 10px; }
+      .route-progress-track { width: 12px; }
+      .route-progress-stop,
+      .route-progress-end { width: 10px; height: 10px; }
+      .route-progress-marker { width: 17px; height: 17px; border-width: 2.5px; }
+      .route-progress-start { width: 8px; height: 8px; }
+      .route-progress-pct { font-size: 11px; }
       .stat { flex: 1; padding: 3px 4px; border-radius: 9px; justify-content: center; }
       .stat-val { font-size: clamp(24px, min(7vh, 3.6vw), 32px); letter-spacing: -0.6px; line-height: 1; }
       .stat-speed .stat-val { font-size: clamp(28px, min(7.8vh, 4.4vw), 38px); }
