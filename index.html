@@ -705,7 +705,8 @@
       top: calc(env(safe-area-inset-top, 0px) + 46px);
       right: calc(env(safe-area-inset-right, 0px) + 8px);
     }
-    body.has-route-progress .right-warn-stack {
+    body.has-route-progress .curve-warn-banner,
+    body.has-route-progress .speed-warn-banner {
       right: calc(env(safe-area-inset-right, 0px) + 64px);
     }
     body.has-route-progress .precip-legend {
@@ -1079,20 +1080,11 @@
       background: var(--accent); color: #000000; border-color: var(--accent);
     }
 
-    .right-warn-stack {
+    .curve-warn-banner {
       position: absolute;
       right: calc(env(safe-area-inset-right, 0px) + 10px);
       top: 46%;
       transform: translateY(-50%);
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 8px;
-      pointer-events: none;
-      z-index: 16;
-    }
-
-    .curve-warn-banner {
       display: none;
       flex-direction: column;
       align-items: center;
@@ -1105,6 +1097,7 @@
       color: #ffffff;
       box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
       pointer-events: none;
+      z-index: 16;
       text-align: center;
     }
     .curve-warn-banner.show { display: flex; }
@@ -1135,6 +1128,10 @@
     }
 
     .speed-warn-banner {
+      position: absolute;
+      right: calc(env(safe-area-inset-right, 0px) + 10px);
+      top: 46%;
+      transform: translateY(-50%);
       display: none;
       flex-direction: column;
       align-items: center;
@@ -1147,6 +1144,7 @@
       color: #ffffff;
       box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.28), 0 6px 22px rgba(0, 0, 0, 0.6);
       pointer-events: none;
+      z-index: 16;
       text-align: center;
     }
     .speed-warn-banner.show { display: flex; }
@@ -1525,7 +1523,8 @@
       body.has-route-progress .precip-legend {
         right: 64px;
       }
-      body.has-route-progress .right-warn-stack {
+      body.has-route-progress .curve-warn-banner,
+      body.has-route-progress .speed-warn-banner {
         right: 64px;
       }
       .stat {
@@ -1626,7 +1625,8 @@
         right: 6px;
       }
       body.has-route-progress .precip-legend,
-      body.has-route-progress .right-warn-stack {
+      body.has-route-progress .curve-warn-banner,
+      body.has-route-progress .speed-warn-banner {
         right: 54px;
       }
       .speed-warn-banner { min-width: 72px; padding: 6px 8px 5px; gap: 3px; }
@@ -1756,17 +1756,16 @@
           <div id="groupAlertActions" class="group-alert-actions"></div>
         </div>
 
-        <div class="right-warn-stack">
-          <div id="speedWarnBanner" class="speed-warn-banner" role="status" aria-live="polite">
-            <div id="speedWarnLimit" class="speed-warn-sign">--</div>
-            <div id="speedWarnCur" class="speed-warn-cur">--</div>
-            <div id="speedWarnOver" class="speed-warn-over">+15 km/h</div>
-          </div>
-          <div id="curveWarnBanner" class="curve-warn-banner" aria-live="polite">
-            <div id="curveWarnIcon" class="curve-warn-icon"></div>
-            <div id="curveWarnDist" class="curve-warn-dist">--</div>
-            <div id="curveWarnLabel" class="curve-warn-label">CURVE</div>
-          </div>
+        <div id="speedWarnBanner" class="speed-warn-banner" role="status" aria-live="polite">
+          <div id="speedWarnLimit" class="speed-warn-sign">--</div>
+          <div id="speedWarnCur" class="speed-warn-cur">--</div>
+          <div id="speedWarnOver" class="speed-warn-over">+15 km/h</div>
+        </div>
+
+        <div id="curveWarnBanner" class="curve-warn-banner" aria-live="polite">
+          <div id="curveWarnIcon" class="curve-warn-icon"></div>
+          <div id="curveWarnDist" class="curve-warn-dist">--</div>
+          <div id="curveWarnLabel" class="curve-warn-label">CURVE</div>
         </div>
 
         <div id="gpsCta" class="gps-cta">
@@ -13883,9 +13882,17 @@
       }
 
       function hideCurveWarnBanner() {
+        const wasActive = Boolean(state.activeCurveWarn);
         state.activeCurveWarn = null;
         if (el.curveWarnBanner) {
           el.curveWarnBanner.classList.remove("show", "hairpin");
+        }
+        if (wasActive && state.speedWarnEnabled && state.statsPanelHidden && hasValidGps()) {
+          checkSpeedLimitWarning(
+            { lat: state.gps.lat, lon: state.gps.lon },
+            state.gps.smoothSpeedKmh || 0,
+            getActiveHeading().deg
+          );
         }
       }
 
@@ -13895,6 +13902,8 @@
           hideCurveWarnBanner();
           return;
         }
+        // Kurvihoiatus ja kiirusehoiatus ei ilmu kunagi koos — kurvihoiatus on eraldi ja eelisjärjekorras
+        hideSpeedWarnBanner();
         const key = `${curve.dir}:${curve.severity}`;
         if (!state.activeCurveWarn || state.activeCurveWarn.key !== key) {
           if (el.curveWarnIcon) el.curveWarnIcon.innerHTML = buildCurveWarnSvg(curve.dir, curve.severity);
@@ -14134,7 +14143,7 @@
       }
 
       function checkSpeedLimitWarning(pos, speedKmh, headingDeg) {
-        if (!state.speedWarnEnabled || !state.statsPanelHidden || !pos) {
+        if (!state.speedWarnEnabled || !state.statsPanelHidden || !pos || state.activeCurveWarn) {
           hideSpeedWarnBanner();
           return;
         }
