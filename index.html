@@ -9235,6 +9235,60 @@
         return false;
       }
 
+      function collectVisibleRouteScreenSegs(rotPts, cam, w, h, outSegs) {
+        if (!rotPts || rotPts.length < 2) return;
+        const pad = 48;
+        const maxRy = cam.maxRy;
+        const minRy = cam.minRy;
+        for (let i = 1; i < rotPts.length; i++) {
+          let x0 = rotPts[i - 1].rx, y0 = rotPts[i - 1].ry;
+          let x1 = rotPts[i].rx, y1 = rotPts[i].ry;
+          if (cam.is3d) {
+            if ((y0 > maxRy && y1 > maxRy) || (y0 < minRy && y1 < minRy)) continue;
+            if (y0 > maxRy) {
+              const t = (maxRy - y0) / (y1 - y0);
+              x0 += (x1 - x0) * t; y0 = maxRy;
+            } else if (y1 > maxRy) {
+              const t = (maxRy - y0) / (y1 - y0);
+              x1 = x0 + (x1 - x0) * t; y1 = maxRy;
+            }
+            if (y0 < minRy) {
+              const t = (minRy - y0) / (y1 - y0);
+              x0 += (x1 - x0) * t; y0 = minRy;
+            } else if (y1 < minRy) {
+              const t = (minRy - y0) / (y1 - y0);
+              x1 = x0 + (x1 - x0) * t; y1 = minRy;
+            }
+          }
+          const p0 = cam.projectRot(x0, y0);
+          const p1 = cam.projectRot(x1, y1);
+          if (Math.max(p0.sx, p1.sx) < -pad || Math.min(p0.sx, p1.sx) > w + pad) continue;
+          if (Math.max(p0.sy, p1.sy) < -pad || Math.min(p0.sy, p1.sy) > h + pad) continue;
+          outSegs.push(p0.sx, p0.sy, p1.sx, p1.sy);
+        }
+      }
+
+      function isPointNearScreenSegs(px, py, segs, maxDistPx) {
+        if (!segs || segs.length < 4) return false;
+        const maxD2 = maxDistPx * maxDistPx;
+        for (let i = 0; i < segs.length; i += 4) {
+          const ax = segs[i], ay = segs[i + 1];
+          const bx = segs[i + 2], by = segs[i + 3];
+          const abx = bx - ax, aby = by - ay;
+          const abLen2 = abx * abx + aby * aby;
+          let t = 0;
+          if (abLen2 > 1e-6) {
+            t = ((px - ax) * abx + (py - ay) * aby) / abLen2;
+            if (t < 0) t = 0;
+            else if (t > 1) t = 1;
+          }
+          const dx = px - (ax + abx * t);
+          const dy = py - (ay + aby * t);
+          if (dx * dx + dy * dy <= maxD2) return true;
+        }
+        return false;
+      }
+
       function drawRadar() {
         const w = state.canvasW, h = state.canvasH;
         if (w <= 0 || h <= 0) return;
@@ -10229,6 +10283,8 @@
           }
 
           // C) AKTIIVNE MARSRUUT (2D JA 3D PERSPEKTIIV-LAIUSEGA; KOMPASSIVAATES PÕHITEE + PÖÖRDEPUNKTIDE HARUTEED)
+          const activeRouteScreenSegs = [];
+          const needRouteLabelExclusion = Boolean(graphicLabelTiles && graphicLabelTiles.length > 0);
           if (state.route && state.route.coords.length > 1) {
             const coords = state.route.coords;
             const drawProj = state.liveRiderProj || state.riderProj;
@@ -10267,6 +10323,9 @@
               const passedPts = [];
               for (let i = 0; i <= splitSegIdx; i++) passedPts.push(toRotXY(coords[i]));
               passedPts.push(rotSplit);
+              if (needRouteLabelExclusion) {
+                collectVisibleRouteScreenSegs(passedPts, cam, w, h, activeRouteScreenSegs);
+              }
               if (isMinimalCompass) {
                 drawRoutePolyline(ctx, passedPts, pal.bg, routePassedW + 2.5, [], cam, routePassedMin3d + 2.5, routePassedMax3d + 2.5);
               }
@@ -10275,6 +10334,9 @@
 
             const aheadPts = [rotSplit];
             for (let i = splitSegIdx + 1; i < coords.length; i++) aheadPts.push(toRotXY(coords[i]));
+            if (needRouteLabelExclusion) {
+              collectVisibleRouteScreenSegs(aheadPts, cam, w, h, activeRouteScreenSegs);
+            }
             drawRoutePolyline(ctx, aheadPts, pal.bg, routeAheadCasingW, [], cam, routeAheadCasingMin3d, routeAheadCasingMax3d);
             drawRoutePolyline(ctx, aheadPts, pal.route, routeAheadW, [], cam, routeAheadMin3d, routeAheadMax3d);
             if (state.radarRadiusM <= 450) {
@@ -10313,7 +10375,7 @@
             drawRoutePolyline(ctx, [rStart, rEnd], pal.route, 3.5, [8, 7], cam);
           }
 
-          // C2) GRAAFILISE KIHI ASULA- (HORISONTAALSED) JA TÄNAVANIMED (PARALLEELSELT TÄNAVA JA MARSRUUDI PEAL)
+          // C2) GRAAFILISE KIHI ASULA- (HORISONTAALSED) JA TÄNAVANIMED (KÕRVALTEED; PÕHIMARSRUUT JA KOLMNURGA ALA JÄÄVAD PUHTAKS)
           if (graphicLabelTiles && graphicLabelTiles.length > 0) {
             const candidates = [];
             const showMinorNames = state.radarRadiusM <= 1100;
@@ -10321,6 +10383,18 @@
             const minPlacePrio = state.radarRadiusM > 25000 ? 3 : (state.radarRadiusM > 6000 ? 2 : 1);
             const minLblY = cam.is3d ? Math.max(cam.horizonY + 46, h * 0.18) : 44;
             const minStreetLblY = cam.is3d ? Math.max(cam.horizonY + 58, h * 0.28) : 44;
+
+            // Hoia sõitja kolmnurga ümbrus tänavanimedest puhas, et ükski silt ei jääks noole alla kinni
+            let riderExcludeShape = null;
+            if (state.followGps) {
+              riderExcludeShape = { sx: cx, sy: cy, reach: 36, discs: [{ x: cx, y: cy, r: 36 }] };
+            } else if (hasValidGps()) {
+              const rRider = toRotXY(state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon });
+              if (!cam.is3d || (rRider.ry <= cam.maxRy && rRider.ry >= cam.minRy)) {
+                const rp = cam.projectRot(rRider.rx, rRider.ry);
+                riderExcludeShape = { sx: rp.sx, sy: rp.sy, reach: 34, discs: [{ x: rp.sx, y: rp.sy, r: 34 }] };
+              }
+            }
 
             for (let ti = 0; ti < graphicLabelTiles.length; ti++) {
               const dt = graphicLabelTiles[ti];
@@ -10409,9 +10483,21 @@
                 const xB = c.sx + ex, yB = c.sy + ey;
                 if (xA < 10 || xA > w - 10 || xB < 10 || xB > w - 10) continue;
                 if (yA < minStreetLblY - 8 || yA > h - 10 || yB < minStreetLblY - 8 || yB > h - 10) continue;
+
+                // Peida tänavanimed, mis jäävad aktiivse põhimarsruudi joone peale/alla
+                if (activeRouteScreenSegs.length > 0) {
+                  if (
+                    isPointNearScreenSegs(c.sx, c.sy, activeRouteScreenSegs, 18) ||
+                    isPointNearScreenSegs(c.sx - ex * 0.45, c.sy - ey * 0.45, activeRouteScreenSegs, 16) ||
+                    isPointNearScreenSegs(c.sx + ex * 0.45, c.sy + ey * 0.45, activeRouteScreenSegs, 16)
+                  ) {
+                    continue;
+                  }
+                }
               }
 
               const shape = buildLabelCollisionShape(c.sx, c.sy, halfW, halfH, angle);
+              if (!c.isPlace && riderExcludeShape && labelShapesCollide(shape, riderExcludeShape)) continue;
               let overlaps = false;
               for (let j = 0; j < placedShapes.length; j++) {
                 if (labelShapesCollide(shape, placedShapes[j])) {
