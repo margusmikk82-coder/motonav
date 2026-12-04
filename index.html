@@ -12988,6 +12988,11 @@
       let navAudioReleaseTimer = null;
       let navAudioFocusUntilMs = 0;
       let navAudioMasterBus = null;
+      let navDuckWavUrl = null;
+      let navDuckAudioEl = null;
+      let navDuckCarrierWanted = false;
+      let navDuckAudioUnlocked = false;
+      let navDuckUnlockPending = false;
 
       function setNavAudioSessionType(mode) {
         try {
@@ -12997,6 +13002,123 @@
             }
           }
         } catch (_) {}
+      }
+
+      function buildNavDuckWavUrl() {
+        if (navDuckWavUrl) return navDuckWavUrl;
+        try {
+          // 4,4 s (< 5 s piir!) mono 16-bit PCM WAV:
+          // - Android Chrome klassifitseerib < 5 s mitte-tsüklilise <audio> transient-heliks (AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK),
+          //   mis summutab taustamuusika (~20%) ilma Spotifyd peatamata ja lukustuskuva teavitust loomata.
+          // - 19 Hz infraheli (-45,7 dBFS) on üle Chromiumi -50 dBFS vaikusepiiri, kuid kõlaris/kiivrikomis täiesti kuuldamatu.
+          const sampleRate = 8000;
+          const durationSec = 4.4;
+          const numSamples = Math.round(sampleRate * durationSec);
+          const dataSize = numSamples * 2;
+          const buf = new ArrayBuffer(44 + dataSize);
+          const view = new DataView(buf);
+          const writeStr = (off, str) => {
+            for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+          };
+          writeStr(0, "RIFF");
+          view.setUint32(4, 36 + dataSize, true);
+          writeStr(8, "WAVE");
+          writeStr(12, "fmt ");
+          view.setUint32(16, 16, true);
+          view.setUint16(20, 1, true);
+          view.setUint16(22, 1, true);
+          view.setUint32(24, sampleRate, true);
+          view.setUint32(28, sampleRate * 2, true);
+          view.setUint16(32, 2, true);
+          view.setUint16(34, 16, true);
+          writeStr(36, "data");
+          view.setUint32(40, dataSize, true);
+
+          const fadeSamples = Math.round(sampleRate * 0.025);
+          const twoPiFreq = 2 * Math.PI * 19 / sampleRate;
+          const amp = 240;
+          for (let i = 0; i < numSamples; i++) {
+            let env = 1;
+            if (i < fadeSamples) {
+              env = 0.5 * (1 - Math.cos(Math.PI * i / fadeSamples));
+            } else if (i >= numSamples - fadeSamples) {
+              env = 0.5 * (1 - Math.cos(Math.PI * (numSamples - 1 - i) / fadeSamples));
+            }
+            const s = Math.round(Math.sin(twoPiFreq * i) * amp * env);
+            view.setInt16(44 + i * 2, s, true);
+          }
+          const blob = new Blob([buf], { type: "audio/wav" });
+          navDuckWavUrl = URL.createObjectURL(blob);
+          return navDuckWavUrl;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function getNavDuckAudioEl() {
+        if (navDuckAudioEl) return navDuckAudioEl;
+        if (typeof Audio === "undefined") return null;
+        const url = buildNavDuckWavUrl();
+        if (!url) return null;
+        try {
+          const a = new Audio(url);
+          a.preload = "auto";
+          a.loop = false;
+          a.playsInline = true;
+          try { a.setAttribute("playsinline", ""); } catch (_) {}
+          a.volume = 1.0;
+          a.muted = false;
+          a.addEventListener("ended", () => {
+            if (!navDuckCarrierWanted) return;
+            const synthBusy = typeof window !== "undefined" && "speechSynthesis" in window &&
+              Boolean(window.speechSynthesis.speaking || window.speechSynthesis.pending);
+            if (voiceIsSpeaking || synthBusy || Date.now() < navAudioFocusUntilMs) {
+              try {
+                a.currentTime = 0;
+                const p = a.play();
+                if (p && typeof p.catch === "function") p.catch(() => {});
+              } catch (_) {}
+            }
+          });
+          navDuckAudioEl = a;
+          return a;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function startNavDuckCarrier() {
+        navDuckCarrierWanted = true;
+        setNavAudioSessionType("transient");
+        const a = getNavDuckAudioEl();
+        if (!a) return;
+        try {
+          a.muted = false;
+          a.volume = 1.0;
+          if (a.paused || a.ended) {
+            try { a.currentTime = 0; } catch (_) {}
+            const p = a.play();
+            if (p && typeof p.then === "function") {
+              p.then(() => {
+                navDuckAudioUnlocked = true;
+                if (!navDuckCarrierWanted) {
+                  try { a.pause(); a.currentTime = 0; } catch (_) {}
+                }
+              }).catch(() => {});
+            }
+          }
+        } catch (_) {}
+      }
+
+      function stopNavDuckCarrier() {
+        navDuckCarrierWanted = false;
+        if (navDuckAudioEl) {
+          try {
+            if (!navDuckAudioEl.paused) navDuckAudioEl.pause();
+            navDuckAudioEl.currentTime = 0;
+            navDuckAudioEl.muted = false;
+          } catch (_) {}
+        }
       }
 
       function getSharedAudioCtx(keepSilent) {
@@ -13050,36 +13172,42 @@
           navAudioReleaseTimer = null;
         }
         const nowMs = Date.now();
-        const waitMs = Math.max(minDelayMs || 0, (navAudioFocusUntilMs - nowMs) + 320);
+        const remainFocus = navAudioFocusUntilMs > nowMs ? (navAudioFocusUntilMs - nowMs + 220) : 0;
+        const waitMs = Math.max(minDelayMs || 0, remainFocus);
         navAudioReleaseTimer = setTimeout(() => {
           navAudioReleaseTimer = null;
           const synthBusy = typeof window !== "undefined" && "speechSynthesis" in window &&
             Boolean(window.speechSynthesis.speaking || window.speechSynthesis.pending);
           if (voiceIsSpeaking || Boolean(voiceSpeakTimer) || Boolean(railVoiceTimer) || synthBusy || Date.now() < navAudioFocusUntilMs) {
-            scheduleNavAudioRelease(350);
+            scheduleNavAudioRelease(260);
             return;
           }
-          // Vabasta ajutine audiofookus ja peata AudioContext, et telefoni muusika taastuks täistugevusele
+          // Vabasta ajutine audiofookus (<audio> kandja + AudioContext + audioSession), et muusika taastuks täistugevusele
+          stopNavDuckCarrier();
           if (state.audioCtx && state.audioCtx.state === "running") {
             state.audioCtx.suspend().catch(() => {});
           }
           setNavAudioSessionType("ambient");
-        }, Math.max(120, waitMs));
+        }, Math.max(100, waitMs));
       }
 
-      function acquireNavAudioFocus(holdMs) {
-        // 'transient' palub OS-il (nt iOS Safari 17+ / PWA) teise äpi muusika (Spotify jt) selleks ajaks vaiksemaks keerata (duckOthers)
+      function acquireNavAudioFocus(holdMs, withDuckCarrier) {
+        // 'transient' + <5 s <audio> kandja sunnib nii Androidi (AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        // kui iOS Safari (AVAudioSession duckOthers) taustamuusika selleks hetkeks vaiksemaks keerama
         setNavAudioSessionType("transient");
         navAudioFocusUntilMs = Math.max(navAudioFocusUntilMs, Date.now() + Math.max(250, holdMs || 500));
+        if (withDuckCarrier !== false) {
+          startNavDuckCarrier();
+        }
         const ctx = getSharedAudioCtx(false);
-        scheduleNavAudioRelease(320);
+        scheduleNavAudioRelease(220);
         return ctx;
       }
 
       function playTurnChime() {
         if (!state.soundOn) return;
         try {
-          const ctx = acquireNavAudioFocus(420);
+          const ctx = acquireNavAudioFocus(420, true);
           if (!ctx) return;
           const out = getNavAudioOutput(ctx);
           const now = ctx.currentTime + 0.015;
@@ -13097,7 +13225,7 @@
       function playShortConfirmBeep() {
         if (!state.soundOn) return;
         try {
-          const ctx = acquireNavAudioFocus(220);
+          const ctx = acquireNavAudioFocus(220, false);
           if (!ctx) return;
           const out = getNavAudioOutput(ctx);
           const now = ctx.currentTime + 0.015;
@@ -13588,18 +13716,57 @@
       }
 
       function unlockVoiceAudio() {
-        if (state.voiceUnlocked) return;
-        state.voiceUnlocked = true;
-        // Ava AudioContext vaikses 'ambient' režiimis ja peata kohe, et see ei katkestaks taustamuusikat
-        setNavAudioSessionType("ambient");
-        const ctx = getSharedAudioCtx(false);
-        if (ctx) {
-          scheduleNavAudioRelease(150);
+        if (!state.voiceUnlocked) {
+          state.voiceUnlocked = true;
+          // Ava AudioContext vaikses 'ambient' režiimis ja peata kohe, et see ei katkestaks taustamuusikat
+          if (!navDuckCarrierWanted) setNavAudioSessionType("ambient");
+          const ctx = getSharedAudioCtx(true);
+          if (ctx && !navDuckCarrierWanted) {
+            if (ctx.state === "suspended") ctx.resume().catch(() => {});
+            scheduleNavAudioRelease(150);
+          }
+          if (typeof window !== "undefined" && "speechSynthesis" in window) {
+            try {
+              pickEnglishVoice();
+            } catch (_) {}
+          }
         }
-        if (typeof window !== "undefined" && "speechSynthesis" in window) {
-          try {
-            pickEnglishVoice();
-          } catch (_) {}
+        // Ava ka <audio> sumbumiskandja vaikselt (muted), et hilisemad automaatsed pöördejuhised
+        // saaksid mobiilis taustamuusikat summutada ilma autoplay piiranguta ja hetkel muusikat häirimata
+        if (!navDuckAudioUnlocked && !navDuckUnlockPending && !navDuckCarrierWanted) {
+          const a = getNavDuckAudioEl();
+          if (a) {
+            navDuckUnlockPending = true;
+            try {
+              a.muted = true;
+              const p = a.play();
+              if (p && typeof p.then === "function") {
+                p.then(() => {
+                  navDuckUnlockPending = false;
+                  navDuckAudioUnlocked = true;
+                  if (!navDuckCarrierWanted) {
+                    try { a.pause(); a.currentTime = 0; a.muted = false; } catch (_) {}
+                  } else {
+                    a.muted = false;
+                  }
+                  if (typeof detachVoiceUnlockListeners === "function") detachVoiceUnlockListeners();
+                }).catch(() => {
+                  navDuckUnlockPending = false;
+                  try { a.muted = false; } catch (_) {}
+                });
+              } else {
+                navDuckUnlockPending = false;
+                navDuckAudioUnlocked = true;
+                if (!navDuckCarrierWanted) {
+                  try { a.pause(); a.currentTime = 0; a.muted = false; } catch (_) {}
+                }
+                if (typeof detachVoiceUnlockListeners === "function") detachVoiceUnlockListeners();
+              }
+            } catch (_) {
+              navDuckUnlockPending = false;
+              try { a.muted = false; } catch (_) {}
+            }
+          }
         }
       }
 
@@ -13627,7 +13794,8 @@
           try { window.speechSynthesis.cancel(); } catch (_) {}
         }
         navAudioFocusUntilMs = 0;
-        scheduleNavAudioRelease(150);
+        stopNavDuckCarrier();
+        scheduleNavAudioRelease(100);
       }
 
       function isVoiceWorthyStep(step) {
@@ -13719,24 +13887,26 @@
         voiceLastSpokenAtMs = nowMs;
         addLog(`Voice: ${text}`);
         const estSpeechMs = Math.max(1800, Math.min(7500, text.length * 85 + 900));
-        acquireNavAudioFocus((withChime ? 300 : 0) + estSpeechMs);
+        acquireNavAudioFocus((withChime ? 320 : 180) + estSpeechMs, true);
         if (withChime) playTurnChime();
         if (typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
           return;
         }
         voiceIsSpeaking = true;
         clearVoiceTimers();
-        const delayMs = withChime ? 260 : (wasCancelled ? 90 : 0);
+        // Lühike eelpaus (160–280 ms) laseb OS-il taustamuusika enne esimest sõna sujuvalt vaiksemaks summutada
+        const delayMs = withChime ? 280 : (wasCancelled ? 180 : 160);
         const startUtterance = () => {
           voiceSpeakTimer = null;
           if (!state.soundOn) {
             voiceIsSpeaking = false;
             navAudioFocusUntilMs = 0;
-            scheduleNavAudioRelease(150);
+            stopNavDuckCarrier();
+            scheduleNavAudioRelease(100);
             return;
           }
           try {
-            setNavAudioSessionType("transient");
+            startNavDuckCarrier();
             const u = new SpeechSynthesisUtterance(text);
             const enVoice = pickEnglishVoice();
             u.lang = (enVoice && enVoice.lang) ? enVoice.lang : "en-US";
@@ -13763,12 +13933,17 @@
                   }
                 }, 260);
               } else {
-                // Kõne lõppes — vabasta audiofookus kohe, et muusika saaks täistugevusele tagasi
+                // Kõne lõppes — vabasta audiofookus ja sumbumiskandja, et muusika taastuks täistugevusele
                 navAudioFocusUntilMs = 0;
-                scheduleNavAudioRelease(260);
+                scheduleNavAudioRelease(180);
               }
             };
 
+            u.onstart = () => {
+              if (activeVoiceUtterance === u && state.soundOn) {
+                startNavDuckCarrier();
+              }
+            };
             u.onend = finish;
             u.onerror = finish;
             activeVoiceUtterance = u;
@@ -13779,7 +13954,8 @@
             activeVoiceUtterance = null;
             voiceIsSpeaking = false;
             navAudioFocusUntilMs = 0;
-            scheduleNavAudioRelease(200);
+            stopNavDuckCarrier();
+            scheduleNavAudioRelease(120);
           }
         };
 
@@ -14407,7 +14583,14 @@
           stopVoiceSpeech();
         }
       });
-      window.addEventListener("pointerdown", unlockVoiceAudio, { once: true, passive: true });
+      function detachVoiceUnlockListeners() {
+        window.removeEventListener("touchstart", unlockVoiceAudio);
+        window.removeEventListener("pointerdown", unlockVoiceAudio);
+        window.removeEventListener("click", unlockVoiceAudio);
+      }
+      window.addEventListener("touchstart", unlockVoiceAudio, { passive: true });
+      window.addEventListener("pointerdown", unlockVoiceAudio, { passive: true });
+      window.addEventListener("click", unlockVoiceAudio, { passive: true });
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         try {
           pickEnglishVoice();
