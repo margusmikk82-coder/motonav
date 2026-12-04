@@ -5038,9 +5038,13 @@
       }
 
       function mvtRoadTier(cls) {
-        if (cls === "motorway" || cls === "trunk" || cls === "primary") return 4;
-        if (cls === "secondary" || cls === "tertiary") return 3;
-        if (cls === "minor") return 2;
+        if (!cls) return -1;
+        if (cls === "motorway" || cls === "trunk" || cls === "primary" ||
+            cls === "motorway_link" || cls === "trunk_link" || cls === "primary_link") return 4;
+        if (cls === "secondary" || cls === "tertiary" ||
+            cls === "secondary_link" || cls === "tertiary_link") return 3;
+        if (cls === "minor" || cls === "unclassified" || cls === "residential" ||
+            cls === "living_street" || cls === "busway") return 2;
         if (cls === "service") return 1;
         if (cls === "track" || cls === "path") return 0;
         return -1;
@@ -8339,6 +8343,13 @@
             const t = (maxRy - y0) / (y1 - y0);
             x1 = x0 + (x1 - x0) * t; y1 = maxRy;
           }
+          if (y0 < minRy) {
+            const t = (minRy - y0) / (y1 - y0);
+            x0 += (x1 - x0) * t; y0 = minRy;
+          } else if (y1 < minRy) {
+            const t = (minRy - y0) / (y1 - y0);
+            x1 = x0 + (x1 - x0) * t; y1 = minRy;
+          }
           const p0 = cam.projectRot(x0, y0);
           const p1 = cam.projectRot(x1, y1);
           const kMid = (p0.k + p1.k) * 0.5;
@@ -8469,6 +8480,23 @@
 
         if (bestDSq > connectU * connectU) return null;
 
+        // Säilita suletud ringristmiku ring tervikuna, et alguspunkt/lõpp-punkt ei lõikaks ringi katki
+        const isClosedLoop = numPts >= 4 &&
+          Math.hypot(pts[0] - pts[(numPts - 1) * 2], pts[1] - pts[(numPts - 1) * 2 + 1]) <= 6;
+        if (isClosedLoop) {
+          let perim = 0;
+          for (let i = 0; i < numPts - 1; i++) {
+            perim += Math.hypot(pts[i * 2 + 2] - pts[i * 2], pts[i * 2 + 3] - pts[i * 2 + 1]);
+          }
+          if (perim <= branchU * 4.5) {
+            const loopOut = [];
+            for (let i = 0; i < numPts; i++) {
+              loopOut.push({ x: pts[i * 2], y: pts[i * 2 + 1] });
+            }
+            return loopOut;
+          }
+        }
+
         const back = [];
         let curX = bestPx, curY = bestPy, rem = branchU;
         for (let i = bestSeg; i >= 0 && rem > 0.5; i--) {
@@ -8510,27 +8538,67 @@
         return out.length >= 2 ? out : null;
       }
 
-      function getCompassTurnBranches(step) {
-        const isRoundabout = step.type === "roundabout" || step.type === "rotary" || step.type === "roundabout turn";
-        const connectM = isRoundabout ? 45 : 24;
-        const branchM = isRoundabout ? 95 : 80;
+      function computeCompassStepAnchor(step, stepIdx, isRoundabout) {
+        if (step._anchorPos) return step._anchorPos;
+        let anchor = { lat: step.lat, lon: step.lon };
+        if (isRoundabout && state.route && Array.isArray(state.route.coords) && Number.isFinite(step.geomIdx)) {
+          const coords = state.route.coords;
+          const steps = state.route.steps || [];
+          const nextStep = (Number.isFinite(stepIdx) && stepIdx + 1 < steps.length) ? steps[stepIdx + 1] : null;
+          const maxEndIdx = (nextStep && Number.isFinite(nextStep.geomIdx) && nextStep.geomIdx > step.geomIdx)
+            ? Math.min(coords.length - 1, nextStep.geomIdx)
+            : Math.min(coords.length - 1, step.geomIdx + 40);
+          let minLat = step.lat, maxLat = step.lat, minLon = step.lon, maxLon = step.lon;
+          let walkM = 0;
+          let prev = coords[Math.max(0, Math.min(coords.length - 1, step.geomIdx))];
+          for (let i = Math.max(0, step.geomIdx); i <= maxEndIdx; i++) {
+            const p = coords[i];
+            if (!p) continue;
+            walkM += distanceMeters(prev, p);
+            prev = p;
+            if (walkM > 190) break;
+            if (p.lat < minLat) minLat = p.lat;
+            if (p.lat > maxLat) maxLat = p.lat;
+            if (p.lon < minLon) minLon = p.lon;
+            if (p.lon > maxLon) maxLon = p.lon;
+          }
+          const spanM = distanceMeters({ lat: minLat, lon: minLon }, { lat: maxLat, lon: maxLon });
+          if (spanM >= 10 && spanM <= 185) {
+            anchor = { lat: (minLat + maxLat) * 0.5, lon: (minLon + maxLon) * 0.5 };
+          }
+        }
+        step._anchorPos = anchor;
+        return anchor;
+      }
+
+      function getCompassTurnBranches(step, stepIdx) {
+        const t = step.type || "";
+        const isRoundabout = t === "roundabout" || t === "rotary" || t === "roundabout turn" ||
+          t === "exit roundabout" || t === "exit rotary";
+        const connectM = isRoundabout ? 95 : 34;
+        const branchM = isRoundabout ? 140 : 95;
+        const maxBranches = isRoundabout ? 56 : 36;
+        const edgeFrac = isRoundabout ? 0.22 : 0.14;
+        const anchor = computeCompassStepAnchor(step, stepIdx, isRoundabout);
+
         const vz = 14;
-        const tPos = latLonToTileXY(step.lat, step.lon, vz);
+        const tPos = latLonToTileXY(anchor.lat, anchor.lon, vz);
         const tx0 = Math.floor(tPos.x);
         const ty0 = Math.floor(tPos.y);
         const fracX = tPos.x - tx0;
         const fracY = tPos.y - ty0;
 
         const dxs = [0];
-        if (fracX < 0.08) dxs.push(-1);
-        else if (fracX > 0.92) dxs.push(1);
+        if (fracX < edgeFrac) dxs.push(-1);
+        else if (fracX > 1 - edgeFrac) dxs.push(1);
         const dys = [0];
-        if (fracY < 0.08) dys.push(-1);
-        else if (fracY > 0.92) dys.push(1);
+        if (fracY < edgeFrac) dys.push(-1);
+        else if (fracY > 1 - edgeFrac) dys.push(1);
 
         const resolvedTiles = [];
         const keyParts = [];
-        let hasReadyTile = false;
+        let readyPrimaryCount = 0;
+        const totalPrimaryCount = dxs.length * dys.length;
 
         for (let xi = 0; xi < dxs.length; xi++) {
           for (let yi = 0; yi < dys.length; yi++) {
@@ -8540,57 +8608,64 @@
             if (entry && entry.ready && entry.data) {
               resolvedTiles.push({ z: vz, tx, ty, data: entry.data });
               keyParts.push(`${vz}/${tx}/${ty}:1`);
-              hasReadyTile = true;
+              readyPrimaryCount++;
             } else {
-              // Kui z=14 veel laeb, kasuta ajutiselt puhvris olevat z=13 või z=12 plaati
+              // Kui z=14 veel laeb, kasuta ajutiselt ainult z=13 plaati (mitte z=12, kust ringristmikud puuduvad)
               let usedParent = false;
-              for (let dz = 1; dz <= 2; dz++) {
-                const pz = vz - dz;
-                const sc = Math.pow(2, dz);
-                const ptx = Math.floor(tx / sc);
-                const pty = Math.floor(ty / sc);
-                const p = peekVectorTile(pz, ptx, pty);
-                if (p && p.ready && p.data) {
-                  const pKey = `${pz}/${ptx}/${pty}:1`;
-                  if (keyParts.indexOf(pKey) === -1) {
-                    resolvedTiles.push({ z: pz, tx: ptx, ty: pty, data: p.data });
-                    keyParts.push(pKey);
-                  }
-                  hasReadyTile = true;
-                  usedParent = true;
-                  break;
+              const pz = vz - 1;
+              const ptx = Math.floor(tx / 2);
+              const pty = Math.floor(ty / 2);
+              const p = peekVectorTile(pz, ptx, pty);
+              if (p && p.ready && p.data) {
+                const pKey = `${pz}/${ptx}/${pty}:1`;
+                if (keyParts.indexOf(pKey) === -1) {
+                  resolvedTiles.push({ z: pz, tx: ptx, ty: pty, data: p.data });
+                  keyParts.push(pKey);
                 }
+                usedParent = true;
               }
               if (!usedParent) keyParts.push(`${vz}/${tx}/${ty}:0`);
             }
           }
         }
 
+        const hasReadyTile = resolvedTiles.length > 0;
+        const quality = (readyPrimaryCount === totalPrimaryCount) ? 2 : (hasReadyTile ? 1 : 0);
         const cacheKey = keyParts.join("|");
-        if (step._branchCache && step._branchCache.key === cacheKey) {
-          return step._branchCache.branches;
+        if (step._branchCache) {
+          if (step._branchCache.key === cacheKey) {
+            return step._branchCache.branches;
+          }
+          // Ära kunagi alanda juba valmis z=14 haruteid osalise/varuvariandi peale — see välistab vilkumise
+          if (step._branchCache.quality > quality && step._branchCache.branches.length > 0) {
+            return step._branchCache.branches;
+          }
         }
 
         const branches = [];
+        const seenSegKeys = new Set();
+        let tier0Count = 0;
         if (hasReadyTile) {
-          const cosLat = Math.cos(toRad(step.lat));
-          for (let ti = 0; ti < resolvedTiles.length && branches.length < 24; ti++) {
-            const rt = resolvedTiles[ti];
-            const d = rt.data;
-            if (!d || !d.roads) continue;
-            const extent = d.extent || 4096;
-            const rtPos = rt.z === vz ? tPos : latLonToTileXY(step.lat, step.lon, rt.z);
-            const sx = (rtPos.x - rt.tx) * extent;
-            const sy = (rtPos.y - rt.ty) * extent;
-            const tileMeters = (40075016.68557849 * cosLat) / Math.pow(2, rt.z);
-            const mPerUnit = tileMeters / extent;
-            const connectU = connectM / mPerUnit;
-            const branchU = branchM / mPerUnit;
-
-            for (let tier = 0; tier < d.roads.length && branches.length < 24; tier++) {
+          const cosLat = Math.cos(toRad(anchor.lat));
+          // Esmalt kõrgemad teeklassid (4 -> 0), et jalgteed/hooviteed ei täidaks limiiti enne ringristmiku põhiringi!
+          for (let tier = 4; tier >= 0 && branches.length < maxBranches; tier--) {
+            for (let ti = 0; ti < resolvedTiles.length && branches.length < maxBranches; ti++) {
+              const rt = resolvedTiles[ti];
+              const d = rt.data;
+              if (!d || !d.roads) continue;
               const lines = d.roads[tier];
               if (!lines || !lines.length) continue;
-              for (let li = 0; li < lines.length && branches.length < 24; li++) {
+              const extent = d.extent || 4096;
+              const rtPos = rt.z === vz ? tPos : latLonToTileXY(anchor.lat, anchor.lon, rt.z);
+              const sx = (rtPos.x - rt.tx) * extent;
+              const sy = (rtPos.y - rt.ty) * extent;
+              const tileMeters = (40075016.68557849 * cosLat) / Math.pow(2, rt.z);
+              const mPerUnit = tileMeters / extent;
+              const connectU = connectM / mPerUnit;
+              const branchU = branchM / mPerUnit;
+
+              for (let li = 0; li < lines.length && branches.length < maxBranches; li++) {
+                if (tier === 0 && tier0Count >= 8) break;
                 const trimmed = trimPolylineAroundPoint(lines[li], sx, sy, connectU, branchU);
                 if (!trimmed) continue;
                 const coords = [];
@@ -8598,24 +8673,39 @@
                   const pt = tileXYToLatLon(rt.tx + trimmed[pi].x / extent, rt.ty + trimmed[pi].y / extent, rt.z);
                   coords.push(pt);
                 }
+                if (coords.length < 2) continue;
+                const c0 = coords[0], c1 = coords[coords.length - 1];
+                const kA = `${Math.round(c0.lat * 20000)},${Math.round(c0.lon * 20000)}`;
+                const kB = `${Math.round(c1.lat * 20000)},${Math.round(c1.lon * 20000)}`;
+                const dedupeKey = `${tier}|${coords.length}|${kA < kB ? kA + ":" + kB : kB + ":" + kA}`;
+                if (seenSegKeys.has(dedupeKey)) continue;
+                seenSegKeys.add(dedupeKey);
+                if (tier === 0) tier0Count++;
                 branches.push({ tier, coords });
               }
             }
           }
+          // Joonista madalamad klassid alla ja põhiteed/ringristmik peale
+          branches.sort((a, b) => a.tier - b.tier);
         }
 
-        // Kohene/offline varuvariant: OSRM ristmiku harusuunad, kui vektorplaat veel laeb või puudub
-        if (branches.length === 0 && Array.isArray(step.branchBearings) && step.branchBearings.length > 0) {
-          for (let bi = 0; bi < step.branchBearings.length; bi++) {
-            const endPt = offsetLatLonByBearing(step, step.branchBearings[bi], 75);
-            branches.push({
-              tier: 2,
-              coords: [{ lat: step.lat, lon: step.lon }, endPt]
-            });
+        // Kohene/offline varuvariant ainult siis, kui ühtki vektorharu pole veel olemas
+        if (branches.length === 0) {
+          if (step._branchCache && step._branchCache.branches.length > 0) {
+            return step._branchCache.branches;
+          }
+          if (Array.isArray(step.branchBearings) && step.branchBearings.length > 0) {
+            for (let bi = 0; bi < step.branchBearings.length; bi++) {
+              const endPt = offsetLatLonByBearing(step, step.branchBearings[bi], 75);
+              branches.push({
+                tier: 2,
+                coords: [{ lat: step.lat, lon: step.lon }, endPt]
+              });
+            }
           }
         }
 
-        step._branchCache = { key: cacheKey, branches };
+        step._branchCache = { key: cacheKey, quality, branches };
         return branches;
       }
 
@@ -8624,8 +8714,10 @@
         if (state.radarRadiusM > 8000) return [];
 
         const maxDistM = Math.max(500, state.radarRadiusM * 2.2);
-        const startIdx = Math.max(0, state.activeStepIdx - 1);
+        // Hoia kuni 4 hiljuti läbitud sammu nähtaval, et ringristmik ei kaoks ega vilguks läbimise hetkel
+        const startIdx = Math.max(0, state.activeStepIdx - 4);
         const visibleSteps = [];
+        let prefetchedAhead = 0;
 
         for (let i = startIdx; i < state.route.steps.length; i++) {
           const step = state.route.steps[i];
@@ -8633,6 +8725,11 @@
           const d = distanceMeters(center, step);
           if (d <= maxDistM) {
             visibleSteps.push({ step, idx: i, dist: d });
+          } else if (i >= state.activeStepIdx && d <= 3500 && prefetchedAhead < 6) {
+            // Eellaadi eesootavate ristmike/ringristmike z=14 plaadid enne kohalejõudmist
+            const tp = latLonToTileXY(step.lat, step.lon, 14);
+            getVectorTile(14, Math.floor(tp.x), Math.floor(tp.y));
+            prefetchedAhead++;
           }
         }
         visibleSteps.sort((a, b) => a.dist - b.dist);
@@ -8654,7 +8751,8 @@
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         for (let si = 0; si < visibleSteps.length; si++) {
-          const branches = getCompassTurnBranches(visibleSteps[si].step);
+          const item = visibleSteps[si];
+          const branches = getCompassTurnBranches(item.step, item.idx);
           for (let bi = 0; bi < branches.length; bi++) {
             const br = branches[bi];
             const st = branchStyles[Math.max(0, Math.min(4, br.tier || 0))];
