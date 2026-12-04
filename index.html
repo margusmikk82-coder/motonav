@@ -2620,6 +2620,7 @@
           items: [],
           center: null,
           radiusM: 0,
+          searchRadiusM: 10000,
           fetching: false,
           lastAttemptMs: 0,
           sourceNote: "",
@@ -4169,10 +4170,18 @@
 
       /* ===================== KAHEMOOTORILINE HUVIPUNKTIDE OTSING ===================== */
 
+      function getEffectivePoiRadiusM() {
+        const preferred = Number.isFinite(state.pois.searchRadiusM) && state.pois.searchRadiusM >= 1000
+          ? state.pois.searchRadiusM
+          : 10000;
+        // Hoia kasutaja valitud POI-raadius (nt 25 km) aktiivsena sõltumata Auto-Zoomist
+        return Math.max(1000, Math.min(100000, Math.round(Math.max(preferred, state.targetRadiusM))));
+      }
+
       function countPoisInCircle() {
         const center = getMapCenter();
         if (!center || !state.pois.items.length) return 0;
-        const r = Math.max(state.radarRadiusM, state.targetRadiusM);
+        const r = Math.max(state.radarRadiusM, getEffectivePoiRadiusM());
         let cnt = 0;
         for (let i = 0; i < state.pois.items.length; i++) {
           if (distanceMeters(center, state.pois.items[i]) <= r) cnt++;
@@ -4196,7 +4205,7 @@
 
       function updatePoiRadiusButtons() {
         const btns = el.poiRadiusRow.querySelectorAll(".radius-btn");
-        const cur = state.targetRadiusM;
+        const cur = getEffectivePoiRadiusM();
         btns.forEach((b) => {
           const r = parseInt(b.getAttribute("data-r"), 10);
           b.classList.toggle("active", Math.abs(cur - r) < r * 0.15);
@@ -4211,7 +4220,7 @@
         updatePoiRadiusButtons();
 
         const cat = getPoiCat(state.pois.activeCatId);
-        const curR = Math.round(state.targetRadiusM);
+        const curR = getEffectivePoiRadiusM();
         el.poiModalSub.textContent = cat
           ? `${cat.label} · radius ${formatDistance(curR)}${state.pois.sourceNote ? " (" + state.pois.sourceNote + ")" : ""}`
           : `Select a category and radius (current ${formatDistance(curR)}, up to 100 km).`;
@@ -4228,7 +4237,7 @@
 
         const visible = state.pois.items
           .map((p) => ({ poi: p, dist: distanceMeters(center, p) }))
-          .filter((x) => x.dist <= state.targetRadiusM)
+          .filter((x) => x.dist <= curR)
           .sort((a, b) => a.dist - b.dist);
 
         if (visible.length === 0) {
@@ -4398,11 +4407,12 @@
       }
 
       function mergePoiItems(existing, incoming, center, maxRadius) {
+        const keepRadius = Math.max(maxRadius * 1.15, 15000);
         const out = [];
-        const addOne = (item) => {
+        const addOne = (item, limitR) => {
           if (!item || !isCoordInEstonia(item.lat, item.lon)) return;
           const d = distanceMeters(center, item);
-          if (d > maxRadius) return;
+          if (d > limitR) return;
           for (let i = 0; i < out.length; i++) {
             if (isSamePoi(out[i], item)) {
               out[i] = pickBetterPoi(out[i], item);
@@ -4412,8 +4422,8 @@
           }
           out.push(Object.assign({}, item, { distM: d }));
         };
-        existing.forEach(addOne);
-        incoming.forEach(addOne);
+        existing.forEach((item) => addOne(item, keepRadius));
+        incoming.forEach((item) => addOne(item, maxRadius));
         out.sort((a, b) => a.distM - b.distM);
         return out;
       }
@@ -4761,7 +4771,7 @@
           return;
         }
 
-        const reqRadius = Math.max(1000, Math.min(100000, Math.round(state.targetRadiusM)));
+        const reqRadius = getEffectivePoiRadiusM();
 
         // Piirdume hetkel ainult Eesti piirkonnaga
         const eeBbox = getSearchBbox(center, reqRadius, true);
@@ -4775,7 +4785,7 @@
           updatePoiButtonLabel();
           renderPoiModalContent();
           state.needsRedraw = true;
-          showToast("POI coverage is currently limited to Estonia", 2800);
+          if (force) showToast("POI coverage is currently limited to Estonia", 2800);
           return;
         }
 
@@ -4793,7 +4803,7 @@
             (Date.now() - cached.ts) < POI_CACHE_TTL_MS &&
             cached.radiusM >= reqRadius &&
             cached.items.length > 0 &&
-            distanceMeters(cached.center, center) < Math.max(500, cached.radiusM * 0.35)
+            distanceMeters(cached.center, center) < Math.min(8000, Math.max(500, cached.radiusM * 0.35))
           ) {
             state.pois.reqSeq += 1;
             state.pois.items = cached.items;
@@ -4811,8 +4821,9 @@
 
         if (!force && state.pois.center && state.pois.radiusM >= reqRadius) {
           const moved = distanceMeters(state.pois.center, center);
+          const rollingStepM = Math.min(8000, Math.max(500, state.pois.radiusM * 0.35));
           const recentEmpty = state.pois.items.length === 0 && (Date.now() - state.pois.lastAttemptMs) < 15000;
-          if ((state.pois.items.length > 0 && moved < state.pois.radiusM * 0.35) || (recentEmpty && moved < Math.max(300, reqRadius * 0.25))) {
+          if ((state.pois.items.length > 0 && moved < rollingStepM) || (recentEmpty && moved < Math.max(300, reqRadius * 0.25))) {
             updatePoiButtonLabel();
             renderPoiModalContent();
             state.needsRedraw = true;
@@ -4831,7 +4842,7 @@
         if (verifiedSeed.length > 0) {
           state.pois.items = mergePoiItems(state.pois.items, verifiedSeed, center, reqRadius);
           state.pois.center = center;
-          state.pois.radiusM = Math.max(state.pois.radiusM, reqRadius);
+          state.pois.radiusM = reqRadius;
           state.pois.sourceNote = `${verifiedSeed.length} verified, checking open data...`;
           state.needsRedraw = true;
         }
@@ -4844,7 +4855,7 @@
           if (isCancelled() || !incoming || incoming.length === 0) return;
           state.pois.items = mergePoiItems(state.pois.items, incoming, center, reqRadius);
           state.pois.center = center;
-          state.pois.radiusM = Math.max(state.pois.radiusM, reqRadius);
+          state.pois.radiusM = reqRadius;
           if (noteLabel) state.pois.sourceNote = noteLabel;
           updatePoiButtonLabel();
           renderPoiModalContent();
@@ -4893,12 +4904,12 @@
         }
 
         state.pois.center = center;
-        state.pois.radiusM = Math.max(state.pois.radiusM, reqRadius);
+        state.pois.radiusM = reqRadius;
         state.pois.fetching = false;
         if (state.pois.items.length > 0) {
           poiCache.set(cat.id, {
             center,
-            radiusM: state.pois.radiusM,
+            radiusM: reqRadius,
             items: state.pois.items.slice(),
             ts: Date.now()
           });
@@ -4909,10 +4920,12 @@
         renderPoiModalContent();
         state.needsRedraw = true;
 
-        if (cnt > 0) {
-          showToast(`${cat.label}: ${cnt} in range`, 2400);
-        } else {
-          showToast(`${cat.label}: 0 found (${formatDistance(reqRadius)}) — increase radius`, 2800);
+        if (force) {
+          if (cnt > 0) {
+            showToast(`${cat.label}: ${cnt} in range`, 2400);
+          } else {
+            showToast(`${cat.label}: 0 found (${formatDistance(reqRadius)}) — increase radius`, 2800);
+          }
         }
       }
 
@@ -9000,7 +9013,9 @@
 
         const cosH = Math.cos(hdgRad);
         const sinH = Math.sin(hdgRad);
-        const maxDrawR = cam.is3d ? radiusPx * 1.45 : (radiusPx - 11);
+        const maxDrawR = cam.is3d
+          ? radiusPx * 2.4
+          : Math.max(radiusPx, Math.hypot(cam.w, cam.h) * 0.68);
         const minSy = cam.is3d ? Math.max(cam.horizonY + 26, cam.h * 0.12) : 14;
         const selectedPoiId = state.destination && state.destination.poiId;
 
@@ -9426,9 +9441,6 @@
 
         // TEEKONNA JA MINIMALISTLIKU KOMPASSI REŽIIM (2D JA 3D PERSPEKTIIV)
         const isMinimalCompass = state.mode === "compass";
-        if (isMinimalCompass) {
-          state.pois.rendered = [];
-        }
         const metrics = getCurrentMapMetrics();
         const { cx, cy, radiusPx, pxPerM } = metrics;
         const cam = createMapCamera(metrics);
@@ -10740,9 +10752,11 @@
           drawCompactCompassPointer(ctx, cam, radiusPx, toRad(brg - hdgDeg), pal, hasMainRoute);
         }
 
-        // H) HUVIPUNKTID RINGI SEES (AINULT TEEKONNA VAATES — KOMPASSIVAADE ON MINIMALISTLIK)
-        if (!isMinimalCompass && center && toMapXY) {
+        // H) AKTIIVSED HUVIPUNKTID KAARDIL (NII TEEKONNA KUI KOMPASSIVAATES)
+        if (center && toMapXY) {
           drawPoisInsideCircle(ctx, cam, radiusPx, hdgRad, toMapXY, pal);
+        } else {
+          state.pois.rendered = [];
         }
 
         // I) KESKPUNKT: GPS-JÄLGIMISEL SÕITJA NOOL, VABAS VAATES KESKRIST
@@ -10800,7 +10814,7 @@
           }
           return;
         }
-        if (state.mode !== "route" || !state.pois.rendered.length) return;
+        if (!state.pois.rendered.length) return;
         const rect = el.radarCanvas.getBoundingClientRect();
         const x = clientX - rect.left;
         const y = clientY - rect.top;
@@ -14349,8 +14363,11 @@
           state.pois.items = [];
           state.pois.radiusM = 0;
           state.pois.lastAttemptMs = 0;
-          if (state.targetRadiusM < 2000) {
-            setManualRadius(5000, true, true);
+          if (!Number.isFinite(state.pois.searchRadiusM) || state.pois.searchRadiusM < 2000) {
+            state.pois.searchRadiusM = 10000;
+          }
+          if (!state.route && state.targetRadiusM < 2000) {
+            setManualRadius(Math.min(state.pois.searchRadiusM, 5000), true, true);
           }
           fetchPois(true);
         });
@@ -14360,7 +14377,13 @@
       el.poiRadiusRow.querySelectorAll(".radius-btn").forEach((b) => {
         b.addEventListener("click", () => {
           const r = parseInt(b.getAttribute("data-r"), 10);
-          setManualRadius(r, true);
+          if (Number.isFinite(r) && r >= 1000) {
+            state.pois.searchRadiusM = r;
+          }
+          setManualRadius(r, true, true);
+          if (state.pois.activeCatId) {
+            fetchPois(r > state.pois.radiusM);
+          }
           renderPoiModalContent();
         });
       });
