@@ -553,7 +553,7 @@
     body.day .map-chip.accent { border-color: var(--accent); color: var(--accent); }
 
     .fab {
-      min-width: 50px; min-height: 46px; border-radius: 12px;
+      width: 50px; min-width: 50px; min-height: 46px; border-radius: 12px;
       border: 2px solid var(--border); background: var(--surface);
       color: var(--text); font-size: 20px; font-weight: 900; cursor: pointer;
     }
@@ -667,12 +667,12 @@
       right: 8px;
       top: 42px;
       bottom: 170px;
-      width: 38px;
+      width: 50px;
       display: none;
       flex-direction: column;
       align-items: center;
       gap: 6px;
-      padding: 6px 4px;
+      padding: 7px 4px;
       border-radius: 12px;
       border: 2px solid var(--border);
       background: rgba(18, 18, 18, 0.86);
@@ -698,20 +698,20 @@
       right: calc(env(safe-area-inset-right, 0px) + 8px);
     }
     body.has-route-progress .curve-warn-banner {
-      right: calc(env(safe-area-inset-right, 0px) + 52px);
+      right: calc(env(safe-area-inset-right, 0px) + 64px);
     }
     body.has-route-progress .precip-legend {
-      right: calc(env(safe-area-inset-right, 0px) + 52px);
+      right: calc(env(safe-area-inset-right, 0px) + 64px);
     }
     .route-progress-pct {
-      font-size: 11px; font-weight: 900; color: var(--ok);
+      font-size: 12px; font-weight: 900; color: var(--ok);
       font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0;
       line-height: 1; text-align: center;
     }
     .route-progress-track {
       position: relative;
       flex: 1;
-      width: 8px;
+      width: 10px;
       min-height: 24px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.16);
@@ -734,7 +734,7 @@
     }
     .route-progress-stop {
       position: absolute; left: 50%;
-      width: 8px; height: 8px; border-radius: 50%;
+      width: 9px; height: 9px; border-radius: 50%;
       transform: translate(-50%, 50%);
       background: var(--accent);
       border: 1.5px solid var(--bg);
@@ -743,7 +743,7 @@
     .route-progress-stop.passed { background: var(--ok); }
     .route-progress-end {
       position: absolute; top: -1px; left: 50%;
-      width: 8px; height: 8px; border-radius: 50%;
+      width: 9px; height: 9px; border-radius: 50%;
       transform: translateX(-50%);
       background: var(--text);
       border: 1.5px solid var(--bg);
@@ -752,7 +752,7 @@
     }
     .route-progress-marker {
       position: absolute; left: 50%; bottom: 0%;
-      width: 14px; height: 14px; border-radius: 50%;
+      width: 16px; height: 16px; border-radius: 50%;
       transform: translate(-50%, 50%);
       background: #ffffff;
       border: 2.5px solid var(--ok);
@@ -766,7 +766,7 @@
       box-shadow: 0 0 6px rgba(0, 138, 62, 0.45);
     }
     .route-progress-start {
-      width: 6px; height: 6px; border-radius: 50%;
+      width: 7px; height: 7px; border-radius: 50%;
       background: var(--ok); opacity: 0.75; flex-shrink: 0;
     }
     .bottombar .stat-speed { grid-column: 1; grid-row: 1; }
@@ -800,8 +800,8 @@
 
     @media (min-width: 680px) and (orientation: portrait) {
       .bottombar { gap: 8px; padding: 8px 10px; }
-      .route-progress-wrap { width: 42px; padding: 7px 4px; }
-      .route-progress-track { width: 9px; }
+      .route-progress-wrap { width: 50px; padding: 8px 4px; }
+      .route-progress-track { width: 10px; }
       .route-progress-pct { font-size: 12px; }
       .stat { padding: 8px 6px; border-radius: 12px; }
       .stat-val { font-size: 42px; }
@@ -1445,6 +1445,16 @@
         border-top: none;
         border-left: 2px solid var(--border);
       }
+      .route-progress-wrap {
+        width: 38px;
+        padding: 6px 4px;
+      }
+      .route-progress-pct { font-size: 11px; }
+      .route-progress-track { width: 8px; }
+      .route-progress-stop,
+      .route-progress-end { width: 8px; height: 8px; }
+      .route-progress-marker { width: 14px; height: 14px; }
+      .route-progress-start { width: 6px; height: 6px; }
       body.landscape-panel-hidden .route-progress-wrap {
         top: 46px;
         right: 8px;
@@ -1498,7 +1508,7 @@
       .stats-panel-btn { min-height: 42px; padding: 0 6px; border-radius: 10px; font-size: 14px; }
       .stats-panel-btn { padding: 0; font-size: 16px; }
       body.landscape-panel-hidden .poi-toast { bottom: 56px; }
-      .fab { min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
+      .fab { width: 42px; min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
       .fab.precip-fab { font-size: 10px; }
       .precip-legend { top: 34px; width: 142px; padding: 4px 6px; }
       body.landscape-panel-hidden .precip-legend { top: 38px; right: 6px; left: auto; width: 142px; padding: 4px 6px; }
