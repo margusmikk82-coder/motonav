@@ -5275,7 +5275,99 @@
         return out;
       }
 
-      async function fetchSinglePoiCategory(cat, center, reqRadius, inEstonia, force, bypassCache) {
+      async function fetchCombinedPoisFromOverpass(cats, center, reqRadius, shouldCancel) {
+        const bb = getSearchBbox(center, reqRadius, false);
+        if (!bb || !cats.length) return null;
+        const clauseSet = new Set();
+        const parts = [];
+        for (let ci = 0; ci < cats.length; ci++) {
+          const ovList = cats[ci].overpass || [];
+          for (let i = 0; i < ovList.length; i++) {
+            const f = ovList[i];
+            if (clauseSet.has(f)) continue;
+            clauseSet.add(f);
+            parts.push(`nw${f}(${bb.s},${bb.w},${bb.n},${bb.e});`);
+          }
+        }
+        if (!parts.length) return null;
+
+        const query = `[out:json][timeout:14];(${parts.join("")});out center qt 900;`;
+        const data = await enqueueOverpass(query, "POI-Overpass-Multi", shouldCancel);
+        if (!data || !Array.isArray(data.elements)) return null;
+
+        const byCat = {};
+        cats.forEach((c) => { byCat[c.id] = []; });
+
+        for (let i = 0; i < data.elements.length; i++) {
+          const elem = data.elements[i];
+          const rawLat = elem.lat !== undefined ? elem.lat : (elem.center && elem.center.lat);
+          const rawLon = elem.lon !== undefined ? elem.lon : (elem.center && elem.center.lon);
+          const c = toValidCoord(rawLat, rawLon);
+          if (!c) continue;
+          const d = distanceMeters(center, c);
+          if (d > reqRadius) continue;
+
+          const tags = elem.tags || {};
+          const tagVals = [tags.amenity, tags.shop, tags.tourism, tags.leisure]
+            .filter(Boolean)
+            .map((v) => String(v).toLowerCase());
+          if (!tagVals.length) continue;
+
+          const ovStreet = tags["addr:street"]
+            ? (tags["addr:housenumber"] ? `${tags["addr:street"]} ${tags["addr:housenumber"]}` : tags["addr:street"])
+            : (tags["addr:full"] || "");
+          const ovCity = tags["addr:city"] || tags["addr:town"] || tags["addr:village"] || tags["addr:municipality"] || "";
+          const ovAddr = [ovStreet, ovCity].filter(Boolean).join(", ");
+
+          for (let ci = 0; ci < cats.length; ci++) {
+            const cat = cats[ci];
+            const mv = cat.matchValues || [];
+            let matched = false;
+            for (let ti = 0; ti < tagVals.length; ti++) {
+              if (mv.indexOf(tagVals[ti]) !== -1) { matched = true; break; }
+            }
+            if (!matched) continue;
+            const name = tags.name || tags.brand || tags.operator || cat.label;
+            const sub = ovAddr || (tags.brand && tags.brand !== name ? tags.brand : "");
+            byCat[cat.id].push({
+              id: `ov_${elem.type}_${elem.id}`,
+              lat: c.lat, lon: c.lon, name, sub,
+              catId: cat.id, color: cat.color, code: cat.code, distM: d,
+              source: "overpass", sources: ["overpass"]
+            });
+          }
+        }
+        return byCat;
+      }
+
+      function doesPoiCatNeedFetch(cat, center, reqRadius, force, bypassCache) {
+        const meta = getPoiCatMeta(cat.id);
+        if (!force && meta.fetching) return false;
+        if (!bypassCache) {
+          const cached = poiCache.get(cat.id);
+          if (
+            cached &&
+            (Date.now() - cached.ts) < POI_CACHE_TTL_MS &&
+            cached.radiusM >= reqRadius &&
+            cached.items.length > 0 &&
+            distanceMeters(cached.center, center) < Math.min(8000, Math.max(500, cached.radiusM * 0.35))
+          ) {
+            return false;
+          }
+        }
+        const existingCatItems = state.pois.itemsByCat[cat.id] || [];
+        if (!force && meta.center && meta.radiusM >= reqRadius) {
+          const moved = distanceMeters(meta.center, center);
+          const rollingStepM = Math.min(8000, Math.max(500, meta.radiusM * 0.35));
+          const recentEmpty = existingCatItems.length === 0 && (Date.now() - meta.lastAttemptMs) < 15000;
+          if ((existingCatItems.length > 0 && moved < rollingStepM) || (recentEmpty && moved < Math.max(300, reqRadius * 0.25))) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      async function fetchSinglePoiCategory(cat, center, reqRadius, inEstonia, force, bypassCache, sharedOverpassPromise) {
         const meta = getPoiCatMeta(cat.id);
         if (!force && meta.fetching) return;
 
@@ -5365,14 +5457,23 @@
           applyBatch(batch, inEstonia ? "merging sources (Photon + OSM + In-ADS)..." : "merging sources (Photon + OSM)...");
         }, isCancelled);
 
-        // 2. Overpass OSM (node + way + relation, globaalne)
-        const overpassPromise = fetchPoisFromOverpass(cat, center, reqRadius, isCancelled).then((ovItems) => {
-          if (isCancelled()) return;
-          if (ovItems && ovItems.length > 0) {
-            applyBatch(ovItems, "OSM Overpass merged...");
-            addLog(`Overpass POI: +${ovItems.length} (${cat.label})`);
-          }
-        });
+        // 2. Overpass OSM (mitme kategooria korral 1 ühine päring, ühe puhul tavaline)
+        const overpassPromise = sharedOverpassPromise
+          ? sharedOverpassPromise.then((byCat) => {
+              if (isCancelled() || !byCat) return;
+              const ovItems = byCat[cat.id];
+              if (ovItems && ovItems.length > 0) {
+                applyBatch(ovItems, "OSM Overpass merged...");
+                addLog(`Overpass POI: +${ovItems.length} (${cat.label})`);
+              }
+            })
+          : fetchPoisFromOverpass(cat, center, reqRadius, isCancelled).then((ovItems) => {
+              if (isCancelled()) return;
+              if (ovItems && ovItems.length > 0) {
+                applyBatch(ovItems, "OSM Overpass merged...");
+                addLog(`Overpass POI: +${ovItems.length} (${cat.label})`);
+              }
+            });
 
         // 3. Maa- ja Ruumiamet In-ADS ametliku hoonepunkti täpsustus (ainult Eestis)
         const inAdsPromise = inEstonia
@@ -5427,8 +5528,30 @@
         const reqRadius = getEffectivePoiRadiusM();
         const inEstonia = isCoordInEstonia(center.lat, center.lon);
 
+        // Kui >= 2 kategooriat vajavad värsket päringut, tee Overpassist 1 ühine päring 4 eraldi asemel!
+        const catsNeedingNetwork = cats.filter((c) => doesPoiCatNeedFetch(c, center, reqRadius, force, bypassCache));
+        const sharedBatchSeq = ++state.pois.reqSeq;
+        const sharedOverpassPromise = catsNeedingNetwork.length >= 2
+          ? fetchCombinedPoisFromOverpass(
+              catsNeedingNetwork,
+              center,
+              reqRadius,
+              () => sharedBatchSeq !== state.pois.reqSeq || !hasActivePois()
+            )
+          : null;
+
         await Promise.all(
-          cats.map((cat) => fetchSinglePoiCategory(cat, center, reqRadius, inEstonia, force, bypassCache))
+          cats.map((cat) =>
+            fetchSinglePoiCategory(
+              cat,
+              center,
+              reqRadius,
+              inEstonia,
+              force,
+              bypassCache,
+              catsNeedingNetwork.includes(cat) ? sharedOverpassPromise : null
+            )
+          )
         );
 
         rebuildCombinedPoiItems(center);
@@ -6021,89 +6144,200 @@
         };
       }
 
-      async function fetchRawVectorTileBytes(z, wrapX, ty) {
+      const MAX_VECTOR_INFLIGHT = 6;
+      let vectorInflightCount = 0;
+      const vectorPendingQueue = [];
+      const vectorInflightSet = new Set();
+      let vectorFocusZ = -1;
+
+      function syncVectorFetchFocus(z) {
+        if (z === vectorFocusZ) return;
+        vectorFocusZ = z;
+        // Tühista ootel olevad vanema suumitaseme plaadid, et uue vaate plaadid pääseksid kohe ette
+        for (let i = vectorPendingQueue.length - 1; i >= 0; i--) {
+          const e = vectorPendingQueue[i];
+          if (!e.keepAlive && e.z !== z) {
+            vectorPendingQueue.splice(i, 1);
+            e.queued = false;
+            if (!e.ready && !e.loading) {
+              const k = `${e.z}/${e.tx}/${e.ty}`;
+              if (vectorTileCache.get(k) === e) vectorTileCache.delete(k);
+            }
+          }
+        }
+        // Katkesta käimasolevad vanema suumi võrgupäringud (v.a raudtee/ristmiku taustaplaadid)
+        vectorInflightSet.forEach((e) => {
+          if (!e.keepAlive && e.z !== z) {
+            e.aborted = true;
+            if (e.ctrl) {
+              try { e.ctrl.abort(); } catch (_) {}
+            }
+          }
+        });
+      }
+
+      async function fetchRawVectorTileBytes(z, wrapX, ty, signal) {
         const buildUrl = (tpl) => tpl.replace("{z}", z).replace("{x}", wrapX).replace("{y}", ty);
-        const tryTpl = async (tpl) => {
-          const res = await fetchWithTimeout(buildUrl(tpl), { method: "GET" }, 8000);
-          if (res.status === 204 || res.status === 404) return new ArrayBuffer(0);
+        const tryTpl = async (tpl, allow404Empty) => {
+          const res = await fetchWithTimeout(buildUrl(tpl), { method: "GET", signal }, 8000);
+          if (res.status === 204 || (allow404Empty && res.status === 404)) return new ArrayBuffer(0);
           if (!res.ok) throw new Error("HTTP " + res.status);
           return res.arrayBuffer();
         };
-        return tryTpl(openFreeMapTileTemplate).catch(() => tryTpl(openFreeMapFallbackTemplate));
+        return tryTpl(openFreeMapTileTemplate, false).catch((err) => {
+          if (signal && signal.aborted) throw err;
+          return tryTpl(openFreeMapFallbackTemplate, true);
+        });
       }
 
-      function startVectorTileFetch(entry) {
-        const { z, tx: wrapX, ty } = entry;
-        const key = `${z}/${wrapX}/${ty}`;
-        entry.loading = true;
+      function finishVectorTileEntry(entry, parsed) {
+        entry.data = parsed;
+        entry.ready = true;
+        entry.loading = false;
+        entry.queued = false;
         entry.failed = false;
+        entry.aborted = false;
+        entry.retryCount = 0;
+        state.needsRedraw = true;
+        // Laadi vaikselt taustal üks üldisem ülevaateplaat, et välja suumimine oleks kohene
+        const now = Date.now();
+        if (!entry.isOverviewPrefetch && entry.z >= 11 && now - lastOverviewPrefetchMs >= 2400) {
+          const ovZ = Math.max(5, entry.z - 2);
+          const ovScale = Math.pow(2, entry.z - ovZ);
+          const ovX = Math.floor(entry.tx / ovScale);
+          const ovY = Math.floor(entry.ty / ovScale);
+          if (!peekVectorTile(ovZ, ovX, ovY)) {
+            lastOverviewPrefetchMs = now;
+            const ovEntry = getVectorTile(ovZ, ovX, ovY, 999, true);
+            if (ovEntry) ovEntry.isOverviewPrefetch = true;
+          }
+        }
+      }
 
-        const parseRaw = async (rawAb) => {
-          if (!rawAb || rawAb.byteLength === 0) return makeEmptyVectorTileData();
-          const ab = await maybeGunzipBuffer(rawAb);
-          return parseMvtTile(ab);
-        };
-
-        offlineTileGet(key)
-          .then((cachedAb) => {
-            if (cachedAb !== null) {
-              return parseRaw(cachedAb);
+      function drainVectorQueue() {
+        while (vectorInflightCount < MAX_VECTOR_INFLIGHT && vectorPendingQueue.length > 0) {
+          let bestIdx = 0;
+          let bestPrio = vectorPendingQueue[0].priority;
+          for (let i = 1; i < vectorPendingQueue.length; i++) {
+            const p = vectorPendingQueue[i].priority;
+            if (p < bestPrio) {
+              bestPrio = p;
+              bestIdx = i;
             }
-            return fetchRawVectorTileBytes(z, wrapX, ty).then((rawAb) => {
+          }
+          const entry = vectorPendingQueue.splice(bestIdx, 1)[0];
+          entry.queued = false;
+          if (entry.ready || entry.loading || entry.aborted) continue;
+
+          const { z, tx: wrapX, ty } = entry;
+          const key = `${z}/${wrapX}/${ty}`;
+          entry.loading = true;
+          entry.failed = false;
+          entry.aborted = false;
+          entry.ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          vectorInflightCount++;
+          vectorInflightSet.add(entry);
+
+          fetchRawVectorTileBytes(z, wrapX, ty, entry.ctrl ? entry.ctrl.signal : undefined)
+            .then(async (rawAb) => {
+              if (entry.aborted) return;
               if (rawAb && rawAb.byteLength > 0) {
                 offlineTilePut(key, rawAb, false);
               }
-              return parseRaw(rawAb);
-            });
-          })
-          .then((parsed) => {
-            entry.data = parsed;
-            entry.ready = true;
-            entry.loading = false;
-            entry.failed = false;
-            entry.retryCount = 0;
-            state.needsRedraw = true;
-            // Laadi vaikselt taustal üks üldisem ülevaateplaat, et välja suumimine oleks kohene
-            const now = Date.now();
-            if (z >= 11 && now - lastOverviewPrefetchMs >= 1800) {
-              const ovZ = Math.max(5, z - 2);
-              const ovScale = Math.pow(2, z - ovZ);
-              const ovX = Math.floor(wrapX / ovScale);
-              const ovY = Math.floor(ty / ovScale);
-              if (!peekVectorTile(ovZ, ovX, ovY)) {
-                lastOverviewPrefetchMs = now;
-                getVectorTile(ovZ, ovX, ovY);
+              const parsed = (!rawAb || rawAb.byteLength === 0)
+                ? makeEmptyVectorTileData()
+                : parseMvtTile(await maybeGunzipBuffer(rawAb));
+              if (entry.aborted) return;
+              finishVectorTileEntry(entry, parsed);
+            })
+            .catch(() => {
+              entry.loading = false;
+              if (entry.aborted) {
+                const cur = vectorTileCache.get(key);
+                if (cur === entry && !entry.ready) vectorTileCache.delete(key);
+                return;
               }
+              entry.failed = true;
+              entry.failedAt = Date.now();
+              if (entry.retryCount < 5) {
+                const nextDelay = Math.min(20000, 3500 * Math.pow(2, entry.retryCount));
+                scheduleTileRetryRedraw(nextDelay + 150);
+              }
+            })
+            .finally(() => {
+              entry.ctrl = null;
+              vectorInflightSet.delete(entry);
+              vectorInflightCount = Math.max(0, vectorInflightCount - 1);
+              drainVectorQueue();
+            });
+        }
+      }
+
+      function startVectorTileFetch(entry) {
+        if (entry.loading || entry.queued || entry.ready) return;
+        const { z, tx: wrapX, ty } = entry;
+        const key = `${z}/${wrapX}/${ty}`;
+        entry.failed = false;
+        entry.aborted = false;
+        entry.queued = true;
+
+        offlineTileGet(key)
+          .then(async (cachedAb) => {
+            if (entry.aborted || entry.ready) {
+              entry.queued = false;
+              return;
             }
+            if (cachedAb !== null) {
+              entry.loading = true;
+              entry.queued = false;
+              const parsed = cachedAb.byteLength === 0
+                ? makeEmptyVectorTileData()
+                : parseMvtTile(await maybeGunzipBuffer(cachedAb));
+              finishVectorTileEntry(entry, parsed);
+              return;
+            }
+            // Pole kohalikus puhvris — pane prioriteetsesse võrgujärjekorda
+            if (!entry.keepAlive && vectorFocusZ >= 0 && entry.z !== vectorFocusZ) {
+              entry.queued = false;
+              if (vectorTileCache.get(key) === entry) vectorTileCache.delete(key);
+              return;
+            }
+            vectorPendingQueue.push(entry);
+            drainVectorQueue();
           })
           .catch(() => {
-            entry.loading = false;
-            entry.failed = true;
-            entry.failedAt = Date.now();
-            if (entry.retryCount < 5) {
-              const nextDelay = Math.min(20000, 3500 * Math.pow(2, entry.retryCount));
-              scheduleTileRetryRedraw(nextDelay + 150);
+            if (!entry.aborted && !entry.ready) {
+              vectorPendingQueue.push(entry);
+              drainVectorQueue();
+            } else {
+              entry.queued = false;
             }
           });
       }
 
-      function getVectorTile(z, tx, ty) {
+      function getVectorTile(z, tx, ty, priority, keepAlive) {
         if (z < 0 || z > 14) return null;
         const maxT = Math.pow(2, z);
         const wrapX = ((tx % maxT) + maxT) % maxT;
         if (ty < 0 || ty >= maxT) return null;
 
+        const prio = Number.isFinite(priority) ? priority : 50;
+        const pin = keepAlive !== undefined ? Boolean(keepAlive) : (priority === undefined);
         const key = `${z}/${wrapX}/${ty}`;
         const existing = vectorTileCache.get(key);
         if (existing) {
           vectorTileCache.delete(key);
           vectorTileCache.set(key, existing);
-          if (existing.failed && !existing.loading && existing.retryCount < 5) {
+          if (prio < existing.priority) existing.priority = prio;
+          if (pin) existing.keepAlive = true;
+          if (existing.failed && !existing.loading && !existing.queued && existing.retryCount < 5) {
             const retryDelay = Math.min(20000, 3500 * Math.pow(2, existing.retryCount));
             if (Date.now() - existing.failedAt >= retryDelay) {
               existing.retryCount++;
               startVectorTileFetch(existing);
             }
+          } else if (!existing.ready && !existing.loading && !existing.queued && !existing.failed) {
+            startVectorTileFetch(existing);
           }
           return existing;
         }
@@ -6114,9 +6348,14 @@
           z,
           tx: wrapX,
           ty,
+          priority: prio,
+          keepAlive: pin,
           ready: false,
           failed: false,
           loading: false,
+          queued: false,
+          aborted: false,
+          ctrl: null,
           failedAt: 0,
           retryCount: 0,
           data: null
@@ -9781,42 +10020,82 @@
 
         const cosH = Math.cos(hdgRad);
         const sinH = Math.sin(hdgRad);
-        const maxDrawR = cam.is3d
-          ? radiusPx * 2.4
-          : Math.max(radiusPx, Math.hypot(cam.w, cam.h) * 0.68);
-        const minSy = cam.is3d ? Math.max(cam.horizonY + 26, cam.h * 0.12) : 14;
+        const maxDrawR3d = Math.max(radiusPx * 3.2, Math.abs(cam.minRy || 0));
+        const minSy = cam.is3d ? Math.max(cam.horizonY + 24, cam.h * 0.12) : 14;
         const selectedPoiId = state.destination && state.destination.poiId;
+        const multiCat = state.pois.activeCatIds.length > 1;
 
-        const placed = [];
+        // Kogu esmalt kõik ekraanil nähtavad kandidaadid (ilma ekraani ülaserva ära lõikamata)
+        const selectedCands = [];
+        const buckets = new Map();
+        const flatCands = [];
+
         for (let i = 0; i < state.pois.items.length; i++) {
           const poi = state.pois.items[i];
           const m = toMapXY(poi);
-          const rDist = Math.hypot(m.x, m.y);
-          if (rDist > maxDrawR) continue;
+          if (cam.is3d && Math.hypot(m.x, m.y) > maxDrawR3d) continue;
 
           const rx = m.x * cosH + m.y * sinH;
           const ry = -m.x * sinH + m.y * cosH;
-          if (cam.is3d && (ry > cam.maxRy * 0.85 || ry < cam.minRy * 0.85)) continue;
+          if (cam.is3d && (ry > cam.maxRy * 0.88 || ry < cam.minRy * 0.88)) continue;
 
           const proj = cam.projectRot(rx, ry);
           const sx = proj.sx, sy = proj.sy;
           if (sx < 14 || sx > cam.w - 14 || sy < minSy || sy > cam.h - 14) continue;
 
-          const isSelected = selectedPoiId && poi.id === selectedPoiId;
+          const isSelected = Boolean(selectedPoiId && poi.id === selectedPoiId);
+          const cand = { poi, sx, sy, ry, k: proj.k, isSelected };
+          if (isSelected) {
+            selectedCands.push(cand);
+          } else if (multiCat) {
+            const cid = poi.catId || "_";
+            let arr = buckets.get(cid);
+            if (!arr) { arr = []; buckets.set(cid, arr); }
+            arr.push(cand);
+          } else {
+            flatCands.push(cand);
+          }
+        }
 
-          if (!isSelected) {
+        // Mitme kategooria korral vahelda kandidaate kategooriate vahel (round-robin),
+        // et tihedad kohvikud ei sööks tanklaid ega majutust 100 punkti piiri tõttu välja
+        let orderedCands;
+        if (multiCat) {
+          orderedCands = selectedCands.slice();
+          const bucketList = Array.from(buckets.values());
+          let round = 0;
+          let added = true;
+          while (added) {
+            added = false;
+            for (let b = 0; b < bucketList.length; b++) {
+              if (round < bucketList[b].length) {
+                orderedCands.push(bucketList[b][round]);
+                added = true;
+              }
+            }
+            round++;
+          }
+        } else {
+          orderedCands = selectedCands.length ? selectedCands.concat(flatCands) : flatCands;
+        }
+
+        const placed = [];
+        for (let i = 0; i < orderedCands.length; i++) {
+          const cand = orderedCands[i];
+          if (!cand.isSelected) {
             let tooClose = false;
             for (let j = 0; j < placed.length; j++) {
-              if (Math.hypot(sx - placed[j].sx, sy - placed[j].sy) < 20) {
+              const sameCat = placed[j].poi.catId === cand.poi.catId;
+              const minSep = sameCat ? 18 : 14;
+              if (Math.hypot(cand.sx - placed[j].sx, cand.sy - placed[j].sy) < minSep) {
                 tooClose = true;
                 break;
               }
             }
             if (tooClose) continue;
           }
-
-          placed.push({ poi, sx, sy, ry, k: proj.k, isSelected });
-          if (placed.length >= 90) break;
+          placed.push(cand);
+          if (placed.length >= 100) break;
         }
 
         if (cam.is3d && placed.length > 1) {
@@ -10249,6 +10528,7 @@
           let graphicLabelTiles = null;
           let graphicMaxRoadW = 0;
           if (!isMinimalCompass && bm.isVectorGraphic) {
+            syncVectorFetchFocus(z);
             const drawTiles = [];
             const seenFallbackKeys = new Set();
             const centerCacheByZ = {};
@@ -10328,7 +10608,7 @@
                   const nearX = Math.max(drawX, 0, -(drawX + tileSizePx));
                   const nearY = Math.max(drawY, 0, -(drawY + tileSizePx));
                   if (nearX * nearX + nearY * nearY > reachSq) continue;
-                  const entry = getVectorTile(z, tx, ty);
+                  const entry = getVectorTile(z, tx, ty, dxT * dxT + dyT * dyT, false);
                   if (entry && entry.ready && entry.data) {
                     drawTiles.push({
                       data: entry.data,
@@ -10372,7 +10652,7 @@
                   const maxHalfRx = sideHalfBase * farDepthScale + 120;
                   if (tMaxRx < -maxHalfRx || tMinRx > maxHalfRx) continue;
 
-                  const entry = getVectorTile(z, tx, ty);
+                  const entry = getVectorTile(z, tx, ty, dxT * dxT + dyT * dyT, false);
                   if (entry && entry.ready && entry.data) {
                     drawTiles.push({
                       data: entry.data,
