@@ -2850,6 +2850,7 @@
       let lastOverpassEndMs = 0;
 
       const VALHALLA_ENDPOINT = "https://valhalla1.openstreetmap.de/route";
+      const VALHALLA_TRACE_ENDPOINT = "https://valhalla1.openstreetmap.de/trace_attributes";
       const AUTO_REROUTE_COOLDOWN_MS = 6500;
       const ROUTE_PROFILES = {
         direct: { id: "direct", label: "DIRECT", desc: "fastest direct route" },
@@ -2883,7 +2884,8 @@
           center: null,
           radiusM: 0,
           fetching: false,
-          lastFetchMs: 0
+          lastFetchMs: 0,
+          retryScheduled: false
         },
         wakeLock: null,
         wakeDesired: false,
@@ -7001,7 +7003,7 @@
           const hdgDegNow = getActiveHeading().deg;
           el.dSpdHdg.textContent = `${kmh} km/h · ${Math.round(hdgDegNow)}°`;
           el.speedVal.textContent = String(kmh);
-          checkSpeedLimitWarning({ lat: g.lat, lon: g.lon }, g.smoothSpeedKmh || 0, hdgDegNow);
+          checkSpeedLimitWarning({ lat: g.lat, lon: g.lon }, g.smoothSpeedKmh || 0, hdgDegNow, state.riderProj);
           if (!state.destination) {
             el.turnDesc.textContent = state.mode === "compass" ? "Compass ready" : "Position locked";
             el.turnStreet.textContent = "Search a place, pick a POI, or long-press the map";
@@ -8220,6 +8222,7 @@
 
           state.route = built;
           saveActiveRouteOffline();
+          fetchRouteSpeedLimits(built);
           updateOfflineMapsUI();
           updatePrecipUI();
           if (isPrecipLayerVisible()) ensurePrecipMetadata(false);
@@ -8376,6 +8379,9 @@
           el.turnStreet.textContent = state.routingInFlight ? "New route along heading" : "Auto-rerouting";
           renderManeuverIcon("offroute");
           renderLaneGuidance(null);
+          hideCurveWarnBanner();
+          checkRailwayCrossingAlert(pos, null, speedMps);
+          checkSpeedLimitWarning(pos, state.gps.smoothSpeedKmh || 0, getActiveHeading().deg, null);
         } else if (directToDest < 30 || (step.type === "arrive" && distToTurn < 35 && directToDest < 60)) {
           el.turnDist.textContent = "ARRIVED";
           el.turnDist.className = "turn-dist soon";
@@ -8383,6 +8389,7 @@
           el.turnStreet.textContent = state.destination.name;
           renderManeuverIcon("arrive");
           renderLaneGuidance(null);
+          hideCurveWarnBanner();
           if (!state.announcedPrompts.has("arrived")) {
             state.announcedPrompts.add("arrived");
             speakNavigationPrompt("You have arrived at your destination.", true, true);
@@ -8406,6 +8413,7 @@
           checkVoiceTurnPrompts(step, nextIdx, distToTurn, speedMps, legLenM);
           checkRailwayCrossingAlert(pos, proj, speedMps);
           checkSharpCurveAlert(pos, proj, speedMps);
+          checkSpeedLimitWarning(pos, state.gps.smoothSpeedKmh || 0, getActiveHeading().deg, proj);
         }
         state.lastRemSec = remSec;
         el.remDistVal.textContent = formatDistance(remDist);
@@ -13472,6 +13480,9 @@
             applyRouteProfile(p.routeProfile, false, false);
           }
           state.route = p.route;
+          if (!Array.isArray(state.route.speedLimitSegments) || state.route.speedLimitSegments.length === 0) {
+            fetchRouteSpeedLimits(state.route);
+          }
           if (el.searchInput && p.destination.name) el.searchInput.value = p.destination.name;
           if (el.clearBtn) el.clearBtn.style.display = "inline-block";
           updateWaypointBadge();
@@ -14343,7 +14354,8 @@
           checkSpeedLimitWarning(
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
-            getActiveHeading().deg
+            getActiveHeading().deg,
+            state.riderProj
           );
         }
       }
@@ -14441,45 +14453,208 @@
 
       /* ===================== KIIRUSEÜLETUSE VISUAALNE HOIATUS (+15 KM/H, HELITU, AINULT PEIDETUD PANEELIGA) ===================== */
 
-      function parseOsmMaxspeedKmh(tags) {
-        if (!tags || typeof tags !== "object") return null;
-        const candidates = [tags.maxspeed, tags["zone:maxspeed"], tags["source:maxspeed"]];
-        for (let i = 0; i < candidates.length; i++) {
-          const raw = candidates[i];
-          if (!raw) continue;
-          const s = String(raw).trim().toLowerCase();
-          if (!s || s === "none" || s === "signals" || s === "variable" || s === "implicit") {
-            if (i === 0) return null; // eksplitsiitne maxspeed=none/signals/variable ei tohiks anda valehäiret
-            continue;
+      const routeSpeedLimitFetched = new WeakSet();
+
+      function encodePolyline6(coords) {
+        let out = "";
+        let prevLat = 0;
+        let prevLon = 0;
+        const enc = (v) => {
+          let x = v < 0 ? ~(v << 1) : (v << 1);
+          while (x >= 0x20) {
+            out += String.fromCharCode((0x20 | (x & 0x1f)) + 63);
+            x >>= 5;
           }
-          const mphMatch = s.match(/^(\d+(?:\.\d+)?)\s*mph$/);
-          if (mphMatch) {
-            const v = Math.round(parseFloat(mphMatch[1]) * 1.60934);
-            if (v >= 10 && v <= 140) return v;
-            continue;
+          out += String.fromCharCode(x + 63);
+        };
+        for (let i = 0; i < coords.length; i++) {
+          const la = Math.round(coords[i].lat * 1e6);
+          const lo = Math.round(coords[i].lon * 1e6);
+          enc(la - prevLat);
+          enc(lo - prevLon);
+          prevLat = la;
+          prevLon = lo;
+        }
+        return out;
+      }
+
+      async function fetchRouteSpeedLimits(route) {
+        if (!route || !Array.isArray(route.coords) || route.coords.length < 2) return;
+        if (routeSpeedLimitFetched.has(route)) return;
+        routeSpeedLimitFetched.add(route);
+
+        const coords = route.coords;
+        let cumDist = route.cumDist;
+        if (!Array.isArray(cumDist) || cumDist.length !== coords.length) {
+          cumDist = new Array(coords.length);
+          cumDist[0] = 0;
+          for (let i = 1; i < coords.length; i++) {
+            cumDist[i] = cumDist[i - 1] + distanceMeters(coords[i - 1], coords[i]);
           }
-          const numMatch = s.match(/^(\d{2,3})(?:\s*km\/?h)?$/);
-          if (numMatch) {
-            const v = parseInt(numMatch[1], 10);
-            if (v >= 10 && v <= 140) return v;
-            continue;
+        }
+        const totalM = cumDist[coords.length - 1] || 0;
+        if (totalM < 30) return;
+
+        // Jaga pikk marsruut <= 85 km lõikudeks, et Valhalla trace_attributes ei ületaks distantsipiiri
+        const MAX_CHUNK_M = 85000;
+        const MAX_CHUNK_PTS = 350;
+        const chunks = [];
+        let startIdx = 0;
+        while (startIdx < coords.length - 1) {
+          const chunkStartM = cumDist[startIdx];
+          let endIdx = startIdx + 1;
+          while (endIdx < coords.length - 1 && (cumDist[endIdx] - chunkStartM) < MAX_CHUNK_M) {
+            endIdx++;
           }
-          const zoneNum = s.match(/(?:^|:|zone)(\d{2,3})$/);
-          if (zoneNum) {
-            const v = parseInt(zoneNum[1], 10);
-            if (v >= 10 && v <= 140) return v;
-            continue;
+          chunks.push({ startIdx, endIdx, startM: chunkStartM, endM: cumDist[endIdx] });
+          if (endIdx >= coords.length - 1) break;
+          startIdx = endIdx;
+        }
+
+        const merged = [];
+        for (let ci = 0; ci < chunks.length; ci++) {
+          if (state.route !== route) return;
+          const ch = chunks[ci];
+          const count = ch.endIdx - ch.startIdx + 1;
+          const step = Math.max(1, Math.ceil(count / MAX_CHUNK_PTS));
+          const sampled = [];
+          for (let i = ch.startIdx; i <= ch.endIdx; i += step) sampled.push(coords[i]);
+          if (sampled[sampled.length - 1] !== coords[ch.endIdx]) sampled.push(coords[ch.endIdx]);
+          if (sampled.length < 2) continue;
+
+          try {
+            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 9000) : null;
+            const res = await fetch(VALHALLA_TRACE_ENDPOINT, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                encoded_polyline: encodePolyline6(sampled),
+                costing: "motorcycle",
+                shape_match: "walk_or_snap",
+                filters: {
+                  attributes: ["edge.speed_limit", "edge.length"],
+                  action: "include"
+                }
+              }),
+              signal: ctrl ? ctrl.signal : undefined
+            });
+            if (timer) clearTimeout(timer);
+            if (!res.ok) continue;
+            const data = await res.json();
+            const edges = data && Array.isArray(data.edges) ? data.edges : [];
+            if (!edges.length) continue;
+
+            let tracedTotalM = 0;
+            for (let ei = 0; ei < edges.length; ei++) {
+              const lm = Number.isFinite(edges[ei].length) ? edges[ei].length * 1000 : 0;
+              if (lm > 0) tracedTotalM += lm;
+            }
+            const chunkSpanM = Math.max(1, ch.endM - ch.startM);
+            const scale = tracedTotalM > 10 ? (chunkSpanM / tracedTotalM) : 1;
+
+            let accM = ch.startM;
+            for (let ei = 0; ei < edges.length; ei++) {
+              const e = edges[ei];
+              const lenM = (Number.isFinite(e.length) && e.length > 0) ? e.length * 1000 * scale : 0;
+              const rawLim = Number(e.speed_limit);
+              const lim = (Number.isFinite(rawLim) && rawLim >= 10 && rawLim <= 140) ? Math.round(rawLim) : null;
+              if (lim !== null && lenM > 0) {
+                const segStart = Math.round(accM);
+                const segEnd = Math.round(accM + lenM);
+                const prev = merged[merged.length - 1];
+                if (prev && prev.limitKmh === lim && Math.abs(prev.endM - segStart) <= 8) {
+                  prev.endM = segEnd;
+                } else {
+                  merged.push({ startM: segStart, endM: segEnd, limitKmh: lim });
+                }
+              }
+              accM += lenM;
+            }
+          } catch (_) {
+            // Vaikne fallback: Overpass + ülejäänud lõigud katavad edasi
           }
-          if (s.includes("living_street") || s === "walk") return 20;
-          if (s.includes("urban")) return 50;
-          if (s.includes("rural")) return 90;
+        }
+
+        if (state.route !== route) return;
+        if (merged.length > 0) {
+          route.speedLimitSegments = merged;
+          saveActiveRouteOffline();
+          addLog(`Route speed limits: ${merged.length} segments`);
+          if (hasValidGps() && state.speedWarnEnabled && state.statsPanelHidden) {
+            checkSpeedLimitWarning(
+              { lat: state.gps.lat, lon: state.gps.lon },
+              state.gps.smoothSpeedKmh || 0,
+              getActiveHeading().deg,
+              state.riderProj
+            );
+          }
+        }
+      }
+
+      function lookupRouteSpeedLimitKmh(route, alongM) {
+        const segs = route && route.speedLimitSegments;
+        if (!Array.isArray(segs) || !segs.length || !Number.isFinite(alongM)) return null;
+        let lo = 0;
+        let hi = segs.length - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          const seg = segs[mid];
+          if (alongM < seg.startM - 6) {
+            hi = mid - 1;
+          } else if (alongM > seg.endM + 6) {
+            lo = mid + 1;
+          } else {
+            return seg.limitKmh;
+          }
         }
         return null;
       }
 
+      function parseOsmMaxspeedValue(raw) {
+        if (raw === null || raw === undefined || raw === "") return null;
+        const s = String(raw).trim().toLowerCase();
+        if (!s || s === "none" || s === "signals" || s === "variable" || s === "implicit") {
+          return -1; // eksplitsiitne piiranguta / muutuv märk — ära anna valehäiret
+        }
+        const mphMatch = s.match(/^(\d+(?:\.\d+)?)\s*mph$/);
+        if (mphMatch) {
+          const v = Math.round(parseFloat(mphMatch[1]) * 1.60934);
+          return (v >= 10 && v <= 140) ? v : null;
+        }
+        const numMatch = s.match(/^(\d{2,3})(?:\s*km\/?h)?$/);
+        if (numMatch) {
+          const v = parseInt(numMatch[1], 10);
+          return (v >= 10 && v <= 140) ? v : null;
+        }
+        const zoneNum = s.match(/(?:^|:|zone)(\d{2,3})$/);
+        if (zoneNum) {
+          const v = parseInt(zoneNum[1], 10);
+          return (v >= 10 && v <= 140) ? v : null;
+        }
+        if (s.includes("living_street") || s === "walk") return 20;
+        if (s.includes("urban")) return 50;
+        if (s.includes("rural")) return 90;
+        return null;
+      }
+
+      function parseOsmMaxspeedKmh(tags) {
+        if (!tags || typeof tags !== "object") return null;
+        const candidates = [tags.maxspeed, tags["zone:maxspeed"], tags["source:maxspeed"]];
+        for (let i = 0; i < candidates.length; i++) {
+          const parsed = parseOsmMaxspeedValue(candidates[i]);
+          if (parsed === -1) {
+            if (i === 0) return null; // eksplitsiitne maxspeed=none/signals/variable ei tohiks anda valehäiret
+            continue;
+          }
+          if (parsed !== null) return parsed;
+        }
+        if (String(tags.highway || "").toLowerCase() === "living_street") return 20;
+        return null;
+      }
+
       async function fetchSpeedLimitRoads(force) {
-        if (!state.speedWarnEnabled || !state.statsPanelHidden) return;
-        if (!hasValidGps()) return;
+        if (!state.speedWarnEnabled || !hasValidGps()) return;
         const sl = state.speedLimits;
         if (sl.fetching) return;
 
@@ -14487,7 +14662,7 @@
         const now = Date.now();
         if (!force && sl.center) {
           const moved = distanceMeters(sl.center, pos);
-          if (moved < 1100) return;
+          if (moved < 1800) return;
           if (now - sl.lastFetchMs < 12000) return;
         } else if (!force && (now - sl.lastFetchMs < 10000)) {
           return;
@@ -14495,7 +14670,7 @@
 
         sl.fetching = true;
         sl.lastFetchMs = now;
-        const halfSpanM = 2500;
+        const halfSpanM = 4000;
         const dLat = halfSpanM / 111320;
         const dLon = halfSpanM / (111320 * Math.max(0.2, Math.cos(toRad(pos.lat))));
         const s = (pos.lat - dLat).toFixed(4);
@@ -14507,21 +14682,38 @@
           `[out:json][timeout:10];` +
           `(` +
           `way["highway"]["maxspeed"](${s},${w},${n},${e});` +
+          `way["highway"]["maxspeed:forward"](${s},${w},${n},${e});` +
+          `way["highway"]["maxspeed:backward"](${s},${w},${n},${e});` +
           `way["highway"]["zone:maxspeed"](${s},${w},${n},${e});` +
           `way["highway"]["source:maxspeed"](${s},${w},${n},${e});` +
+          `way["highway"="living_street"](${s},${w},${n},${e});` +
           `);` +
           `out tags geom qt;`;
 
         const data = await enqueueOverpass(query, "SpeedLimit-Overpass");
         sl.fetching = false;
-        if (!data || !Array.isArray(data.elements)) return;
+        if (!data || !Array.isArray(data.elements)) {
+          if (!sl.retryScheduled && sl.ways.length === 0 && state.speedWarnEnabled) {
+            sl.retryScheduled = true;
+            setTimeout(() => {
+              sl.retryScheduled = false;
+              fetchSpeedLimitRoads(true);
+            }, 5000);
+          }
+          return;
+        }
 
         const ways = [];
         for (let i = 0; i < data.elements.length; i++) {
           const elem = data.elements[i];
           if (!elem.geometry || elem.geometry.length < 2) continue;
-          const limitKmh = parseOsmMaxspeedKmh(elem.tags);
-          if (!limitKmh) continue;
+          const tags = elem.tags || {};
+          const limitKmh = parseOsmMaxspeedKmh(tags);
+          const rawFwd = parseOsmMaxspeedValue(tags["maxspeed:forward"]);
+          const rawBwd = parseOsmMaxspeedValue(tags["maxspeed:backward"]);
+          const limitFwd = (rawFwd !== null && rawFwd > 0) ? rawFwd : null;
+          const limitBwd = (rawBwd !== null && rawBwd > 0) ? rawBwd : null;
+          if (!limitKmh && !limitFwd && !limitBwd) continue;
           const pts = [];
           let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
           for (let j = 0; j < elem.geometry.length; j++) {
@@ -14534,27 +14726,52 @@
             if (c.lon > maxLon) maxLon = c.lon;
           }
           if (pts.length >= 2) {
-            ways.push({ limitKmh, bbox: [minLat, maxLat, minLon, maxLon], pts });
+            ways.push({
+              limitKmh: limitKmh || null,
+              limitFwd,
+              limitBwd,
+              bbox: [minLat, maxLat, minLon, maxLon],
+              pts
+            });
           }
         }
-        sl.ways = ways;
-        sl.center = pos;
-        sl.radiusM = halfSpanM;
+
+        const prevCount = sl.ways.length;
+        // Ära tühjenda olemasolevat puhvrit, kui ajutiselt tuli tühi vastus ja oleme veel eelmise ala sees
+        if (ways.length > 0 || !sl.center || distanceMeters(sl.center, pos) >= sl.radiusM * 0.85) {
+          sl.ways = ways;
+          sl.center = pos;
+          sl.radiusM = halfSpanM;
+        }
+        if (ways.length > 0 && prevCount === 0) {
+          addLog(`Speed limits: ${ways.length} roads (±${halfSpanM} m)`);
+        }
 
         if (hasValidGps() && state.speedWarnEnabled && state.statsPanelHidden) {
           checkSpeedLimitWarning(
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
-            getActiveHeading().deg
+            getActiveHeading().deg,
+            state.riderProj
           );
         }
       }
 
-      function lookupCurrentSpeedLimitKmh(pos, headingDeg) {
+      function lookupCurrentSpeedLimitKmh(pos, headingDeg, proj) {
+        if (!pos) return null;
+        // 1. Aktiivsel marsruudil kasuta esmajärjekorras Valhalla trace_attributes täpseid kiiruspiiranguid
+        const activeProj = proj || state.riderProj;
+        if (state.route && !state.offRoute && activeProj && Number.isFinite(activeProj.alongM)) {
+          const routeLimit = lookupRouteSpeedLimitKmh(state.route, activeProj.alongM);
+          if (routeLimit !== null) return routeLimit;
+        }
+
+        // 2. Vabal sõidul, marsruudilt maas või katmata lõikudel kasuta Overpassi kohalikku puhvrit
         const ways = state.speedLimits && state.speedLimits.ways;
-        if (!pos || !ways || !ways.length) return null;
-        const padLat = 0.00045;
-        const padLon = 0.0009;
+        if (!ways || !ways.length) return null;
+        const MAX_SNAP_M = 48;
+        const padLat = 0.0006;
+        const padLon = 0.0012;
         const hasHdg = Number.isFinite(headingDeg);
         let bestScore = Infinity;
         let bestRawDist = Infinity;
@@ -14570,23 +14787,29 @@
           for (let j = 0; j < pts.length - 1; j++) {
             const a = pts[j], c = pts[j + 1];
             const dM = pointSegDistMeters(pos, a, c);
-            if (dM > 32) continue;
+            if (dM > MAX_SNAP_M) continue;
             let penalty = 0;
+            let goingForward = true;
             if (hasHdg) {
               const segBrg = bearingDegrees(a, c);
               const diff = Math.abs(shortestAngleDelta(headingDeg, segBrg));
+              goingForward = diff <= 90;
               const alignDiff = Math.min(diff, 180 - diff); // mõlemasuunaline tee
               penalty = (alignDiff / 90) * 18;
             }
+            const segLimit = goingForward
+              ? (w.limitFwd || w.limitKmh || w.limitBwd)
+              : (w.limitBwd || w.limitKmh || w.limitFwd);
+            if (!segLimit) continue;
             const score = dM + penalty;
             if (score < bestScore) {
               bestScore = score;
               bestRawDist = dM;
-              bestLimit = w.limitKmh;
+              bestLimit = segLimit;
             }
           }
         }
-        return bestRawDist <= 32 ? bestLimit : null;
+        return bestRawDist <= MAX_SNAP_M ? bestLimit : null;
       }
 
       function hideSpeedWarnBanner() {
@@ -14594,20 +14817,24 @@
         if (el.speedWarnBanner) el.speedWarnBanner.classList.remove("show");
       }
 
-      function checkSpeedLimitWarning(pos, speedKmh, headingDeg) {
+      function checkSpeedLimitWarning(pos, speedKmh, headingDeg, proj) {
+        // Hoia kiiruspiirangute puhver taustal soojana, et paneeli peitmisel töötaks hoiatus kohe
+        if (state.speedWarnEnabled && pos) {
+          fetchSpeedLimitRoads(false);
+        }
         if (!state.speedWarnEnabled || !state.statsPanelHidden || !pos || state.activeCurveWarn) {
           hideSpeedWarnBanner();
           return;
         }
-        fetchSpeedLimitRoads(false);
         const curKmh = Number.isFinite(speedKmh) ? speedKmh : 0;
-        const limitKmh = lookupCurrentSpeedLimitKmh(pos, headingDeg);
+        const limitKmh = lookupCurrentSpeedLimitKmh(pos, headingDeg, proj);
         if (!Number.isFinite(limitKmh) || limitKmh <= 0) {
           hideSpeedWarnBanner();
           return;
         }
         // Käivita >= +15 km/h ületamisel, kustuta < +12 km/h (hüsterees vilkumise vastu); HELITU!
-        const shouldShow = state.speedWarnActive
+        const wasActive = state.speedWarnActive;
+        const shouldShow = wasActive
           ? (curKmh >= limitKmh + 12)
           : (curKmh >= limitKmh + 15);
         if (!shouldShow) {
@@ -14615,6 +14842,9 @@
           return;
         }
         state.speedWarnActive = true;
+        if (!wasActive) {
+          addLog(`Overspeed warning: ${Math.round(curKmh)} km/h in ${limitKmh} zone`);
+        }
         if (el.speedWarnLimit) el.speedWarnLimit.textContent = String(limitKmh);
         if (el.speedWarnCur) el.speedWarnCur.textContent = `${Math.round(curKmh)} km/h`;
         if (el.speedWarnOver) el.speedWarnOver.textContent = `+${Math.max(1, Math.round(curKmh - limitKmh))}`;
@@ -14633,12 +14863,19 @@
         }
         if (!state.speedWarnEnabled) {
           hideSpeedWarnBanner();
-        } else if (state.statsPanelHidden && hasValidGps()) {
-          checkSpeedLimitWarning(
-            { lat: state.gps.lat, lon: state.gps.lon },
-            state.gps.smoothSpeedKmh || 0,
-            getActiveHeading().deg
-          );
+        } else if (hasValidGps()) {
+          if (state.speedLimits.ways.length === 0) fetchSpeedLimitRoads(true);
+          if (state.route && (!Array.isArray(state.route.speedLimitSegments) || state.route.speedLimitSegments.length === 0)) {
+            fetchRouteSpeedLimits(state.route);
+          }
+          if (state.statsPanelHidden) {
+            checkSpeedLimitWarning(
+              { lat: state.gps.lat, lon: state.gps.lon },
+              state.gps.smoothSpeedKmh || 0,
+              getActiveHeading().deg,
+              state.riderProj
+            );
+          }
         }
       }
 
@@ -15681,10 +15918,15 @@
         if (!isHidden) {
           hideSpeedWarnBanner();
         } else if (state.speedWarnEnabled && hasValidGps()) {
+          if (state.speedLimits.ways.length === 0) fetchSpeedLimitRoads(true);
+          if (state.route && (!Array.isArray(state.route.speedLimitSegments) || state.route.speedLimitSegments.length === 0)) {
+            fetchRouteSpeedLimits(state.route);
+          }
           checkSpeedLimitWarning(
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
-            getActiveHeading().deg
+            getActiveHeading().deg,
+            state.riderProj
           );
         }
         scheduleResizeCanvas();
