@@ -2906,7 +2906,7 @@
         wakeLock: null,
         wakeDesired: false,
         wakeBusy: false,
-        zoomLevels: [30, 50, 75, 110, 175, 300, 500, 800, 1500, 3000, 6000, 15000, 40000, 100000, 250000, 500000, 1000000],
+        zoomLevels: [30, 50, 75, 110, 175, 300, 500, 800, 1000, 1500, 3000, 6000, 15000, 40000, 100000, 250000, 500000, 1000000],
         zoomIndex: 0,
         radarRadiusM: 30,
         targetRadiusM: 30,
@@ -6159,7 +6159,7 @@
         // et hetkel nähtava ekraani plaadid pääseksid alati kohe ette
         for (let i = vectorPendingQueue.length - 1; i >= 0; i--) {
           const e = vectorPendingQueue[i];
-          const stalePan = !e.keepAlive && (vectorFrameSeq - (e.lastSeenFrame || 0)) > 4;
+          const stalePan = !e.keepAlive && (vectorFrameSeq - (e.lastSeenFrame || 0)) > 25;
           const wrongZ = !e.keepAlive && e.z !== z;
           if (wrongZ || stalePan) {
             vectorPendingQueue.splice(i, 1);
@@ -6238,7 +6238,7 @@
           const entry = vectorPendingQueue.splice(bestIdx, 1)[0];
           entry.queued = false;
           if (entry.ready || entry.loading) continue;
-          if (!entry.keepAlive && vectorFocusZ >= 0 && (entry.z !== vectorFocusZ || (vectorFrameSeq - (entry.lastSeenFrame || 0)) > 4)) {
+          if (!entry.keepAlive && vectorFocusZ >= 0 && (entry.z !== vectorFocusZ || (vectorFrameSeq - (entry.lastSeenFrame || 0)) > 25)) {
             const staleKey = `${entry.z}/${entry.tx}/${entry.ty}`;
             if (vectorTileCache.get(staleKey) === entry) vectorTileCache.delete(staleKey);
             continue;
@@ -6312,7 +6312,7 @@
               return;
             }
             // Pole kohalikus puhvris — pane prioriteetsesse võrgujärjekorda
-            if (!entry.keepAlive && vectorFocusZ >= 0 && (entry.z !== vectorFocusZ || (vectorFrameSeq - (entry.lastSeenFrame || 0)) > 4)) {
+            if (!entry.keepAlive && vectorFocusZ >= 0 && (entry.z !== vectorFocusZ || (vectorFrameSeq - (entry.lastSeenFrame || 0)) > 25)) {
               entry.queued = false;
               if (vectorTileCache.get(key) === entry) vectorTileCache.delete(key);
               return;
@@ -10522,7 +10522,9 @@
           const dprBoost = bm.isVectorGraphic ? 0 : Math.min(0.65, Math.log2(Math.max(1, window.devicePixelRatio || 1)) * 0.5);
           const exactZ = Math.log2(156543.03392 * cosLat * pxPerM) + dprBoost + (bm.isVectorGraphic ? 0 : 0.25);
           const zHyst = bm.isVectorGraphic ? 0.45 : 0.65;
-          if (state.currentTileZ === null || Math.abs(exactZ - state.currentTileZ) > zHyst || state.currentTileZ > bm.maxZoom) {
+          if (bm.isVectorGraphic && state.radarRadiusM <= 1050) {
+            state.currentTileZ = bm.maxZoom;
+          } else if (state.currentTileZ === null || Math.abs(exactZ - state.currentTileZ) > zHyst || state.currentTileZ > bm.maxZoom) {
             state.currentTileZ = Math.max(2, Math.min(bm.maxZoom, Math.round(exactZ)));
           }
           const z = state.currentTileZ;
@@ -10727,15 +10729,15 @@
             ctx.lineJoin = "round";
             const riverW = Math.max(1.8, Math.min(4.5, pxPerM * 7));
             const streamW = Math.max(1.0, Math.min(2.2, pxPerM * 3));
-            const showStreams = state.radarRadiusM <= 1000;
+            const showStreams = state.radarRadiusM <= 1050;
             const zoomScale = Math.max(0.65, Math.min(1.7, Math.sqrt(pxPerM * 1.45)));
             const roadZoomMult = computeVectorRoadZoomMultiplier(state.radarRadiusM);
             const roadScale = zoomScale * roadZoomMult;
             const trackDashScale = 1 + (roadZoomMult - 1) * 0.65;
             const roadStyles = [
-              { show: state.radarRadiusM <= 1000, col: pal.roadTrack,   w: 1.15 * roadScale, dash: [5 * trackDashScale, 4 * trackDashScale] },
-              { show: state.radarRadiusM <= 1000, col: pal.roadService, w: 1.35 * roadScale, dash: [] },
-              { show: state.radarRadiusM <= 1000, col: pal.roadMinor,   w: 1.95 * roadScale, dash: [] },
+              { show: state.radarRadiusM <= 1050, col: pal.roadTrack,   w: 1.15 * roadScale, dash: [5 * trackDashScale, 4 * trackDashScale] },
+              { show: state.radarRadiusM <= 1050, col: pal.roadService, w: 1.35 * roadScale, dash: [] },
+              { show: state.radarRadiusM <= 1050, col: pal.roadMinor,   w: 1.95 * roadScale, dash: [] },
               { show: true,                       col: pal.roadMain,    w: 2.75 * roadScale, dash: [] },
               { show: true,                       col: pal.roadHighway, w: 3.75 * roadScale, dash: [] }
             ];
@@ -11556,7 +11558,7 @@
           // C2) GRAAFILISE KIHI ASULA- (HORISONTAALSED) JA TÄNAVANIMED (KÕRVALTEED; PÕHIMARSRUUT JA KOLMNURGA ALA JÄÄVAD PUHTAKS)
           if (graphicLabelTiles && graphicLabelTiles.length > 0) {
             const candidates = [];
-            const showMinorNames = state.radarRadiusM <= 1000;
+            const showMinorNames = state.radarRadiusM <= 1050;
             const showMainNames = state.radarRadiusM <= 3500;
             const minPlacePrio = state.radarRadiusM > 25000 ? 3 : (state.radarRadiusM > 6000 ? 2 : 1);
             const minLblY = cam.is3d ? Math.max(cam.horizonY + 46, h * 0.18) : 44;
@@ -11647,7 +11649,7 @@
               let pillH = 0;
 
               if (!c.isPlace) {
-                const minFitRatio = c.tier >= 3 ? 0.72 : 0.80;
+                const minFitRatio = c.tier >= 3 ? 0.60 : 0.68;
                 if (c.fitLen < textW * minFitRatio) continue;
                 angle = normalizeReadableLabelAngle(c.angle, normTxt);
                 pillW = textW + 10;
