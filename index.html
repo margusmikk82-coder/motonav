@@ -24,6 +24,10 @@
       --ok: #00e676;
       --warn: #ffb300;
       --err: #ff3d57;
+      --lane-active-bg: rgba(0, 230, 118, 0.14);
+      --lane-active-border: rgba(0, 230, 118, 0.55);
+      --lane-divider: rgba(255, 255, 255, 0.18);
+      --lane-dim: rgba(255, 255, 255, 0.24);
     }
 
     body.day {
@@ -37,6 +41,10 @@
       --ok: #008a3e;
       --warn: #b36b00;
       --err: #c62828;
+      --lane-active-bg: rgba(0, 138, 62, 0.13);
+      --lane-active-border: rgba(0, 138, 62, 0.55);
+      --lane-divider: rgba(0, 0, 0, 0.18);
+      --lane-dim: rgba(0, 0, 0, 0.22);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -248,8 +256,12 @@
     .main { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 
     .maneuver-box {
-      display: flex; align-items: center; gap: 12px; padding: 8px 12px;
+      display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 8px 12px;
       background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+
+    .maneuver-main {
+      display: flex; align-items: center; gap: 12px; min-width: 0; width: 100%;
     }
 
     .maneuver-icon {
@@ -265,6 +277,77 @@
     .turn-dist.offroute { color: var(--err); }
     .turn-desc { font-size: 17px; font-weight: 800; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .turn-street { font-size: 13px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .lane-guidance-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      min-width: 0;
+    }
+    .lane-guidance-bar.show {
+      display: flex;
+    }
+    .lanes-track {
+      display: flex;
+      align-items: stretch;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .lane-cell {
+      width: 36px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      border-radius: 7px;
+      flex-shrink: 0;
+    }
+    .lanes-track.dense .lane-cell {
+      width: 28px;
+      height: 30px;
+    }
+    .lane-cell + .lane-cell::before {
+      content: "";
+      position: absolute;
+      left: -0.5px;
+      top: 5px;
+      bottom: 5px;
+      border-left: 1.5px dashed var(--lane-divider);
+    }
+    .lane-cell.valid {
+      background: var(--lane-active-bg);
+      box-shadow: inset 0 0 0 1.5px var(--lane-active-border);
+    }
+    .lane-cell svg {
+      width: 26px;
+      height: 26px;
+      display: block;
+    }
+    .lanes-track.dense .lane-cell svg {
+      width: 22px;
+      height: 22px;
+    }
+    .lane-badge {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      color: var(--ok);
+      background: var(--lane-active-bg);
+      border: 1.5px solid var(--lane-active-border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
 
     .mgrs-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -459,7 +542,7 @@
       width: auto;
       max-width: min(360px, calc(100vw - 16px));
       min-height: 0;
-      gap: 12px;
+      gap: 0;
       padding: 8px 12px;
       border: 2px solid var(--border);
       border-radius: 14px;
@@ -1382,12 +1465,13 @@
       .maneuver-box {
         grid-column: 1; grid-row: 3;
         align-self: stretch;
-        display: flex; align-items: center; gap: 8px;
+        display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 0;
         padding: 8px;
         border-right: 2px solid var(--border);
         border-bottom: 1px solid var(--border);
         overflow: hidden;
       }
+      .maneuver-main { gap: 8px; }
       .maneuver-icon { width: 46px; height: 46px; }
       .turn-dist { font-size: 26px; }
       .turn-desc {
@@ -1400,6 +1484,17 @@
         white-space: normal;
         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
       }
+      .lane-guidance-bar {
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+        padding-top: 6px;
+      }
+      .lane-cell { width: 28px; height: 28px; }
+      .lane-cell svg { width: 22px; height: 22px; }
+      .lanes-track.dense .lane-cell { width: 24px; height: 26px; }
+      .lanes-track.dense .lane-cell svg { width: 19px; height: 19px; }
+      .lane-badge { font-size: 11px; padding: 3px 6px; }
 
       .mgrs-bar {
         grid-column: 1; grid-row: 4;
@@ -1443,7 +1538,7 @@
         max-width: min(370px, 50vw);
         min-height: 0;
         padding: 8px 12px;
-        gap: 10px;
+        gap: 0;
         border: 2px solid var(--border);
         border-radius: 14px;
         background: rgba(18, 18, 18, 0.88);
@@ -1451,6 +1546,7 @@
         pointer-events: none;
         z-index: 20;
       }
+      body.landscape-panel-hidden .maneuver-main { gap: 10px; }
       body.day.landscape-panel-hidden .maneuver-box {
         background: rgba(242, 242, 242, 0.93);
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
@@ -1459,6 +1555,10 @@
       body.landscape-panel-hidden .turn-dist { font-size: 38px; }
       body.landscape-panel-hidden .turn-desc { font-size: 17px; }
       body.landscape-panel-hidden .turn-street { font-size: 13px; }
+      body.landscape-panel-hidden .lane-guidance-bar { flex-wrap: nowrap; gap: 8px; margin-top: 7px; padding-top: 7px; }
+      body.landscape-panel-hidden .lane-cell { width: 32px; height: 32px; }
+      body.landscape-panel-hidden .lane-cell svg { width: 24px; height: 24px; }
+      body.landscape-panel-hidden .lane-badge { font-size: 11.5px; padding: 3px 7px; }
       body.landscape-panel-hidden .canvas-overlay-top {
         top: 6px;
         left: calc(env(safe-area-inset-left, 0px) + 8px);
@@ -1606,10 +1706,15 @@
         right: auto;
         max-width: min(310px, 46vw);
         padding: 6px 10px;
-        gap: 8px;
+        gap: 0;
       }
+      body.landscape-panel-hidden .maneuver-main { gap: 8px; }
       body.landscape-panel-hidden .turn-desc { font-size: 15px; }
       body.landscape-panel-hidden .turn-street { font-size: 12px; }
+      body.landscape-panel-hidden .lane-guidance-bar { gap: 6px; margin-top: 5px; padding-top: 5px; }
+      body.landscape-panel-hidden .lane-cell { width: 26px; height: 26px; }
+      body.landscape-panel-hidden .lane-cell svg { width: 20px; height: 20px; }
+      body.landscape-panel-hidden .lane-badge { font-size: 10.5px; padding: 2px 6px; }
       .bottombar { gap: 3px; padding: 4px 5px; }
       .route-progress-wrap {
         right: 6px;
@@ -1689,11 +1794,17 @@
 
     <div class="main">
       <div class="maneuver-box">
-        <div id="maneuverIcon" class="maneuver-icon"></div>
-        <div class="maneuver-text">
-          <div id="turnDist" class="turn-dist">--</div>
-          <div id="turnDesc" class="turn-desc">Ready to navigate</div>
-          <div id="turnStreet" class="turn-street">Start GPS, search a place, or long-press the map</div>
+        <div class="maneuver-main">
+          <div id="maneuverIcon" class="maneuver-icon"></div>
+          <div class="maneuver-text">
+            <div id="turnDist" class="turn-dist">--</div>
+            <div id="turnDesc" class="turn-desc">Ready to navigate</div>
+            <div id="turnStreet" class="turn-street">Start GPS, search a place, or long-press the map</div>
+          </div>
+        </div>
+        <div id="laneGuidanceBar" class="lane-guidance-bar" aria-live="polite">
+          <div id="lanesTrack" class="lanes-track" aria-label="Lane guidance"></div>
+          <div id="laneBadge" class="lane-badge"></div>
         </div>
       </div>
 
@@ -2062,6 +2173,7 @@
         routeProfileRow: $("routeProfileRow"),
         results: $("results"), maneuverIcon: $("maneuverIcon"), turnDist: $("turnDist"),
         turnDesc: $("turnDesc"), turnStreet: $("turnStreet"),
+        laneGuidanceBar: $("laneGuidanceBar"), lanesTrack: $("lanesTrack"), laneBadge: $("laneBadge"),
         mgrsLive: $("mgrsLive"), roadsStatus: $("roadsStatus"),
         radarCanvas: $("radarCanvas"), headingBadge: $("headingBadge"),
         headingDialRose: $("headingDialRose"), headingCard: $("headingCard"),
@@ -7489,7 +7601,9 @@
               lat: pt.lat, lon: pt.lon, geomIdx: gIdx,
               type: mapped.type, modifier: mapped.modifier, exit: mapped.exit, name: mapped.name,
               branchBearings: [],
-              laneSide: null
+              laneSide: null,
+              lanes: null,
+              laneInfo: null
             });
           }
         }
@@ -7515,10 +7629,134 @@
         };
       }
 
-      function buildRouteFromOsrmRoute(r) {
-        if (!r || !r.geometry || !Array.isArray(r.geometry.coordinates)) return null;
-        const coords = r.geometry.coordinates.map((p) => toValidCoord(p[1], p[0])).filter(Boolean);
-        if (coords.length < 2) return null;
+      function normalizeLaneToken(tok) {
+        const s = String(tok || "").trim().toLowerCase().replace(/_/g, " ");
+        if (!s || s === "none") return "";
+        if (s === "sharp left" || s === "left" || s === "slight left" ||
+            s === "straight" || s === "slight right" || s === "right" ||
+            s === "sharp right" || s === "uturn") {
+          return s;
+        }
+        if (s === "through" || s === "continue") return "straight";
+        if (s === "merge to left" || s === "bear left") return "slight left";
+        if (s === "merge to right" || s === "bear right") return "slight right";
+        if (s === "u-turn" || s === "reverse") return "uturn";
+        return "";
+      }
+
+      function pickActiveLaneIndication(indications, explicitActive, stepModifier) {
+        const exp = normalizeLaneToken(explicitActive);
+        if (exp && indications.includes(exp)) return exp;
+        const mod = normalizeLaneToken(stepModifier);
+        if (mod && indications.includes(mod)) return mod;
+        if (mod.includes("left")) {
+          const hit = indications.find((d) => d.includes("left") || d === "uturn");
+          if (hit) return hit;
+        } else if (mod.includes("right")) {
+          const hit = indications.find((d) => d.includes("right"));
+          if (hit) return hit;
+        } else if (mod === "uturn") {
+          const hit = indications.find((d) => d === "uturn" || d.includes("left"));
+          if (hit) return hit;
+        } else if (indications.includes("straight")) {
+          return "straight";
+        }
+        return "";
+      }
+
+      function normalizeStepLanes(rawLanes, stepModifier, stepType) {
+        if (stepType === "arrive" || stepType === "depart") return null;
+        if (!Array.isArray(rawLanes) || rawLanes.length < 2) return null;
+        const lanes = [];
+        let validCount = 0;
+        for (let i = 0; i < rawLanes.length; i++) {
+          const ln = rawLanes[i];
+          if (!ln || typeof ln !== "object") continue;
+          const valid = Boolean(ln.valid || ln.active);
+          if (valid) validCount++;
+          const rawDirs = Array.isArray(ln.indications) ? ln.indications
+            : (Array.isArray(ln.directions) ? ln.directions : []);
+          const dirs = [];
+          for (let di = 0; di < rawDirs.length; di++) {
+            const tok = normalizeLaneToken(rawDirs[di]);
+            if (tok && !dirs.includes(tok)) dirs.push(tok);
+          }
+          if (!dirs.length) dirs.push("straight");
+          const activeIndication = valid
+            ? pickActiveLaneIndication(dirs, ln.valid_indication || ln.active_direction, stepModifier)
+            : "";
+          lanes.push({ valid, indications: dirs, activeIndication });
+        }
+        if (lanes.length < 2 || validCount < 1 || validCount >= lanes.length) return null;
+        return lanes;
+      }
+
+      function extractBannerFallbackLanes(prevStep) {
+        if (!prevStep || !Array.isArray(prevStep.bannerInstructions)) return null;
+        for (let bi = prevStep.bannerInstructions.length - 1; bi >= 0; bi--) {
+          const b = prevStep.bannerInstructions[bi];
+          const comps = b && b.sub && Array.isArray(b.sub.components) ? b.sub.components : null;
+          if (!comps) continue;
+          const laneComps = comps.filter((c) => c && c.type === "lane");
+          if (laneComps.length >= 2) {
+            return laneComps.map((c) => ({
+              valid: Boolean(c.active),
+              indications: Array.isArray(c.directions) ? c.directions : [],
+              valid_indication: c.active_direction || ""
+            }));
+          }
+        }
+        return null;
+      }
+
+      function analyzeLaneGuidance(lanes) {
+        if (!Array.isArray(lanes) || lanes.length < 2) return null;
+        const validIdx = [];
+        for (let i = 0; i < lanes.length; i++) {
+          if (lanes[i] && lanes[i].valid) validIdx.push(i);
+        }
+        const total = lanes.length;
+        const count = validIdx.length;
+        if (count < 1 || count >= total) return null;
+
+        const first = validIdx[0];
+        const last = validIdx[count - 1];
+        const contiguous = (last - first + 1) === count;
+        const countWords = { 2: "two", 3: "three", 4: "four", 5: "five" };
+        const word = countWords[count] || String(count);
+
+        let side = "split";
+        let badge = "FOLLOW LANES";
+        let voice = "";
+
+        if (contiguous) {
+          if (first === 0 && last < total - 1) {
+            side = "left";
+            badge = count === 1 ? "LEFT LANE" : `${count} LEFT LANES`;
+            voice = count === 1 ? "use the left lane" : `use the ${word} left lanes`;
+          } else if (last === total - 1 && first > 0) {
+            side = "right";
+            badge = count === 1 ? "RIGHT LANE" : `${count} RIGHT LANES`;
+            voice = count === 1 ? "use the right lane" : `use the ${word} right lanes`;
+          } else if (first > 0 && last < total - 1) {
+            side = "center";
+            badge = count === 1 ? "MIDDLE LANE" : `${count} MIDDLE`;
+            voice = count === 1 ? "use the middle lane" : `use the ${word} middle lanes`;
+          }
+        }
+
+        return { total, count, first, last, contiguous, side, badge, voice };
+      }
+
+      function buildRouteFromOsrmRoute(r, engineName) {
+        if (!r || !r.geometry) return null;
+        let coords = null;
+        if (Array.isArray(r.geometry.coordinates)) {
+          coords = r.geometry.coordinates.map((p) => toValidCoord(p[1], p[0])).filter(Boolean);
+        } else if (typeof r.geometry === "string") {
+          coords = decodePolyline6(r.geometry);
+        }
+        if (!coords || coords.length < 2) return null;
 
         const cumDist = new Float64Array(coords.length);
         for (let i = 1; i < coords.length; i++) {
@@ -7532,6 +7770,7 @@
           const legSteps = Array.isArray(legs[li].steps) ? legs[li].steps : [];
           for (let si = 0; si < legSteps.length; si++) {
             const s = legSteps[si];
+            const prevStep = si > 0 ? legSteps[si - 1] : null;
             if (li < legs.length - 1 && s.maneuver && s.maneuver.type === "arrive") continue;
             if (li > 0 && si === 0 && s.maneuver && s.maneuver.type === "depart") continue;
             const loc = s.maneuver && s.maneuver.location
@@ -7544,8 +7783,10 @@
               if (bestD < 15 && d > bestD + 50) break;
             }
             idxCursor = bestIdx;
+            const stepType = (s.maneuver && s.maneuver.type) || "";
+            const stepModifier = (s.maneuver && s.maneuver.modifier) || "";
             const branchBearings = [];
-            let laneSide = null;
+            let rawLanes = null;
             if (Array.isArray(s.intersections) && s.intersections.length > 0) {
               const inter = s.intersections[0];
               const bearings = Array.isArray(inter.bearings) ? inter.bearings : [];
@@ -7556,28 +7797,27 @@
                 if (Number.isFinite(bearings[bi])) branchBearings.push(bearings[bi]);
               }
               if (Array.isArray(inter.lanes) && inter.lanes.length >= 2) {
-                const validIdx = [];
-                for (let lni = 0; lni < inter.lanes.length; lni++) {
-                  if (inter.lanes[lni] && inter.lanes[lni].valid) validIdx.push(lni);
-                }
-                if (validIdx.length > 0 && validIdx.length < inter.lanes.length) {
-                  const firstV = validIdx[0];
-                  const lastV = validIdx[validIdx.length - 1];
-                  const totalL = inter.lanes.length;
-                  if (firstV === 0 && lastV < totalL - 1) laneSide = "left";
-                  else if (lastV === totalL - 1 && firstV > 0) laneSide = "right";
-                  else if (firstV > 0 && lastV < totalL - 1) laneSide = "center";
-                }
+                rawLanes = inter.lanes;
               }
             }
+            if (!rawLanes && prevStep) {
+              rawLanes = extractBannerFallbackLanes(prevStep);
+            }
+            const lanes = normalizeStepLanes(rawLanes, stepModifier, stepType);
+            const laneInfo = analyzeLaneGuidance(lanes);
+            const laneSide = (laneInfo && (laneInfo.side === "left" || laneInfo.side === "right" || laneInfo.side === "center"))
+              ? laneInfo.side
+              : null;
             steps.push({
               lat: loc.lat, lon: loc.lon, geomIdx: bestIdx,
-              type: (s.maneuver && s.maneuver.type) || "",
-              modifier: (s.maneuver && s.maneuver.modifier) || "",
+              type: stepType,
+              modifier: stepModifier,
               exit: (s.maneuver && s.maneuver.exit) || null,
               name: s.name || "",
               branchBearings,
-              laneSide
+              laneSide,
+              lanes,
+              laneInfo
             });
           }
         }
@@ -7588,7 +7828,7 @@
         return {
           coords, steps, cumDist, totalDistance, totalDuration,
           roughM: 0, roughPct: 0, curviness,
-          engine: "OSRM"
+          engine: engineName || "OSRM"
         };
       }
 
@@ -7666,6 +7906,10 @@
           motoOpts = { use_highways: 1.0, use_tolls: 0.5, use_trails: 0.0, exclude_unpaved: true };
         }
 
+        // DIRECT ja CURVY kasutavad Valhalla OSRM-formaati (sisaldab OSM turn:lanes rajainfot ja haruteid).
+        // GRAVEL jääb Valhalla natiivformaati, et säiliks m.rough kruusatee osakaalu hindamine.
+        const useOsrmFormat = profile !== "gravel";
+
         const queryValhalla = async (pts, useHeading, altCount, timeoutMs) => {
           const locations = pts.map((pt, idx) => {
             const loc = {
@@ -7687,6 +7931,11 @@
             units: "kilometers",
             alternates: altCount
           };
+          if (useOsrmFormat) {
+            payload.format = "osrm";
+            payload.shape_format = "geojson";
+            payload.banner_instructions = true;
+          }
 
           const res = await fetchWithTimeout(VALHALLA_ENDPOINT, {
             method: "POST",
@@ -7695,6 +7944,9 @@
           }, timeoutMs || 9500);
           if (!res.ok) throw new Error(`Valhalla HTTP ${res.status}`);
           const data = await res.json();
+          if (data && Array.isArray(data.routes) && data.routes.length > 0) {
+            return data.routes.map((rt) => buildRouteFromOsrmRoute(rt, "Valhalla")).filter(Boolean);
+          }
           const trips = [];
           if (data && data.trip) trips.push(data.trip);
           if (data && Array.isArray(data.alternates)) {
@@ -7893,6 +8145,7 @@
             el.turnDist.textContent = "!";
             el.turnDesc.textContent = "Could not calculate route";
             el.turnStreet.textContent = "Try again or switch to COMPASS mode";
+            renderLaneGuidance(null);
           } else {
             el.offrouteBanner.classList.add("show");
           }
@@ -8012,12 +8265,14 @@
           el.turnDesc.textContent = state.routingInFlight ? "Recalculating route..." : "Off route";
           el.turnStreet.textContent = state.routingInFlight ? "New route along heading" : "Auto-rerouting";
           renderManeuverIcon("offroute");
+          renderLaneGuidance(null);
         } else if (directToDest < 30 || (step.type === "arrive" && distToTurn < 35 && directToDest < 60)) {
           el.turnDist.textContent = "ARRIVED";
           el.turnDist.className = "turn-dist soon";
           el.turnDesc.textContent = "You have arrived";
           el.turnStreet.textContent = state.destination.name;
           renderManeuverIcon("arrive");
+          renderLaneGuidance(null);
           if (!state.announcedPrompts.has("arrived")) {
             state.announcedPrompts.add("arrived");
             speakNavigationPrompt("You have arrived at your destination.", true, true);
@@ -8029,6 +8284,7 @@
           el.turnDesc.textContent = translateManeuver(step);
           el.turnStreet.textContent = step.name || state.destination.name;
           renderManeuverIcon(getIconKey(step));
+          renderLaneGuidance(step, distToTurn);
           let prevTurnIdx = 0;
           for (let pi = nextIdx - 1; pi >= 1; pi--) {
             if (isVoiceWorthyStep(steps[pi])) {
@@ -8058,6 +8314,7 @@
           el.turnDesc.textContent = state.mode === "compass" ? "Compass mode (waiting for GPS)" : "Route mode (waiting for GPS)";
           el.turnStreet.textContent = state.destination ? `Destination: ${state.destination.name}` : "Start GPS, search a place, or long-press the map";
           renderManeuverIcon(state.mode === "compass" ? "compass" : "straight");
+          renderLaneGuidance(null);
           return;
         }
 
@@ -8098,6 +8355,7 @@
             el.etaVal.textContent = "--";
             updateClockUI();
             renderManeuverIcon("compass");
+            renderLaneGuidance(null);
             checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
             return;
           }
@@ -8113,6 +8371,7 @@
           el.etaVal.textContent = "DIRECT";
           updateClockUI();
           renderManeuverIcon("compass");
+          renderLaneGuidance(null);
           checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
           return;
         }
@@ -8124,6 +8383,7 @@
           updateRouteProgressBar(0, 0);
           updateClockUI();
           renderManeuverIcon("straight");
+          renderLaneGuidance(null);
           checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
           return;
         }
@@ -8230,6 +8490,88 @@
           offroute: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="#ff3d57" stroke-width="7" stroke-linecap="round"><path d="M32 14v22"/><circle cx="32" cy="48" r="2.5" fill="#ff3d57"/></svg>`
         };
         el.maneuverIcon.innerHTML = svgs[key] || svgs.straight;
+      }
+
+      let lastRenderedLaneKey = "";
+
+      function laneArrowPathSvg(dir) {
+        switch (dir) {
+          case "sharp left":
+            return `<path d="M19 28V16L8 21"/><path d="M12 16l-4 5 5 3"/>`;
+          case "left":
+            return `<path d="M18 28V16a4 4 0 0 0-4-4H7"/><path d="M11 8L7 12l4 4"/>`;
+          case "slight left":
+            return `<path d="M18 28V18L9 9"/><path d="M9 15V9h6"/>`;
+          case "slight right":
+            return `<path d="M14 28V18l9-9"/><path d="M17 9h6v6"/>`;
+          case "right":
+            return `<path d="M14 28V16a4 4 0 0 1 4-4h7"/><path d="M21 8l4 4-4 4"/>`;
+          case "sharp right":
+            return `<path d="M13 28V16l11 5"/><path d="M20 16l4 5-5 3"/>`;
+          case "uturn":
+            return `<path d="M21 28V12a5 5 0 0 0-10 0v9"/><path d="M8 18l3 3 3-3"/>`;
+          case "straight":
+          default:
+            return `<path d="M16 28V6"/><path d="M11 11L16 6l5 5"/>`;
+        }
+      }
+
+      function renderSingleLaneSvg(lane) {
+        const dirs = (lane && Array.isArray(lane.indications) && lane.indications.length)
+          ? lane.indications : ["straight"];
+        const isValid = Boolean(lane && lane.valid);
+        const activeDir = lane && lane.activeIndication ? lane.activeIndication : "";
+
+        const inactiveDirs = dirs.filter((d) => !isValid || (activeDir && d !== activeDir));
+        const activeDirs = isValid
+          ? dirs.filter((d) => !activeDir || d === activeDir)
+          : [];
+
+        const inactiveStroke = isValid ? "var(--muted)" : "var(--lane-dim)";
+        const inactiveSvg = inactiveDirs
+          .map((d) => `<g stroke="${inactiveStroke}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none">${laneArrowPathSvg(d)}</g>`)
+          .join("");
+        const activeSvg = activeDirs
+          .map((d) => `<g stroke="var(--ok)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">${laneArrowPathSvg(d)}</g>`)
+          .join("");
+
+        return `<svg viewBox="0 0 32 32" aria-hidden="true">${inactiveSvg}${activeSvg}</svg>`;
+      }
+
+      function renderLaneGuidance(step, distToTurn) {
+        if (!el.laneGuidanceBar || !el.lanesTrack || !el.laneBadge) return;
+        const canShow = Boolean(
+          step &&
+          Array.isArray(step.lanes) &&
+          step.lanes.length >= 2 &&
+          step.laneInfo &&
+          Number.isFinite(distToTurn) &&
+          distToTurn <= 1200
+        );
+        if (!canShow) {
+          if (lastRenderedLaneKey !== "") {
+            lastRenderedLaneKey = "";
+            el.laneGuidanceBar.classList.remove("show");
+            el.lanesTrack.innerHTML = "";
+            el.laneBadge.textContent = "";
+            resizeCanvas();
+          }
+          return;
+        }
+        const key = step.lanes
+          .map((ln) => `${ln.valid ? "1" : "0"}:${(ln.indications || []).join("+")}:${ln.activeIndication || ""}`)
+          .join("|") + "::" + (step.laneInfo.badge || "");
+        if (key === lastRenderedLaneKey) return;
+        const wasHidden = lastRenderedLaneKey === "";
+        lastRenderedLaneKey = key;
+
+        el.lanesTrack.classList.toggle("dense", step.lanes.length >= 6);
+        el.lanesTrack.innerHTML = step.lanes
+          .map((ln) => `<div class="lane-cell${ln.valid ? " valid" : ""}">${renderSingleLaneSvg(ln)}</div>`)
+          .join("");
+        el.laneBadge.textContent = step.laneInfo.badge || "";
+        el.laneGuidanceBar.classList.add("show");
+        if (wasHidden) resizeCanvas();
       }
 
       /* ===================== PÖÖRLEV JA LOHISTATAV ALUSKAART + KÕRVALTEED + HUVIPUNKTID ===================== */
@@ -14315,7 +14657,7 @@
         if (t === "arrive") return true;
         if (t === "continue" || t === "new name" || t === "notification") {
           const m = step.modifier || "";
-          return Boolean(step.laneSide) || (Boolean(m) && m !== "straight");
+          return Boolean(step.laneInfo || step.laneSide) || (Boolean(m) && m !== "straight");
         }
         return true;
       }
@@ -14328,11 +14670,13 @@
         return ordinals[exitNum] || `${exitNum}th`;
       }
 
-      function getLaneChangeVoiceHint(step) {
-        if (!step || step.type === "arrive") return "";
-        if (step.laneSide === "left") return "move to the left lane";
-        if (step.laneSide === "right") return "move to the right lane";
-        if (step.laneSide === "center") return "stay in the center lane";
+      function getLaneChangeVoiceHint(step, onlyExact) {
+        if (!step || step.type === "arrive" || step.type === "depart") return "";
+        if (step.laneInfo && step.laneInfo.voice) return step.laneInfo.voice;
+        if (onlyExact) return "";
+        if (step.laneSide === "left") return "use the left lane";
+        if (step.laneSide === "right") return "use the right lane";
+        if (step.laneSide === "center") return "use the middle lane";
         const t = step.type || "";
         const m = step.modifier || "";
         if (m === "left" || m === "sharp left" || m === "uturn") {
@@ -14352,7 +14696,7 @@
         const t = step.type || "";
         const m = step.modifier || "";
         if (t === "arrive") return isFinal ? "you have arrived at your destination" : "you will reach your destination";
-        if (t === "roundabout" || t === "rotary" || t === "roundabout turn") {
+        if (t === "roundabout" || t === "rotary" || t === "roundabout turn" || t === "exit roundabout" || t === "exit rotary") {
           return step.exit ? `take the ${formatSpokenRoundaboutExit(step.exit)} exit at the roundabout` : "exit the roundabout";
         }
         if (m === "uturn") return "make a U-turn";
@@ -14370,7 +14714,7 @@
         if (!step) return "";
         if (stage === "early_1km") {
           const action = speakableManeuverAction(step, false);
-          const laneHint = getLaneChangeVoiceHint(step);
+          const laneHint = getLaneChangeVoiceHint(step, false);
           return laneHint
             ? `In one kilometer, ${action}, ${laneHint}.`
             : `In one kilometer, ${action}.`;
@@ -14387,7 +14731,10 @@
           else if (distM <= 170) distPrefix = "In one hundred fifty meters";
           else if (distM <= 240) distPrefix = "In two hundred meters";
         }
-        return `${distPrefix}, ${action}.`;
+        const exactLaneHint = getLaneChangeVoiceHint(step, true);
+        return exactLaneHint
+          ? `${distPrefix}, ${action}, ${exactLaneHint}.`
+          : `${distPrefix}, ${action}.`;
       }
 
       function dispatchVoicePromptNow(text, withChime, wasCancelled) {
