@@ -389,9 +389,11 @@
     .overlay-top-right { flex-shrink: 0; }
 
     .badge {
-      padding: 5px 9px; border-radius: 8px;
-      background: rgba(18, 18, 18, 0.86); border: 1px solid var(--border);
-      color: #ffffff; font-size: 12px; font-weight: 700;
+      min-height: 38px;
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 0 10px; border-radius: 10px;
+      background: rgba(18, 18, 18, 0.88); border: 1.5px solid var(--border);
+      color: #ffffff; font-size: 13.5px; font-weight: 800; line-height: 1.1;
       white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     }
     .badge-btn {
@@ -403,15 +405,15 @@
       box-shadow: 0 0 0 1px rgba(255, 193, 7, 0.25);
     }
     .badge-btn:active { transform: scale(0.96); }
-    body.day .badge { background: rgba(242, 242, 242, 0.92); color: #000000; }
+    body.day .badge { background: rgba(242, 242, 242, 0.94); color: #000000; }
 
     .gps-mini-badge {
       display: none;
       align-items: center;
       gap: 5px;
-      padding: 5px 8px;
+      padding: 0 9px;
     }
-    .gps-mini-badge .dot { width: 8px; height: 8px; }
+    .gps-mini-badge .dot { width: 9px; height: 9px; }
     body.landscape-panel-hidden .gps-mini-badge {
       display: inline-flex;
     }
@@ -426,11 +428,11 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 3px 9px 3px 5px;
+      padding: 0 10px 0 6px;
     }
     .compass-dial {
-      width: 24px;
-      height: 24px;
+      width: 26px;
+      height: 26px;
       flex-shrink: 0;
       display: block;
     }
@@ -599,7 +601,7 @@
     }
     body.landscape-panel-hidden .maneuver-box {
       position: absolute;
-      top: calc(env(safe-area-inset-top, 0px) + 46px);
+      top: calc(env(safe-area-inset-top, 0px) + 56px);
       left: calc(env(safe-area-inset-left, 0px) + 8px);
       right: auto;
       width: auto;
@@ -635,8 +637,8 @@
     }
     body.landscape-panel-hidden .canvas-overlay-top {
       top: calc(env(safe-area-inset-top, 0px) + 6px);
-      left: calc(env(safe-area-inset-left, 0px) + 8px);
-      right: calc(env(safe-area-inset-right, 0px) + 8px);
+      left: calc(env(safe-area-inset-left, 0px) + 6px);
+      right: calc(env(safe-area-inset-right, 0px) + 6px);
       max-width: none;
       flex-direction: row;
       flex-wrap: nowrap;
@@ -646,23 +648,24 @@
       z-index: 21;
     }
     body.landscape-panel-hidden .badge {
-      padding: 4px 7px;
-      border-radius: 9px;
-      border-width: 1.5px;
-      font-size: clamp(11px, 2.9vw, 15px);
-      font-weight: 800;
-      line-height: 1.15;
+      min-height: 42px;
+      padding: 0 8px;
+      border-radius: 11px;
+      border-width: 2px;
+      font-size: clamp(12.5px, 3.2vw, 16px);
+      font-weight: 900;
+      line-height: 1.1;
     }
     body.landscape-panel-hidden .compass-badge {
-      padding: 3px 7px 3px 5px;
+      padding: 0 8px 0 5px;
       gap: 5px;
     }
     body.landscape-panel-hidden .compass-dial {
-      width: 22px;
-      height: 22px;
+      width: 26px;
+      height: 26px;
     }
     body.landscape-panel-hidden .precip-legend {
-      top: calc(env(safe-area-inset-top, 0px) + 46px);
+      top: calc(env(safe-area-inset-top, 0px) + 56px);
       right: calc(env(safe-area-inset-right, 0px) + 8px);
       left: auto;
     }
@@ -671,8 +674,9 @@
         max-width: min(360px, 54vw);
       }
       body.landscape-panel-hidden .badge {
-        font-size: clamp(14px, 2.2vw, 19px);
-        padding: 5px 10px;
+        min-height: 46px;
+        font-size: clamp(15px, 2.3vw, 19px);
+        padding: 0 12px;
       }
     }
     body.landscape-panel-hidden .poi-toast {
@@ -867,7 +871,7 @@
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
     }
     body.landscape-panel-hidden .route-progress-wrap {
-      top: calc(env(safe-area-inset-top, 0px) + 46px);
+      top: calc(env(safe-area-inset-top, 0px) + 56px);
       right: calc(env(safe-area-inset-right, 0px) + 8px);
     }
     body.has-route-progress .curve-warn-banner,
@@ -1601,7 +1605,7 @@
       }
       body.landscape-panel-hidden .maneuver-box {
         position: absolute;
-        top: 46px;
+        top: 56px;
         left: calc(env(safe-area-inset-left, 0px) + 8px);
         right: auto;
         width: auto;
@@ -1642,15 +1646,24 @@
         z-index: 21;
       }
       body.landscape-panel-hidden .badge {
-        padding: 5px 10px;
-        border-radius: 10px;
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: 11px;
         border-width: 2px;
-        font-size: clamp(14px, 1.9vw, 19px);
-        font-weight: 800;
-        line-height: 1.15;
+        font-size: clamp(14.5px, 1.9vw, 19px);
+        font-weight: 900;
+        line-height: 1.1;
+      }
+      body.landscape-panel-hidden .compass-badge {
+        padding: 0 12px 0 7px;
+        gap: 7px;
+      }
+      body.landscape-panel-hidden .compass-dial {
+        width: 28px;
+        height: 28px;
       }
       body.landscape-panel-hidden .precip-legend {
-        top: 46px;
+        top: 56px;
         right: 8px;
         left: auto;
       }
@@ -1687,7 +1700,7 @@
         border-left: 2px solid var(--border);
       }
       body.landscape-panel-hidden .route-progress-wrap {
-        top: 46px;
+        top: 56px;
         right: 8px;
       }
       body.has-route-progress .precip-legend {
@@ -1744,10 +1757,10 @@
       body.landscape-panel-hidden .poi-toast { bottom: 56px; }
       .fab { width: 42px; min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
       .fab.precip-fab { font-size: 10px; }
-      .precip-legend { top: 34px; width: 142px; padding: 4px 6px; }
-      body.landscape-panel-hidden .precip-legend { top: 38px; right: 6px; left: auto; width: 142px; padding: 4px 6px; }
+      .precip-legend { top: 44px; width: 142px; padding: 4px 6px; }
+      body.landscape-panel-hidden .precip-legend { top: 52px; right: 6px; left: auto; width: 142px; padding: 4px 6px; }
       .osm-credit { right: 54px; font-size: 9px; }
-      .badge { padding: 3px 7px; font-size: 11px; }
+      .badge { min-height: 36px; padding: 0 9px; font-size: 13px; }
       body.landscape-panel-hidden .canvas-overlay-top {
         top: 6px;
         left: calc(env(safe-area-inset-left, 0px) + 6px);
@@ -1761,19 +1774,28 @@
         z-index: 21;
       }
       body.landscape-panel-hidden .badge {
-        padding: 4px 8px;
-        border-radius: 9px;
+        min-height: 40px;
+        padding: 0 10px;
+        border-radius: 10px;
         border-width: 2px;
-        font-size: clamp(12px, 1.8vw, 16px);
-        font-weight: 800;
-        line-height: 1.12;
+        font-size: clamp(13.5px, 1.85vw, 17px);
+        font-weight: 900;
+        line-height: 1.1;
+      }
+      body.landscape-panel-hidden .compass-badge {
+        padding: 0 10px 0 6px;
+        gap: 6px;
+      }
+      body.landscape-panel-hidden .compass-dial {
+        width: 24px;
+        height: 24px;
       }
       .maneuver-icon { width: 40px; height: 40px; }
       .turn-dist { font-size: 23px; }
       body.landscape-panel-hidden .maneuver-icon { width: 80px; height: 80px; border-radius: 13px; }
       body.landscape-panel-hidden .turn-dist { font-size: 32px; }
       body.landscape-panel-hidden .maneuver-box {
-        top: 38px;
+        top: 52px;
         left: calc(env(safe-area-inset-left, 0px) + 6px);
         right: auto;
         max-width: min(310px, 46vw);
@@ -1790,7 +1812,7 @@
       .bottombar { gap: 3px; padding: 4px 5px; }
       .route-progress-wrap {
         right: 6px;
-        top: 34px;
+        top: 44px;
         bottom: 136px;
         width: 42px;
         padding: 5px 3px;
@@ -1798,7 +1820,7 @@
         border-radius: 10px;
       }
       body.landscape-panel-hidden .route-progress-wrap {
-        top: 38px;
+        top: 52px;
         right: 6px;
       }
       body.has-route-progress .precip-legend,
