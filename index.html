@@ -350,10 +350,13 @@
     }
 
     .mgrs-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
       padding: 6px 12px; background: var(--surface-2);
       border-bottom: 2px solid var(--border); flex-shrink: 0;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    body.show-mgrs-bar .mgrs-bar {
+      display: flex;
     }
     .mgrs-val {
       font-size: 14px; font-weight: 900; letter-spacing: 0.4px; color: var(--accent);
@@ -378,6 +381,12 @@
       justify-content: space-between; align-items: center;
       pointer-events: none; gap: 6px;
     }
+    .overlay-top-left,
+    .overlay-top-right {
+      display: inline-flex; align-items: center; gap: 5px;
+      min-width: 0; flex-shrink: 1;
+    }
+    .overlay-top-right { flex-shrink: 0; }
 
     .badge {
       padding: 5px 9px; border-radius: 8px;
@@ -395,6 +404,23 @@
     }
     .badge-btn:active { transform: scale(0.96); }
     body.day .badge { background: rgba(242, 242, 242, 0.92); color: #000000; }
+
+    .gps-mini-badge {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+    }
+    .gps-mini-badge .dot { width: 8px; height: 8px; }
+    body.landscape-panel-hidden .gps-mini-badge {
+      display: inline-flex;
+    }
+    .clock-badge {
+      font-variant-numeric: tabular-nums;
+      font-weight: 900;
+      letter-spacing: 0.2px;
+      flex-shrink: 0;
+    }
 
     .compass-badge {
       display: inline-flex;
@@ -503,26 +529,46 @@
     }
     .map-controls-list {
       display: grid;
-      grid-template-columns: repeat(2, minmax(112px, 136px));
+      grid-template-columns: repeat(2, minmax(118px, 146px));
       gap: 6px;
+      padding: 8px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: rgba(14, 14, 14, 0.94);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+    body.day .map-controls-list {
+      background: rgba(244, 244, 246, 0.96);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16);
     }
     .map-controls-list.collapsed { display: none; }
+    .menu-section-lbl {
+      grid-column: 1 / -1;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 2px 2px 0;
+    }
+    .menu-section-lbl + .menu-section-lbl { margin-top: 2px; }
+    .menu-section-sep {
+      margin-top: 3px;
+      padding-top: 5px;
+      border-top: 1px solid var(--border);
+    }
     .controls-toggle-row {
       display: grid;
-      grid-template-columns: minmax(96px, 122px) minmax(90px, 114px) 52px;
+      grid-template-columns: minmax(92px, 118px) minmax(74px, 96px) minmax(84px, 108px);
       gap: 6px;
     }
     .controls-toggle,
     .landscape-panel-btn,
-    .stats-panel-btn {
-      min-height: 52px; padding: 0 8px; border-radius: 12px;
-      font-size: 15px; font-weight: 900;
+    .poi-toggle-btn {
+      min-height: 50px; padding: 0 8px; border-radius: 12px;
+      font-size: 14px; font-weight: 900;
       display: inline-flex; align-items: center; justify-content: center;
       text-align: center; white-space: nowrap;
-    }
-    .stats-panel-btn {
-      padding: 0;
-      font-size: 18px;
     }
     body.stats-panel-hidden .bottombar {
       display: none;
@@ -533,6 +579,23 @@
     body.landscape-panel-hidden .search-wrap,
     body.landscape-panel-hidden .mgrs-bar {
       display: none;
+    }
+    body.landscape-panel-hidden.show-mgrs-bar .mgrs-bar {
+      display: flex;
+      position: absolute;
+      left: calc(env(safe-area-inset-left, 0px) + 8px);
+      bottom: 66px;
+      z-index: 9;
+      padding: 4px 10px;
+      gap: 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: rgba(18, 18, 18, 0.90);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+    }
+    body.day.landscape-panel-hidden.show-mgrs-bar .mgrs-bar {
+      background: rgba(242, 242, 242, 0.94);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
     }
     body.landscape-panel-hidden .maneuver-box {
       position: absolute;
@@ -579,16 +642,24 @@
       flex-wrap: nowrap;
       justify-content: space-between;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       z-index: 21;
     }
     body.landscape-panel-hidden .badge {
-      padding: 5px 10px;
-      border-radius: 10px;
-      border-width: 2px;
-      font-size: clamp(13px, 3.6vw, 18px);
+      padding: 4px 7px;
+      border-radius: 9px;
+      border-width: 1.5px;
+      font-size: clamp(11px, 2.9vw, 15px);
       font-weight: 800;
       line-height: 1.15;
+    }
+    body.landscape-panel-hidden .compass-badge {
+      padding: 3px 7px 3px 5px;
+      gap: 5px;
+    }
+    body.landscape-panel-hidden .compass-dial {
+      width: 22px;
+      height: 22px;
     }
     body.landscape-panel-hidden .precip-legend {
       top: calc(env(safe-area-inset-top, 0px) + 46px);
@@ -722,20 +793,25 @@
       background: rgba(0, 0, 0, 0.45); padding: 1px 5px; border-radius: 4px;
     }
     body.day .osm-credit { background: rgba(255, 255, 255, 0.7); }
+    @media (orientation: portrait) {
+      .osm-credit { bottom: 64px; right: 64px; }
+    }
 
     .bottombar {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
-      padding: 7px 8px; background: var(--surface);
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(76px, 0.92fr);
+      gap: 6px;
+      padding: 6px 8px; background: var(--surface);
       border-top: 2px solid var(--border); flex-shrink: 0; align-items: stretch;
     }
     .stat {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       text-align: center; min-width: 0;
-      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      background: var(--bg); border: 1.5px solid var(--border); border-radius: 11px;
       padding: 6px 4px;
     }
     .stat-val {
-      font-size: clamp(27px, 7.6vw, 40px); font-weight: 900; line-height: 1.02;
+      font-size: clamp(23px, 6.2vw, 36px); font-weight: 900; line-height: 1.02;
       letter-spacing: -0.5px; font-variant-numeric: tabular-nums;
       white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
     }
@@ -747,12 +823,18 @@
       border-color: var(--err);
       box-shadow: inset 0 0 0 1px rgba(198, 40, 40, 0.14);
     }
-    .stat-speed .stat-val { font-size: clamp(32px, 8.8vw, 44px); }
+    .stat-speed .stat-val { font-size: clamp(30px, 8.2vw, 42px); }
     .stat-lbl {
-      font-size: clamp(12px, 3vw, 15px); font-weight: 800; color: var(--muted);
+      font-size: clamp(11px, 2.7vw, 14px); font-weight: 800; color: var(--muted);
       text-transform: uppercase; margin-top: 2px; line-height: 1;
     }
-    .stat-arrival .stat-val { color: var(--accent); }
+    .stat-sub {
+      font-size: clamp(11px, 2.8vw, 14px); font-weight: 900; color: var(--muted);
+      text-transform: uppercase; margin-top: 3px; line-height: 1;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stat-sub.has-eta { color: var(--accent); }
     .route-progress-wrap {
       position: absolute;
       right: 8px;
@@ -861,28 +943,21 @@
       width: 9px; height: 9px; border-radius: 50%;
       background: var(--ok); opacity: 0.78; flex-shrink: 0;
     }
-    .bottombar .stat-speed { grid-column: 1; grid-row: 1; }
-    .bottombar .stat-rem { grid-column: 2; grid-row: 1; }
     .bottombar .mode-btn-group {
-      grid-column: 3; grid-row: 1;
-      display: flex; gap: 4px; min-width: 0; align-items: stretch;
+      display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: stretch;
     }
-    .bottombar .stat-eta { grid-column: 1; grid-row: 2; }
-    .bottombar .stat-arrival { grid-column: 2; grid-row: 2; }
-    .bottombar .stat-clock { grid-column: 3; grid-row: 2; }
 
     .mode-btn {
-      flex: 1.55; min-width: 0;
-      min-height: 54px; padding: 0 5px; border-radius: 12px;
+      flex: 1; min-width: 0;
+      min-height: 30px; padding: 0 5px; border-radius: 9px;
       border: 2px solid var(--accent); background: var(--surface-2);
-      color: var(--text); font-size: clamp(12px, 3.3vw, 17px); font-weight: 900; cursor: pointer;
+      color: var(--text); font-size: clamp(11px, 3vw, 15px); font-weight: 900; cursor: pointer;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .mode-btn.view3d-btn {
-      flex: 0.85;
       border-color: var(--border);
       color: var(--text);
-      font-size: clamp(13px, 3.6vw, 18px);
+      font-size: clamp(12px, 3.2vw, 16px);
       padding: 0 4px;
     }
     .mode-btn.view3d-btn.active {
@@ -896,40 +971,35 @@
       .route-progress-track { width: 14px; }
       .route-progress-pct { font-size: 12px; }
       .stat { padding: 8px 6px; border-radius: 12px; }
-      .stat-val { font-size: 42px; }
+      .stat-val { font-size: 38px; }
       .stat-speed .stat-val { font-size: 46px; }
-      .stat-lbl { font-size: 15px; }
-      .bottombar .mode-btn-group { gap: 6px; }
-      .mode-btn { min-height: 68px; padding: 0 8px; font-size: 19px; }
-      .mode-btn.view3d-btn { font-size: 20px; padding: 0 8px; }
+      .stat-lbl,
+      .stat-sub { font-size: 14px; }
+      .bottombar .mode-btn-group { gap: 5px; }
+      .mode-btn { min-height: 36px; padding: 0 10px; font-size: 16px; }
+      .mode-btn.view3d-btn { font-size: 17px; padding: 0 10px; }
       .map-controls-list {
-        grid-template-columns: repeat(2, minmax(136px, 156px));
+        grid-template-columns: repeat(2, minmax(136px, 160px));
         gap: 8px;
       }
       .controls-toggle-row {
-        grid-template-columns: minmax(128px, 148px) minmax(120px, 142px) 58px;
+        grid-template-columns: minmax(118px, 144px) minmax(94px, 118px) minmax(110px, 134px);
         gap: 8px;
       }
       .controls-toggle,
       .landscape-panel-btn,
-      .stats-panel-btn { min-height: 56px; font-size: 17px; }
-      .stats-panel-btn { font-size: 20px; }
-      .map-controls-list .map-chip { min-height: 52px; font-size: 14px; }
+      .poi-toggle-btn { min-height: 54px; font-size: 16px; }
+      .map-controls-list .map-chip { min-height: 50px; font-size: 14px; }
     }
 
     @media (min-width: 980px) and (orientation: portrait) {
       .bottombar {
-        grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(180px, auto);
       }
-      .bottombar .stat-speed,
-      .bottombar .stat-rem,
-      .bottombar .stat-eta,
-      .bottombar .stat-arrival,
-      .bottombar .stat-clock,
-      .bottombar .mode-btn-group { grid-column: auto; grid-row: auto; }
-      .stat-val { font-size: 38px; }
-      .stat-speed .stat-val { font-size: 44px; }
-      .mode-btn { min-height: 70px; padding: 0 14px; font-size: 19px; }
+      .bottombar .mode-btn-group { flex-direction: row; gap: 6px; }
+      .stat-val { font-size: 40px; }
+      .stat-speed .stat-val { font-size: 46px; }
+      .mode-btn { min-height: 68px; padding: 0 14px; font-size: 18px; }
     }
 
     .modal-backdrop {
@@ -1590,20 +1660,20 @@
       }
 
       .map-controls-list {
-        grid-template-columns: repeat(2, minmax(128px, 150px));
-        gap: 7px;
+        grid-template-columns: repeat(2, minmax(128px, 152px));
+        gap: 6px;
+        padding: 8px;
       }
       .controls-toggle-row {
-        grid-template-columns: minmax(118px, 142px) minmax(112px, 136px) 56px;
+        grid-template-columns: minmax(106px, 132px) minmax(82px, 108px) minmax(96px, 124px);
         gap: 7px;
       }
       .controls-toggle,
       .landscape-panel-btn,
-      .stats-panel-btn { min-height: 52px; font-size: 16px; }
-      .stats-panel-btn { font-size: 19px; }
-      .map-controls-list .map-chip { min-height: 48px; font-size: 14px; }
+      .poi-toggle-btn { min-height: 50px; font-size: 15px; }
+      .map-controls-list .map-chip { min-height: 44px; font-size: 13px; }
 
-      /* Parem paneel: kiirus, jäänud vahemaa, aeg, kohalejõudmine, kell ja TEEKOND/KOMPASS + 2D/3D lülitid */
+      /* Parem paneel: kiirus, aeg+ETA, jäänud vahemaa ja TEEKOND/KOMPASS + 2D/3D lülitid */
       .bottombar {
         grid-column: 3;
         grid-row: 1 / -1;
@@ -1611,7 +1681,7 @@
         flex-direction: column;
         justify-content: space-between;
         align-items: stretch;
-        gap: 5px;
+        gap: 6px;
         padding: 6px;
         border-top: none;
         border-left: 2px solid var(--border);
@@ -1630,18 +1700,19 @@
       .stat {
         flex: 1;
         background: var(--bg);
-        border: 1px solid var(--border);
+        border: 1.5px solid var(--border);
         border-radius: 11px;
-        padding: 5px 6px;
+        padding: 6px;
         align-items: center;
         justify-content: center;
         text-align: center;
       }
-      .stat-val { font-size: clamp(28px, 3.6vw, 38px); letter-spacing: -0.5px; }
-      .stat-speed .stat-val { font-size: clamp(32px, 4.2vw, 44px); }
-      .stat-lbl { font-size: clamp(12px, 1.4vw, 15px); margin-top: 2px; }
+      .stat-val { font-size: clamp(28px, 3.8vw, 40px); letter-spacing: -0.5px; }
+      .stat-speed .stat-val { font-size: clamp(34px, 4.5vw, 48px); }
+      .stat-lbl,
+      .stat-sub { font-size: clamp(12px, 1.45vw, 15px); margin-top: 3px; }
       .bottombar .mode-btn-group {
-        width: 100%; display: flex; gap: 4px; flex-shrink: 0;
+        width: 100%; display: flex; flex-direction: row; gap: 4px; flex-shrink: 0;
       }
       .mode-btn {
         flex: 1.6; min-width: 0;
@@ -1655,20 +1726,21 @@
     @media (orientation: landscape) and (max-height: 480px) {
       .canvas-controls-left { bottom: 6px; left: 6px; gap: 5px; max-width: calc(100% - 62px); }
       .map-controls-list {
-        grid-template-columns: repeat(2, minmax(112px, 132px));
+        grid-template-columns: repeat(2, minmax(112px, 136px));
         gap: 5px;
+        padding: 6px;
       }
       .controls-toggle-row {
-        grid-template-columns: minmax(100px, 124px) minmax(94px, 118px) 46px;
+        grid-template-columns: minmax(90px, 114px) minmax(72px, 94px) minmax(84px, 108px);
         gap: 5px;
       }
       .canvas-controls-right { gap: 5px; bottom: 6px; right: 6px; }
-      .map-chip { min-height: 40px; padding: 0 6px; font-size: 12px; border-radius: 10px; }
-      .map-controls-list .map-chip { min-height: 40px; padding: 0 6px; font-size: 12px; }
+      .map-chip { min-height: 38px; padding: 0 6px; font-size: 12px; border-radius: 10px; }
+      .map-controls-list .map-chip { min-height: 36px; padding: 0 6px; font-size: 11.5px; }
       .controls-toggle,
       .landscape-panel-btn,
-      .stats-panel-btn { min-height: 42px; padding: 0 6px; border-radius: 10px; font-size: 14px; }
-      .stats-panel-btn { padding: 0; font-size: 16px; }
+      .poi-toggle-btn { min-height: 42px; padding: 0 6px; border-radius: 10px; font-size: 13px; }
+      body.landscape-panel-hidden.show-mgrs-bar .mgrs-bar { bottom: 54px; }
       body.landscape-panel-hidden .poi-toast { bottom: 56px; }
       .fab { width: 42px; min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
       .fab.precip-fab { font-size: 10px; }
@@ -1761,7 +1833,6 @@
         <span id="gpsDot" class="dot"></span>
         <span id="gpsSummary">GPS: idle</span>
       </button>
-      <button id="poiMenuBtn" class="icon-btn" type="button" title="Points of Interest nearby">POIs</button>
       <button id="coordToggleBtn" class="icon-btn" type="button" aria-expanded="false" title="Show or hide coordinate entry">COORDS ▾</button>
     </div>
 
@@ -1817,27 +1888,36 @@
         <canvas id="radarCanvas"></canvas>
 
         <div class="canvas-overlay-top">
-          <div id="headingBadge" class="badge compass-badge" aria-label="Heading compass">
-            <svg class="compass-dial" viewBox="0 0 36 36" aria-hidden="true">
-              <circle class="compass-dial-ring" cx="18" cy="18" r="15.5" />
-              <polygon points="18,0.5 21.2,5.2 14.8,5.2" fill="var(--accent)" />
-              <g id="headingDialRose" style="transform-origin:18px 18px;">
-                <line class="compass-dial-tick" x1="18" y1="3.4" x2="18" y2="6.4" style="stroke:#ff3d57;stroke-width:2;" />
-                <line class="compass-dial-tick" x1="32.6" y1="18" x2="29.6" y2="18" />
-                <line class="compass-dial-tick" x1="18" y1="32.6" x2="18" y2="29.6" />
-                <line class="compass-dial-tick" x1="3.4" y1="18" x2="6.4" y2="18" />
-                <polygon points="18,6.2 21.3,18 14.7,18" fill="#ff3d57" />
-                <polygon points="18,29.8 21.3,18 14.7,18" fill="rgba(160,174,192,0.78)" />
-                <circle cx="18" cy="18" r="2.2" fill="var(--bg)" stroke="var(--text)" stroke-width="1.2" />
-              </g>
-            </svg>
-            <span class="compass-readout">
-              <span id="headingCard" class="compass-card">N</span>
-              <span id="headingDeg" class="compass-deg">0°</span>
-            </span>
-            <span id="headingSrc" class="compass-src">N-UP</span>
+          <div class="overlay-top-left">
+            <button id="headingBadge" type="button" class="badge badge-btn compass-badge" aria-label="Heading compass — tap to switch orientation" title="Tap to toggle Heading Up / GPS Only / North Up">
+              <svg class="compass-dial" viewBox="0 0 36 36" aria-hidden="true">
+                <circle class="compass-dial-ring" cx="18" cy="18" r="15.5" />
+                <polygon points="18,0.5 21.2,5.2 14.8,5.2" fill="var(--accent)" />
+                <g id="headingDialRose" style="transform-origin:18px 18px;">
+                  <line class="compass-dial-tick" x1="18" y1="3.4" x2="18" y2="6.4" style="stroke:#ff3d57;stroke-width:2;" />
+                  <line class="compass-dial-tick" x1="32.6" y1="18" x2="29.6" y2="18" />
+                  <line class="compass-dial-tick" x1="18" y1="32.6" x2="18" y2="29.6" />
+                  <line class="compass-dial-tick" x1="3.4" y1="18" x2="6.4" y2="18" />
+                  <polygon points="18,6.2 21.3,18 14.7,18" fill="#ff3d57" />
+                  <polygon points="18,29.8 21.3,18 14.7,18" fill="rgba(160,174,192,0.78)" />
+                  <circle cx="18" cy="18" r="2.2" fill="var(--bg)" stroke="var(--text)" stroke-width="1.2" />
+                </g>
+              </svg>
+              <span class="compass-readout">
+                <span id="headingCard" class="compass-card">N</span>
+                <span id="headingDeg" class="compass-deg">0°</span>
+              </span>
+              <span id="headingSrc" class="compass-src">N-UP</span>
+            </button>
+            <button id="gpsMiniBadge" type="button" class="badge badge-btn gps-mini-badge" title="GPS status and diagnostics">
+              <span id="gpsMiniDot" class="dot"></span>
+              <span id="gpsMiniTxt">GPS</span>
+            </button>
           </div>
-          <button id="scaleBadge" class="badge badge-btn auto-on" type="button" title="Tap to toggle Auto Zoom">AUTO · 30 m</button>
+          <div class="overlay-top-right">
+            <button id="scaleBadge" class="badge badge-btn auto-on" type="button" title="Tap to toggle Auto Zoom">AUTO · 30 m</button>
+            <div id="clockBadge" class="badge clock-badge" aria-label="Current time"><span id="clockVal">--:--</span></div>
+          </div>
         </div>
 
         <div id="precipLegend" class="precip-legend" aria-hidden="true">
@@ -1890,20 +1970,23 @@
 
         <div class="canvas-controls-left">
           <div id="mapControlsList" class="map-controls-list collapsed">
-            <button id="gpxMenuBtn" class="map-chip span-2" type="button">GPX · REC · OFFLINE</button>
-            <button id="groupMenuBtn" class="map-chip" type="button">GROUP</button>
-            <button id="wakeBtn" class="map-chip" type="button" aria-pressed="false" title="Keep screen awake">AWAKE</button>
+            <div class="menu-section-lbl">Ride Settings</div>
             <button id="soundBtn" class="map-chip active" type="button">SOUND</button>
             <button id="themeBtn" class="map-chip" type="button">NIGHT</button>
-            <button id="orientBtn" class="map-chip" type="button">HEADING UP</button>
             <button id="baseMapBtn" class="map-chip" type="button">MAP: GRAPHIC</button>
-            <button id="speedWarnBtn" class="map-chip active span-2" type="button" aria-pressed="true" title="Visual +15 km/h speed warning when speed panel is hidden">SPEED WARN: ON</button>
+            <button id="wakeBtn" class="map-chip" type="button" aria-pressed="false" title="Keep screen awake">AWAKE</button>
+            <button id="speedWarnBtn" class="map-chip active" type="button" aria-pressed="true" title="Visual +15 km/h speed warning when speed panel is hidden">WARN: ON</button>
+            <button id="statsPanelBtn" class="map-chip active" type="button" aria-expanded="true" title="Show or hide speed/info panel">STATS: ON</button>
+            <div class="menu-section-lbl menu-section-sep">Tools</div>
+            <button id="gpxMenuBtn" class="map-chip span-2" type="button">GPX · REC · OFFLINE</button>
+            <button id="groupMenuBtn" class="map-chip" type="button">GROUP</button>
+            <button id="mgrsToggleBtn" class="map-chip" type="button" aria-pressed="false" title="Show or hide MGRS coordinates bar">MGRS: OFF</button>
           </div>
           <button id="skipStopBtn" class="skip-stop-btn" type="button" title="Skip next waypoint">SKIP STOP</button>
           <div class="controls-toggle-row">
-            <button id="landscapePanelBtn" class="map-chip landscape-panel-btn" type="button" aria-expanded="false" title="Show or hide search panel">▼ SEARCH</button>
+            <button id="landscapePanelBtn" class="map-chip landscape-panel-btn" type="button" aria-expanded="false" title="Show or hide search panel">SEARCH</button>
+            <button id="poiMenuBtn" class="map-chip poi-toggle-btn" type="button" title="Points of Interest nearby">POIs</button>
             <button id="mapControlsToggleBtn" class="map-chip controls-toggle" type="button" aria-expanded="false">MENU ▴</button>
-            <button id="statsPanelBtn" class="map-chip stats-panel-btn" type="button" aria-expanded="true" title="Hide or show speed/info panel">▼</button>
           </div>
         </div>
 
@@ -1935,10 +2018,8 @@
 
     <div id="bottombar" class="bottombar">
       <div class="stat stat-speed"><span id="speedVal" class="stat-val">0</span><span class="stat-lbl">km/h</span></div>
+      <div class="stat stat-eta"><span id="etaVal" class="stat-val">--</span><span id="arrivalVal" class="stat-sub">TIME · ETA</span></div>
       <div class="stat stat-rem"><span id="remDistVal" class="stat-val">--</span><span class="stat-lbl">Left</span></div>
-      <div class="stat stat-eta"><span id="etaVal" class="stat-val">--</span><span class="stat-lbl">Time</span></div>
-      <div class="stat stat-arrival"><span id="arrivalVal" class="stat-val">--</span><span class="stat-lbl">ETA</span></div>
-      <div class="stat stat-clock"><span id="clockVal" class="stat-val">--:--</span><span class="stat-lbl">Clock</span></div>
       <div class="mode-btn-group">
         <button id="modeBtn" class="mode-btn" type="button">ROUTE</button>
         <button id="view3dBtn" class="mode-btn view3d-btn" type="button" title="Toggle 2D / 3D view">2D</button>
@@ -2165,6 +2246,7 @@
 
       const el = {
         gpsPill: $("gpsPill"), gpsDot: $("gpsDot"), gpsSummary: $("gpsSummary"),
+        gpsMiniBadge: $("gpsMiniBadge"), gpsMiniDot: $("gpsMiniDot"), gpsMiniTxt: $("gpsMiniTxt"),
         searchWrap: $("searchWrap"),
         wakeBtn: $("wakeBtn"), soundBtn: $("soundBtn"), themeBtn: $("themeBtn"),
         searchInput: $("searchInput"), searchBtn: $("searchBtn"), wpBtn: $("wpBtn"), clearBtn: $("clearBtn"),
@@ -2195,6 +2277,7 @@
         speedWarnBtn: $("speedWarnBtn"),
         gpxMenuBtn: $("gpxMenuBtn"),
         groupMenuBtn: $("groupMenuBtn"),
+        mgrsToggleBtn: $("mgrsToggleBtn"),
         poiMenuBtn: $("poiMenuBtn"),
         orientBtn: $("orientBtn"), view3dBtn: $("view3dBtn"), baseMapBtn: $("baseMapBtn"), mapCredit: $("mapCredit"),
         offrouteBanner: $("offrouteBanner"), recalcBtn: $("recalcBtn"),
@@ -3991,12 +4074,14 @@
           el.clockVal.textContent = clockStr;
         }
         if (el.arrivalVal) {
-          const arrStr = (state.route && Number.isFinite(state.lastRemSec))
-            ? formatClockTime(nowMs + Math.max(0, state.lastRemSec) * 1000)
-            : "--";
+          const hasEta = Boolean(state.route && Number.isFinite(state.lastRemSec));
+          const arrStr = hasEta
+            ? `ETA ${formatClockTime(nowMs + Math.max(0, state.lastRemSec) * 1000)}`
+            : "TIME · ETA";
           if (el.arrivalVal.textContent !== arrStr) {
             el.arrivalVal.textContent = arrStr;
           }
+          el.arrivalVal.classList.toggle("has-eta", hasEta);
         }
       }
 
@@ -6887,8 +6972,11 @@
           el.gpsCta.classList.add("hidden");
           const acc = g.accuracy !== null ? Math.round(g.accuracy) : null;
           const lbl = g.lowAccuracyMode ? "Net" : "GPS";
-          el.gpsDot.className = "dot " + (acc !== null && acc <= 35 ? "ok" : "warn");
+          const dotCls = "dot " + (acc !== null && acc <= 35 ? "ok" : "warn");
+          el.gpsDot.className = dotCls;
           el.gpsSummary.textContent = acc !== null ? `${lbl} ±${acc} m` : `${lbl} OK`;
+          if (el.gpsMiniDot) el.gpsMiniDot.className = dotCls;
+          if (el.gpsMiniTxt) el.gpsMiniTxt.textContent = acc !== null ? `${lbl} ${acc}m` : lbl;
           el.dAcc.textContent = acc !== null ? `±${acc} m (${lbl})` : lbl;
           const kmh = Math.round(g.smoothSpeedKmh || 0);
           const hdgDegNow = getActiveHeading().deg;
@@ -6903,8 +6991,11 @@
           hideSpeedWarnBanner();
           el.dMgrsPos.textContent = "--";
           el.gpsCta.classList.toggle("hidden", state.ctaDismissed);
-          el.gpsDot.className = "dot " + (g.status === "init" ? "warn" : "");
+          const idleDotCls = "dot " + (g.status === "init" ? "warn" : "");
+          el.gpsDot.className = idleDotCls;
           el.gpsSummary.textContent = g.status === "init" ? "GPS: searching..." : (g.status === "error" ? "GPS: error" : "GPS: idle");
+          if (el.gpsMiniDot) el.gpsMiniDot.className = idleDotCls;
+          if (el.gpsMiniTxt) el.gpsMiniTxt.textContent = g.status === "init" ? "GPS..." : (g.status === "error" ? "GPS !" : "GPS");
           el.dAcc.textContent = "--";
           el.dSpdHdg.textContent = "--";
           el.gpsCtaText.textContent = g.errorText || "Tap «START GPS» (outdoors) or «NET GPS» (indoors).";
@@ -14514,7 +14605,7 @@
       function applySpeedWarnEnabled(enabled, saveToStorage) {
         state.speedWarnEnabled = Boolean(enabled);
         if (el.speedWarnBtn) {
-          el.speedWarnBtn.textContent = state.speedWarnEnabled ? "SPEED WARN: ON" : "SPEED WARN: OFF";
+          el.speedWarnBtn.textContent = state.speedWarnEnabled ? "WARN: ON" : "WARN: OFF";
           el.speedWarnBtn.classList.toggle("active", state.speedWarnEnabled);
           el.speedWarnBtn.setAttribute("aria-pressed", state.speedWarnEnabled ? "true" : "false");
         }
@@ -15093,14 +15184,17 @@
 
       el.scaleBadge.addEventListener("click", toggleAutoZoomByUser);
 
-      el.orientBtn.addEventListener("click", () => {
+      function cycleOrientMode() {
         const order = ["heading", "gps_only", "north"];
         const labels = { heading: "HEADING UP", gps_only: "GPS ONLY", north: "NORTH UP" };
         state.orientMode = order[(order.indexOf(state.orientMode) + 1) % order.length];
-        el.orientBtn.textContent = labels[state.orientMode];
+        if (el.orientBtn) el.orientBtn.textContent = labels[state.orientMode];
         addLog("Map orientation: " + labels[state.orientMode]);
+        showToast("Map: " + labels[state.orientMode], 1600);
         state.needsRedraw = true;
-      });
+      }
+      if (el.headingBadge) el.headingBadge.addEventListener("click", cycleOrientMode);
+      if (el.orientBtn) el.orientBtn.addEventListener("click", cycleOrientMode);
 
       function applyView3dMode(enabled, saveToStorage, instant) {
         state.view3d = Boolean(enabled);
@@ -15525,28 +15619,36 @@
       function updateStatsPanelBtnLabel() {
         if (!el.statsPanelBtn) return;
         const isHidden = document.body.classList.contains("stats-panel-hidden");
-        const ls = isLandscapeViewport();
+        el.statsPanelBtn.classList.toggle("active", !isHidden);
         el.statsPanelBtn.classList.toggle("accent", isHidden);
         el.statsPanelBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
-        el.statsPanelBtn.textContent = ls
-          ? (isHidden ? "◀" : "▶")
-          : (isHidden ? "▲" : "▼");
-        el.statsPanelBtn.title = ls
-          ? (isHidden ? "Show right panel" : "Hide right panel")
-          : (isHidden ? "Show bottom panel" : "Hide bottom panel");
+        el.statsPanelBtn.textContent = isHidden ? "STATS: OFF" : "STATS: ON";
+        el.statsPanelBtn.title = isHidden ? "Show speed and trip stats bar" : "Hide speed and trip stats bar";
       }
 
       function updatePanelToggleBtnLabel() {
         if (el.landscapePanelBtn) {
           const isHidden = document.body.classList.contains("landscape-panel-hidden");
-          const ls = isLandscapeViewport();
           el.landscapePanelBtn.classList.toggle("accent", !isHidden);
           el.landscapePanelBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
-          el.landscapePanelBtn.textContent = ls
-            ? (isHidden ? "▶ SEARCH" : "◀ HIDE")
-            : (isHidden ? "▼ SEARCH" : "▲ HIDE");
+          el.landscapePanelBtn.textContent = isHidden ? "SEARCH" : "HIDE";
         }
         updateStatsPanelBtnLabel();
+      }
+
+      function applyMgrsBarVisible(show, saveToStorage) {
+        const isShown = Boolean(show);
+        document.body.classList.toggle("show-mgrs-bar", isShown);
+        if (el.mgrsToggleBtn) {
+          el.mgrsToggleBtn.classList.toggle("active", isShown);
+          el.mgrsToggleBtn.setAttribute("aria-pressed", isShown ? "true" : "false");
+          el.mgrsToggleBtn.textContent = isShown ? "MGRS: ON" : "MGRS: OFF";
+        }
+        if (saveToStorage) {
+          try { localStorage.setItem("motonav_show_mgrs_bar", isShown ? "1" : "0"); } catch (_) {}
+        }
+        if (isShown) updateMgrsBar();
+        scheduleResizeCanvas();
       }
 
       function setStatsPanelHidden(hidden, saveToStorage) {
@@ -15622,6 +15724,12 @@
           setStatsPanelHidden(!currentlyHidden, true);
         });
       }
+      if (el.mgrsToggleBtn) {
+        el.mgrsToggleBtn.addEventListener("click", () => {
+          const currentlyShown = document.body.classList.contains("show-mgrs-bar");
+          applyMgrsBarVisible(!currentlyShown, true);
+        });
+      }
       if (el.speedWarnBtn) {
         el.speedWarnBtn.addEventListener("click", () => {
           applySpeedWarnEnabled(!state.speedWarnEnabled, true);
@@ -15633,7 +15741,9 @@
         });
       }
 
-      el.gpsPill.addEventListener("click", () => { updateGpsUI(); el.diagModal.classList.add("open"); });
+      function openDiagModal() { updateGpsUI(); el.diagModal.classList.add("open"); }
+      el.gpsPill.addEventListener("click", openDiagModal);
+      if (el.gpsMiniBadge) el.gpsMiniBadge.addEventListener("click", openDiagModal);
       el.closeDiagBtn.addEventListener("click", () => el.diagModal.classList.remove("open"));
       function scheduleResizeCanvas() {
         updatePanelToggleBtnLabel();
@@ -15931,6 +16041,7 @@
       let savedPrecipOn = false;
       let savedLsPanelHidden = true;
       let savedStatsPanelHidden = false;
+      let savedShowMgrsBar = false;
       let savedSpeedWarnEnabled = true;
       let savedThemeMode = "auto";
       let savedCoordSys = "mgrs";
@@ -15950,6 +16061,7 @@
         const storedLs = localStorage.getItem("motonav_ls_panel_hidden");
         if (storedLs !== null) savedLsPanelHidden = storedLs !== "0";
         savedStatsPanelHidden = localStorage.getItem("motonav_stats_panel_hidden") === "1";
+        savedShowMgrsBar = localStorage.getItem("motonav_show_mgrs_bar") === "1";
         const storedSpdWarn = localStorage.getItem("motonav_speed_warn");
         if (storedSpdWarn !== null) savedSpeedWarnEnabled = storedSpdWarn !== "0";
         const storedTheme = localStorage.getItem("motonav_theme_mode");
@@ -15974,6 +16086,7 @@
       setSearchPanelOpen(savedSearchOpen, false);
       setMapControlsOpen(savedControlsOpen, false);
       setLandscapePanelHidden(savedLsPanelHidden, false);
+      applyMgrsBarVisible(savedShowMgrsBar, false);
       applySpeedWarnEnabled(savedSpeedWarnEnabled, false);
       setStatsPanelHidden(savedStatsPanelHidden, false);
       restoreGpxAndRecorderFromStorage();
