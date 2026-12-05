@@ -1065,10 +1065,20 @@
     .poi-cat-btn.selected {
       border-color: var(--accent); background: rgba(255, 170, 0, 0.16);
     }
+    .poi-cat-btn.poi-cat-all {
+      grid-column: span 2; min-height: 42px; justify-content: center;
+      font-size: 12px; letter-spacing: 0.4px; text-transform: uppercase;
+    }
+    .poi-cat-state {
+      margin-left: auto; font-size: 10px; font-weight: 900;
+      letter-spacing: 0.3px; color: var(--muted);
+    }
+    .poi-cat-btn.selected .poi-cat-state { color: var(--accent); }
     .poi-dot {
       width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
       border: 2px solid #ffffff;
     }
+    .poi-dot.sm { width: 10px; height: 10px; border-width: 1.5px; }
 
     .radius-row {
       display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap;
@@ -1094,6 +1104,8 @@
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .poi-item:last-child { border-bottom: none; }
+    .poi-item-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .poi-item-text { min-width: 0; }
     .poi-item strong { display: block; font-size: 14px; }
     .poi-item small {
       display: block; font-size: 11px; color: var(--muted); margin-top: 2px;
@@ -2932,8 +2944,11 @@
         },
 
         pois: {
-          activeCatId: null,
+          activeCatIds: [],
           reqSeq: 0,
+          reqSeqByCat: {},
+          itemsByCat: {},
+          metaByCat: {},
           items: [],
           center: null,
           radiusM: 0,
@@ -3353,13 +3368,13 @@
         state.zoomIndex = findNearestZoomIndex(clamped);
         setAutoZoomMode(false, false);
         updatePoiRadiusButtons();
-        if (!skipPoiFetch && state.pois.activeCatId) {
+        if (!skipPoiFetch && hasActivePois()) {
           fetchPois(clamped > state.pois.radiusM);
         }
         const bm = getActiveBaseMap();
         if (!skipRoadFetch && bm.useVectorOverlay && clamped <= 5000) {
           fetchNearbyRoads(false);
-        } else if (!state.pois.activeCatId) {
+        } else if (!hasActivePois()) {
           el.roadsStatus.textContent = bm.shortStatus;
         }
       }
@@ -4477,7 +4492,7 @@
           } else {
             updatePoiRadiusButtons();
             if (state.radarRadiusM <= 5500) fetchNearbyRoads(false);
-            if (state.pois.activeCatId) fetchPois(false);
+            if (hasActivePois()) fetchPois(false);
           }
         }
       }
@@ -4493,6 +4508,100 @@
       }, { passive: false });
 
       /* ===================== KAHEMOOTORILINE HUVIPUNKTIDE OTSING ===================== */
+
+      function hasActivePois() {
+        return Array.isArray(state.pois.activeCatIds) && state.pois.activeCatIds.length > 0;
+      }
+
+      function isPoiCatActive(catId) {
+        return Array.isArray(state.pois.activeCatIds) && state.pois.activeCatIds.includes(catId);
+      }
+
+      function getActivePoiCats() {
+        if (!Array.isArray(state.pois.activeCatIds)) return [];
+        return state.pois.activeCatIds.map(getPoiCat).filter(Boolean);
+      }
+
+      function getPoiCatMeta(catId) {
+        if (!state.pois.metaByCat[catId]) {
+          state.pois.metaByCat[catId] = { center: null, radiusM: 0, lastAttemptMs: 0, fetching: false };
+        }
+        return state.pois.metaByCat[catId];
+      }
+
+      function syncPoiFetchingFlag() {
+        let anyFetching = false;
+        let minRadius = Infinity;
+        let latestCenter = state.pois.center;
+        for (let i = 0; i < state.pois.activeCatIds.length; i++) {
+          const cid = state.pois.activeCatIds[i];
+          const m = state.pois.metaByCat[cid];
+          if (m) {
+            if (m.fetching) anyFetching = true;
+            if (m.radiusM > 0 && m.radiusM < minRadius) minRadius = m.radiusM;
+            if (m.center) latestCenter = m.center;
+          } else {
+            minRadius = 0;
+          }
+        }
+        state.pois.fetching = anyFetching;
+        state.pois.radiusM = (state.pois.activeCatIds.length > 0 && Number.isFinite(minRadius)) ? minRadius : 0;
+        if (latestCenter) state.pois.center = latestCenter;
+      }
+
+      function rebuildCombinedPoiItems(refCenter) {
+        const center = refCenter || getMapCenter();
+        const activeIds = state.pois.activeCatIds || [];
+        if (!activeIds.length) {
+          state.pois.items = [];
+          state.pois.rendered = [];
+          syncPoiFetchingFlag();
+          return;
+        }
+        const out = [];
+        for (let ci = 0; ci < activeIds.length; ci++) {
+          const cid = activeIds[ci];
+          const cat = getPoiCat(cid);
+          const list = state.pois.itemsByCat[cid];
+          if (!cat || !Array.isArray(list)) continue;
+          for (let i = 0; i < list.length; i++) {
+            const raw = list[i];
+            if (!raw || !Number.isFinite(raw.lat) || !Number.isFinite(raw.lon)) continue;
+            const item = raw.catId ? raw : Object.assign({}, raw, { catId: cid, color: raw.color || cat.color, code: raw.code || cat.code });
+            // Eemalda dubleerimine sama kategooria või Food + Cafés kattuvuse korral (nt kohvik mõlemas)
+            let mergedIdx = -1;
+            for (let j = 0; j < out.length; j++) {
+              const ex = out[j];
+              const sameOrFoodCafe = ex.catId === item.catId ||
+                (ex.catId === "food" && item.catId === "cafe") ||
+                (ex.catId === "cafe" && item.catId === "food");
+              if (sameOrFoodCafe && isSamePoi(ex, item, true)) {
+                mergedIdx = j;
+                break;
+              }
+            }
+            if (mergedIdx >= 0) {
+              const ex = out[mergedIdx];
+              const better = pickBetterPoi(ex, item);
+              // Kui mõlemad Food ja Cafés on aktiivsed, eelista kohvikul täpsemat Cafés märgistust
+              const preferCafe = ex.catId === "cafe" ? ex : (item.catId === "cafe" ? item : better);
+              out[mergedIdx] = Object.assign({}, better, {
+                catId: preferCafe.catId,
+                color: preferCafe.color,
+                code: preferCafe.code,
+                distM: center ? distanceMeters(center, better) : (better.distM || 0)
+              });
+            } else {
+              out.push(Object.assign({}, item, {
+                distM: center ? distanceMeters(center, item) : (item.distM || 0)
+              }));
+            }
+          }
+        }
+        out.sort((a, b) => (a.distM || 0) - (b.distM || 0));
+        state.pois.items = out;
+        syncPoiFetchingFlag();
+      }
 
       function getEffectivePoiRadiusM() {
         const preferred = Number.isFinite(state.pois.searchRadiusM) && state.pois.searchRadiusM >= 1000
@@ -4514,16 +4623,20 @@
       }
 
       function updatePoiButtonLabel() {
-        const cat = getPoiCat(state.pois.activeCatId);
-        if (!cat) {
+        const cats = getActivePoiCats();
+        if (!cats.length) {
           el.poiMenuBtn.textContent = "POIs";
           el.poiMenuBtn.classList.remove("accent");
           return;
         }
         const inCircle = countPoisInCircle();
+        const tag = cats.length === 1
+          ? cats[0].label
+          : (cats.length === POI_CATEGORIES.length ? "ALL" : `${cats.length}`);
+        const prefix = cats.length === 1 ? "POI" : "POIs";
         el.poiMenuBtn.textContent = state.pois.fetching && inCircle === 0
-          ? `POI: ${cat.label}...`
-          : `POI: ${cat.label} (${inCircle})`;
+          ? `${prefix}: ${tag}...`
+          : `${prefix}: ${tag} (${inCircle})`;
         el.poiMenuBtn.classList.add("accent");
       }
 
@@ -4537,25 +4650,39 @@
       }
 
       function renderPoiModalContent() {
-        const btns = el.poiCatGrid.querySelectorAll(".poi-cat-btn");
+        const btns = el.poiCatGrid.querySelectorAll(".poi-cat-btn[data-cat]");
         btns.forEach((b) => {
-          b.classList.toggle("selected", b.getAttribute("data-cat") === state.pois.activeCatId);
+          const isOn = isPoiCatActive(b.getAttribute("data-cat"));
+          b.classList.toggle("selected", isOn);
+          b.setAttribute("aria-pressed", isOn ? "true" : "false");
+          const st = b.querySelector(".poi-cat-state");
+          if (st) st.textContent = isOn ? "ON" : "OFF";
         });
+        const allBtn = el.poiCatGrid.querySelector(".poi-cat-all");
+        const allOn = state.pois.activeCatIds.length === POI_CATEGORIES.length;
+        if (allBtn) {
+          allBtn.classList.toggle("selected", allOn);
+          allBtn.setAttribute("aria-pressed", allOn ? "true" : "false");
+          allBtn.textContent = allOn ? "ALL POIs: ON (TAP TO TURN OFF)" : "ENABLE ALL POIs";
+        }
         updatePoiRadiusButtons();
 
-        const cat = getPoiCat(state.pois.activeCatId);
+        const cats = getActivePoiCats();
         const curR = getEffectivePoiRadiusM();
-        el.poiModalSub.textContent = cat
-          ? `${cat.label} · radius ${formatDistance(curR)}${state.pois.sourceNote ? " (" + state.pois.sourceNote + ")" : ""}`
-          : `Select a category and radius (current ${formatDistance(curR)}, up to 100 km).`;
+        const catsTitle = cats.length === POI_CATEGORIES.length
+          ? "All categories"
+          : cats.map((c) => c.label).join(" + ");
+        el.poiModalSub.textContent = cats.length
+          ? `${catsTitle} · radius ${formatDistance(curR)}${state.pois.sourceNote ? " (" + state.pois.sourceNote + ")" : ""}`
+          : `Tap categories to toggle ON/OFF (multi-select, up to 100 km).`;
 
         const center = getMapCenter();
         if (!center) {
           el.poiList.innerHTML = `<div class="poi-list-empty">Start GPS first to search nearby POIs.</div>`;
           return;
         }
-        if (!cat) {
-          el.poiList.innerHTML = `<div class="poi-list-empty">Select a POI category above.</div>`;
+        if (!cats.length) {
+          el.poiList.innerHTML = `<div class="poi-list-empty">Tap one or more POI categories above.</div>`;
           return;
         }
 
@@ -4566,21 +4693,26 @@
 
         if (visible.length === 0) {
           el.poiList.innerHTML = state.pois.fetching
-            ? `<div class="poi-list-empty">Searching «${escapeHtml(cat.label)}» within ${formatDistance(curR)}...</div>`
+            ? `<div class="poi-list-empty">Searching «${escapeHtml(catsTitle)}» within ${formatDistance(curR)}...</div>`
             : `<div class="poi-list-empty">No POIs found within ${formatDistance(curR)}. Try a larger radius (25–100 km).</div>`;
           return;
         }
 
         el.poiList.innerHTML = "";
-        visible.slice(0, 140).forEach((entry) => {
+        visible.slice(0, 160).forEach((entry) => {
           const p = entry.poi;
+          const pCat = getPoiCat(p.catId) || cats[0];
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "poi-item";
-          const baseSub = p.sub || cat.label;
+          const baseSub = p.sub || (pCat ? pCat.label : "POI");
           const addrSub = p.verified ? `${baseSub} · ✓` : baseSub;
+          const dotColor = p.color || (pCat ? pCat.color : "#ffaa00");
           btn.innerHTML =
-            `<div><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(addrSub)}</small></div>` +
+            `<div class="poi-item-main">` +
+            `<span class="poi-dot sm" style="background:${dotColor}"></span>` +
+            `<div class="poi-item-text"><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(addrSub)}</small></div>` +
+            `</div>` +
             `<span class="poi-item-dist">${formatDistance(entry.dist)}</span>`;
           btn.addEventListener("click", () => {
             el.poiModal.classList.remove("open");
@@ -4645,12 +4777,16 @@
         return !raw || POI_GENERIC_NAMES.has(raw);
       }
 
-      function isSamePoi(a, b) {
+      function isSamePoi(a, b, allowFoodCafeOverlap) {
         if (!a || !b) return false;
-        if (a.catId && b.catId && a.catId !== b.catId) return false;
+        if (a.catId && b.catId && a.catId !== b.catId) {
+          const isFoodCafe = allowFoodCafeOverlap &&
+            ((a.catId === "food" && b.catId === "cafe") || (a.catId === "cafe" && b.catId === "food"));
+          if (!isFoodCafe) return false;
+        }
         if (a.id && b.id && a.id === b.id) return true;
-        // Kaks erinevat käsitsi kontrollitud baasnimistu kirjet ei liideta kunagi kokku
-        if (a.verified && b.verified && a.id !== b.id) return false;
+        // Kaks erinevat käsitsi kontrollitud baasnimistu kirjet ei liideta kunagi kokku (v.a Food+Cafe sama koha kattuvus)
+        if (a.verified && b.verified && a.id !== b.id && a.catId === b.catId) return false;
 
         const d = distanceMeters(a, b);
         if (d > 240) return false;
@@ -5085,26 +5221,11 @@
         return out;
       }
 
-      async function fetchPois(force, bypassCache) {
-        const cat = getPoiCat(state.pois.activeCatId);
-        if (!cat) return;
-        const center = getMapCenter();
-        if (!center) {
-          renderPoiModalContent();
-          showToast("Start GPS first!", 2500);
-          return;
-        }
+      async function fetchSinglePoiCategory(cat, center, reqRadius, inEstonia, force, bypassCache) {
+        const meta = getPoiCatMeta(cat.id);
+        if (!force && meta.fetching) return;
 
-        const reqRadius = getEffectivePoiRadiusM();
-        const inEstonia = isCoordInEstonia(center.lat, center.lon);
-
-        // Ära katkesta pooleliolevat POI-päringut iga 1 s GPS-i uuendusega!
-        if (!force && state.pois.fetching) {
-          updatePoiButtonLabel();
-          return;
-        }
-
-        // Kohene vastus mälupuhvrist (kategooriate vahetamisel 0 ms!)
+        // Kohene vastus kategooria mälupuhvrist (0 ms!)
         if (!bypassCache) {
           const cached = poiCache.get(cat.id);
           if (
@@ -5114,11 +5235,12 @@
             cached.items.length > 0 &&
             distanceMeters(cached.center, center) < Math.min(8000, Math.max(500, cached.radiusM * 0.35))
           ) {
-            state.pois.reqSeq += 1;
-            state.pois.items = cached.items;
-            state.pois.center = cached.center;
-            state.pois.radiusM = cached.radiusM;
-            state.pois.fetching = false;
+            state.pois.reqSeqByCat[cat.id] = (state.pois.reqSeqByCat[cat.id] || 0) + 1;
+            state.pois.itemsByCat[cat.id] = cached.items.slice();
+            meta.center = cached.center;
+            meta.radiusM = cached.radiusM;
+            meta.fetching = false;
+            rebuildCombinedPoiItems(center);
             const cnt = countPoisInCircle();
             state.pois.sourceNote = cnt > 0 ? `${cnt} found (cached)` : "no results";
             updatePoiButtonLabel();
@@ -5128,11 +5250,13 @@
           }
         }
 
-        if (!force && state.pois.center && state.pois.radiusM >= reqRadius) {
-          const moved = distanceMeters(state.pois.center, center);
-          const rollingStepM = Math.min(8000, Math.max(500, state.pois.radiusM * 0.35));
-          const recentEmpty = state.pois.items.length === 0 && (Date.now() - state.pois.lastAttemptMs) < 15000;
-          if ((state.pois.items.length > 0 && moved < rollingStepM) || (recentEmpty && moved < Math.max(300, reqRadius * 0.25))) {
+        const existingCatItems = state.pois.itemsByCat[cat.id] || [];
+        if (!force && meta.center && meta.radiusM >= reqRadius) {
+          const moved = distanceMeters(meta.center, center);
+          const rollingStepM = Math.min(8000, Math.max(500, meta.radiusM * 0.35));
+          const recentEmpty = existingCatItems.length === 0 && (Date.now() - meta.lastAttemptMs) < 15000;
+          if ((existingCatItems.length > 0 && moved < rollingStepM) || (recentEmpty && moved < Math.max(300, reqRadius * 0.25))) {
+            rebuildCombinedPoiItems(center);
             updatePoiButtonLabel();
             renderPoiModalContent();
             state.needsRedraw = true;
@@ -5140,20 +5264,28 @@
           }
         }
 
-        const mySeq = ++state.pois.reqSeq;
-        const isCancelled = () => mySeq !== state.pois.reqSeq;
-        state.pois.fetching = true;
-        state.pois.lastAttemptMs = Date.now();
+        const mySeq = (state.pois.reqSeqByCat[cat.id] || 0) + 1;
+        state.pois.reqSeqByCat[cat.id] = mySeq;
+        const isCancelled = () => mySeq !== state.pois.reqSeqByCat[cat.id] || !isPoiCatActive(cat.id);
+        meta.fetching = true;
+        meta.lastAttemptMs = Date.now();
+        state.pois.lastAttemptMs = meta.lastAttemptMs;
+        syncPoiFetchingFlag();
         state.pois.sourceNote = "searching...";
+
+        if (!Array.isArray(state.pois.itemsByCat[cat.id])) {
+          state.pois.itemsByCat[cat.id] = [];
+        }
 
         // 0 ms kohene kuva Eesti võrdlusmeetodil kontrollitud baasnimistust (kui asutakse Eestis)
         if (inEstonia) {
           const verifiedSeed = getVerifiedEstoniaPois(cat, center, reqRadius);
           if (verifiedSeed.length > 0) {
-            state.pois.items = mergePoiItems(state.pois.items, verifiedSeed, center, reqRadius);
-            state.pois.center = center;
-            state.pois.radiusM = reqRadius;
-            state.pois.sourceNote = `${verifiedSeed.length} verified, checking open data...`;
+            state.pois.itemsByCat[cat.id] = mergePoiItems(state.pois.itemsByCat[cat.id], verifiedSeed, center, reqRadius);
+            meta.center = center;
+            meta.radiusM = reqRadius;
+            rebuildCombinedPoiItems(center);
+            state.pois.sourceNote = `${countPoisInCircle()} verified, checking open data...`;
             state.needsRedraw = true;
           }
         }
@@ -5164,9 +5296,10 @@
 
         const applyBatch = (incoming, noteLabel) => {
           if (isCancelled() || !incoming || incoming.length === 0) return;
-          state.pois.items = mergePoiItems(state.pois.items, incoming, center, reqRadius);
-          state.pois.center = center;
-          state.pois.radiusM = reqRadius;
+          state.pois.itemsByCat[cat.id] = mergePoiItems(state.pois.itemsByCat[cat.id] || [], incoming, center, reqRadius);
+          meta.center = center;
+          meta.radiusM = reqRadius;
+          rebuildCombinedPoiItems(center);
           if (noteLabel) state.pois.sourceNote = noteLabel;
           updatePoiButtonLabel();
           renderPoiModalContent();
@@ -5204,41 +5337,88 @@
           : Promise.resolve();
 
         await Promise.all([photonPromise, overpassPromise, nominatimPromise, inAdsPromise]);
-        if (isCancelled()) return;
+        if (isCancelled()) {
+          meta.fetching = false;
+          syncPoiFetchingFlag();
+          return;
+        }
 
         // Kui tulemusi veel vähe, küsi Nominatimist ka ülejäänud märksõnad
         const activeNmTerms = (inEstonia ? cat.nominatimTerms : (cat.globalNominatimTerms || cat.nominatimTerms)) || [];
-        if (state.pois.items.length < 3 && activeNmTerms.length > 3) {
+        if ((state.pois.itemsByCat[cat.id] || []).length < 3 && activeNmTerms.length > 3) {
           const extraNm = await fetchPoisFromNominatim(cat, center, reqRadius, isCancelled);
-          if (isCancelled()) return;
+          if (isCancelled()) {
+            meta.fetching = false;
+            syncPoiFetchingFlag();
+            return;
+          }
           if (extraNm.length > 0) {
-            state.pois.items = mergePoiItems(state.pois.items, extraNm, center, reqRadius);
+            state.pois.itemsByCat[cat.id] = mergePoiItems(state.pois.itemsByCat[cat.id] || [], extraNm, center, reqRadius);
             addLog(`Nominatim POI (extended): +${extraNm.length} (${cat.label})`);
           }
         }
 
-        state.pois.center = center;
-        state.pois.radiusM = reqRadius;
-        state.pois.fetching = false;
-        if (state.pois.items.length > 0) {
+        meta.center = center;
+        meta.radiusM = reqRadius;
+        meta.fetching = false;
+        const catItems = state.pois.itemsByCat[cat.id] || [];
+        if (catItems.length > 0) {
           poiCache.set(cat.id, {
             center,
             radiusM: reqRadius,
-            items: state.pois.items.slice(),
+            items: catItems.slice(),
             ts: Date.now()
           });
         }
+        rebuildCombinedPoiItems(center);
         const cnt = countPoisInCircle();
-        state.pois.sourceNote = cnt > 0 ? `${cnt} in range (Estonia)` : "no results";
+        if (!state.pois.fetching) {
+          state.pois.sourceNote = cnt > 0 ? `${cnt} in range` : "no results";
+        }
+        updatePoiButtonLabel();
+        renderPoiModalContent();
+        state.needsRedraw = true;
+      }
+
+      async function fetchPois(force, bypassCache, onlyCatIds) {
+        const targetIds = Array.isArray(onlyCatIds) && onlyCatIds.length
+          ? onlyCatIds.filter((id) => isPoiCatActive(id))
+          : state.pois.activeCatIds.slice();
+        const cats = targetIds.map(getPoiCat).filter(Boolean);
+        if (!cats.length) return;
+
+        const center = getMapCenter();
+        if (!center) {
+          renderPoiModalContent();
+          showToast("Start GPS first!", 2500);
+          return;
+        }
+
+        const reqRadius = getEffectivePoiRadiusM();
+        const inEstonia = isCoordInEstonia(center.lat, center.lon);
+
+        await Promise.all(
+          cats.map((cat) => fetchSinglePoiCategory(cat, center, reqRadius, inEstonia, force, bypassCache))
+        );
+
+        rebuildCombinedPoiItems(center);
+        const cnt = countPoisInCircle();
+        if (!state.pois.fetching) {
+          state.pois.sourceNote = cnt > 0 ? `${cnt} in range` : "no results";
+        }
         updatePoiButtonLabel();
         renderPoiModalContent();
         state.needsRedraw = true;
 
-        if (force) {
+        if (force && hasActivePois()) {
+          const activeCats = getActivePoiCats();
+          const label = activeCats.length === POI_CATEGORIES.length
+            ? "All POIs"
+            : (activeCats.length === 1 ? activeCats[0].label : `${activeCats.length} POI categories`);
           if (cnt > 0) {
-            showToast(`${cat.label}: ${cnt} in range`, 2400);
+            showToast(`${label}: ${cnt} in range`, 2400);
           } else {
-            showToast(`${cat.label}: 0 found (${formatDistance(reqRadius)}) — increase radius`, 2800);
+            showToast(`${label}: 0 found (${formatDistance(reqRadius)}) — increase radius`, 2800);
           }
         }
       }
@@ -5938,7 +6118,7 @@
         if (cfg.isVectorGraphic) syncRasterFetchFocus("", -1);
         el.baseMapBtn.textContent = cfg.label;
         if (el.mapCredit) el.mapCredit.textContent = cfg.credit;
-        if (!state.pois.activeCatId) {
+        if (!hasActivePois()) {
           el.roadsStatus.textContent = cfg.shortStatus;
         }
         if (saveToStorage) {
@@ -6619,14 +6799,14 @@
       async function fetchNearbyRoads(force) {
         const bm = getActiveBaseMap();
         if (!force && !bm.useVectorOverlay) {
-          if (!state.pois.activeCatId) el.roadsStatus.textContent = bm.shortStatus;
+          if (!hasActivePois()) el.roadsStatus.textContent = bm.shortStatus;
           return;
         }
         const center = getMapCenter();
         if (!center) return;
         const effectiveRadius = Math.max(state.radarRadiusM, state.targetRadiusM);
         if (!force && effectiveRadius > 5500) {
-          el.roadsStatus.textContent = state.pois.activeCatId
+          el.roadsStatus.textContent = hasActivePois()
             ? `POI: ${countPoisInCircle()}`
             : bm.shortStatus;
           return;
@@ -6903,7 +7083,7 @@
         if (state.autoZoom && state.followGps) state.targetRadiusM = computeAutoZoomTarget();
         if (state.followGps) {
           fetchNearbyRoads(false);
-          if (state.pois.activeCatId) fetchPois(false);
+          if (hasActivePois()) fetchPois(false);
         }
         state.needsRedraw = true;
       }
@@ -9568,7 +9748,7 @@
 
       function drawPoisInsideCircle(ctx, cam, radiusPx, hdgRad, toMapXY, pal) {
         state.pois.rendered = [];
-        if (!state.pois.activeCatId || !state.pois.items.length) return;
+        if (!hasActivePois() || !state.pois.items.length) return;
 
         const cosH = Math.cos(hdgRad);
         const sinH = Math.sin(hdgRad);
@@ -9607,7 +9787,7 @@
           }
 
           placed.push({ poi, sx, sy, ry, k: proj.k, isSelected });
-          if (placed.length >= 60) break;
+          if (placed.length >= 90) break;
         }
 
         if (cam.is3d && placed.length > 1) {
@@ -15357,27 +15537,103 @@
         return bestIdx;
       }
 
+      function clearAllPois(closeModal) {
+        state.pois.reqSeq += 1;
+        POI_CATEGORIES.forEach((c) => {
+          state.pois.reqSeqByCat[c.id] = (state.pois.reqSeqByCat[c.id] || 0) + 1;
+          const m = state.pois.metaByCat[c.id];
+          if (m) m.fetching = false;
+        });
+        state.pois.fetching = false;
+        state.pois.activeCatIds = [];
+        state.pois.items = [];
+        state.pois.radiusM = 0;
+        state.pois.lastAttemptMs = 0;
+        state.pois.rendered = [];
+        state.pois.sourceNote = "";
+        updatePoiButtonLabel();
+        renderPoiModalContent();
+        if (closeModal) el.poiModal.classList.remove("open");
+        state.needsRedraw = true;
+      }
+
+      function togglePoiCategory(catId) {
+        const cat = getPoiCat(catId);
+        if (!cat) return;
+        const idx = state.pois.activeCatIds.indexOf(cat.id);
+        if (idx >= 0) {
+          // Teine vajutus lülitab kategooria välja
+          state.pois.activeCatIds.splice(idx, 1);
+          state.pois.reqSeqByCat[cat.id] = (state.pois.reqSeqByCat[cat.id] || 0) + 1;
+          const m = state.pois.metaByCat[cat.id];
+          if (m) m.fetching = false;
+          rebuildCombinedPoiItems();
+          const cnt = countPoisInCircle();
+          state.pois.sourceNote = hasActivePois() ? (cnt > 0 ? `${cnt} in range` : "no results") : "";
+          updatePoiButtonLabel();
+          renderPoiModalContent();
+          state.needsRedraw = true;
+          return;
+        }
+        // Esimene vajutus lülitab kategooria sisse (teisi aktiivseid kustutamata)
+        state.pois.activeCatIds.push(cat.id);
+        if (!Number.isFinite(state.pois.searchRadiusM) || state.pois.searchRadiusM < 2000) {
+          state.pois.searchRadiusM = 10000;
+        }
+        if (!state.route && state.targetRadiusM < 2000) {
+          setManualRadius(Math.min(state.pois.searchRadiusM, 5000), true, true);
+        }
+        rebuildCombinedPoiItems();
+        updatePoiButtonLabel();
+        renderPoiModalContent();
+        state.needsRedraw = true;
+        fetchPois(false, false, [cat.id]);
+      }
+
       POI_CATEGORIES.forEach((cat) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "poi-cat-btn";
         btn.setAttribute("data-cat", cat.id);
-        btn.innerHTML = `<span class="poi-dot" style="background:${cat.color}"></span><span>${escapeHtml(cat.label)}</span>`;
-        btn.addEventListener("click", () => {
-          state.pois.activeCatId = cat.id;
-          state.pois.items = [];
-          state.pois.radiusM = 0;
-          state.pois.lastAttemptMs = 0;
-          if (!Number.isFinite(state.pois.searchRadiusM) || state.pois.searchRadiusM < 2000) {
-            state.pois.searchRadiusM = 10000;
-          }
-          if (!state.route && state.targetRadiusM < 2000) {
-            setManualRadius(Math.min(state.pois.searchRadiusM, 5000), true, true);
-          }
-          fetchPois(true);
-        });
+        btn.setAttribute("aria-pressed", "false");
+        btn.innerHTML =
+          `<span class="poi-dot" style="background:${cat.color}"></span>` +
+          `<span>${escapeHtml(cat.label)}</span>` +
+          `<span class="poi-cat-state">OFF</span>`;
+        btn.addEventListener("click", () => togglePoiCategory(cat.id));
         el.poiCatGrid.appendChild(btn);
       });
+
+      const allPoisBtn = document.createElement("button");
+      allPoisBtn.type = "button";
+      allPoisBtn.className = "poi-cat-btn poi-cat-all";
+      allPoisBtn.setAttribute("aria-pressed", "false");
+      allPoisBtn.textContent = "ENABLE ALL POIs";
+      allPoisBtn.addEventListener("click", () => {
+        if (state.pois.activeCatIds.length === POI_CATEGORIES.length) {
+          clearAllPois(false);
+          return;
+        }
+        const newlyAdded = [];
+        POI_CATEGORIES.forEach((c) => {
+          if (!isPoiCatActive(c.id)) {
+            state.pois.activeCatIds.push(c.id);
+            newlyAdded.push(c.id);
+          }
+        });
+        if (!Number.isFinite(state.pois.searchRadiusM) || state.pois.searchRadiusM < 2000) {
+          state.pois.searchRadiusM = 10000;
+        }
+        if (!state.route && state.targetRadiusM < 2000) {
+          setManualRadius(Math.min(state.pois.searchRadiusM, 5000), true, true);
+        }
+        rebuildCombinedPoiItems();
+        updatePoiButtonLabel();
+        renderPoiModalContent();
+        state.needsRedraw = true;
+        if (newlyAdded.length) fetchPois(false, false, newlyAdded);
+      });
+      el.poiCatGrid.appendChild(allPoisBtn);
 
       el.poiRadiusRow.querySelectorAll(".radius-btn").forEach((b) => {
         b.addEventListener("click", () => {
@@ -15386,7 +15642,7 @@
             state.pois.searchRadiusM = r;
           }
           setManualRadius(r, true, true);
-          if (state.pois.activeCatId) {
+          if (hasActivePois()) {
             fetchPois(r > state.pois.radiusM);
           }
           renderPoiModalContent();
@@ -15402,20 +15658,7 @@
         state.needsRedraw = true;
       });
       el.poiRefreshBtn.addEventListener("click", () => fetchPois(true, true));
-      el.poiClearBtn.addEventListener("click", () => {
-        state.pois.reqSeq += 1;
-        state.pois.fetching = false;
-        state.pois.activeCatId = null;
-        state.pois.items = [];
-        state.pois.radiusM = 0;
-        state.pois.lastAttemptMs = 0;
-        state.pois.rendered = [];
-        state.pois.sourceNote = "";
-        updatePoiButtonLabel();
-        renderPoiModalContent();
-        el.poiModal.classList.remove("open");
-        state.needsRedraw = true;
-      });
+      el.poiClearBtn.addEventListener("click", () => clearAllPois(true));
 
       el.recenterBtn.addEventListener("click", recenterMap);
 
@@ -15752,7 +15995,7 @@
         el.modeBtn.textContent = state.mode === "route" ? "ROUTE" : "COMPASS";
         if (state.mode === "compass") {
           el.roadsStatus.textContent = "Compass: route + junctions";
-        } else if (!state.pois.activeCatId) {
+        } else if (!hasActivePois()) {
           el.roadsStatus.textContent = getActiveBaseMap().shortStatus;
         }
         if (state.destination && !state.route && hasValidGps()) calculateRoute();
