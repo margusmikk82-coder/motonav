@@ -87,34 +87,38 @@
 
     <h2>2. Optional Group Ride Sharing</h2>
     <p>
-      If you explicitly join or create a Group Ride room, your live coordinates, speed, heading,
-      and chosen display nickname are encrypted client-side on your device (AES-GCM with a key
-      derived from the shared room code) and transmitted over WebSocket (MQTT) so only other
-      riders with the same room code can decrypt and display your position. Leaving the room
-      stops transmission immediately.
+      If you explicitly join or create a Group Ride room (or open a shared <code>?group=</code> link),
+      your live coordinates, GPS accuracy, speed, heading, random session peer ID, chosen display
+      nickname, quick rider signals, and optionally shared route/waypoints are encrypted client-side
+      on your device (AES-GCM with a key derived from the shared room code) and transmitted over
+      WebSocket (MQTT) so only other riders with the same room code can decrypt and display them.
+      If Group Ride is left active when closing the app, it automatically rejoins the saved room on
+      next launch until you tap Stop Sharing.
     </p>
 
     <h2>3. Local Storage on Your Device</h2>
     <p>
-      Preferences (map style, voice toggle, warning settings, active offline route, cached map
-      tiles, and recorded GPX tracks) are stored locally in your browser/app storage
-      (<code>localStorage</code> and <code>Cache Storage</code>). You can delete all locally stored
-      data at any time by clearing the app's storage in your device settings.
+      Preferences and offline data (map style, voice toggle, warning settings, Group Ride room code
+      and nickname, active offline route, cached In-ADS POI addresses, recorded/imported GPX tracks,
+      and downloaded offline map tiles) are stored locally on your device using
+      <code>localStorage</code>, <code>sessionStorage</code> (temporary Group Ride peer ID),
+      <code>IndexedDB</code> (offline vector map tiles), and <code>Cache Storage</code> (app shell).
+      You can delete all locally stored data at any time by clearing the app's storage in your device settings.
     </p>
 
     <h2>4. Third-Party Map, Routing &amp; Weather Services</h2>
     <p>
-      To render maps, calculate routes, look up addresses/POIs, and display rain radar, MotoNav
-      sends your query coordinates or map tile requests directly from your device to open
-      third-party services. Those providers receive standard network request metadata (such as
-      IP address and requested coordinates):
+      To render maps, calculate routes, look up addresses/POIs, detect nearby speed-limit zones,
+      and display rain radar, MotoNav sends your query coordinates or map tile requests directly
+      from your device to open third-party services. Those providers receive standard network
+      request metadata (such as IP address and requested coordinates):
     </p>
     <ul>
       <li><strong>OpenFreeMap / OpenStreetMap</strong> — Vector map tiles (© OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors, ODbL).</li>
       <li><strong>Estonian Land and Spatial Development Board (Maa- ja Ruumiamet)</strong> — Estonia ETAK map tiles and In-ADS address geocoding (CC BY 4.0).</li>
       <li><strong>OpenMaps.fr / OpenTopoMap / CyclOSM / MemoMaps</strong> — Topographic and fallback raster map tiles (CC-BY-SA / ODbL).</li>
       <li><strong>Valhalla &amp; OSRM</strong> — Route calculation and route speed-limit attributes based on OpenStreetMap data.</li>
-      <li><strong>Photon, Overpass &amp; Nominatim</strong> — Address search, reverse geocoding, and POI lookup based on OpenStreetMap data.</li>
+      <li><strong>Photon, Overpass &amp; Nominatim</strong> — Address search, reverse geocoding, POI lookup, and nearby road/speed-limit/railway geometry queries based on OpenStreetMap data.</li>
       <li><strong>LibreWXR</strong> — Live precipitation radar tiles (CC BY 4.0).</li>
       <li><strong>Public MQTT WSS Brokers (EMQX / HiveMQ)</strong> — Relay for optional end-to-end encrypted Group Ride messages only when Group Ride is turned on.</li>
     </ul>
@@ -130,7 +134,7 @@
     <p>
       Updates to this policy will be published on this page with an updated effective date.
       For privacy questions or requests, please open an issue or contact the maintainer via the
-      MotoNav project repository on GitHub.
+      <a href="https://github.com/margusmikk82-coder/motonav" target="_blank" rel="noopener noreferrer">MotoNav GitHub repository</a>.
     </p>
 
     <a class="back-link" href="/index.html">&larr; Back to MotoNav</a>

@@ -379,7 +379,7 @@
       position: absolute; top: 8px; left: 8px; right: 8px;
       display: flex; flex-direction: row; flex-wrap: nowrap;
       justify-content: space-between; align-items: center;
-      pointer-events: none; gap: 6px;
+      pointer-events: none; gap: 6px; z-index: 15;
     }
     .overlay-top-left,
     .overlay-top-right {
@@ -768,7 +768,7 @@
     }
 
     .precip-legend {
-      position: absolute; top: 40px; right: 8px;
+      position: absolute; top: 50px; right: 8px;
       width: 162px; padding: 6px 8px; border-radius: 9px;
       background: rgba(18, 18, 18, 0.88);
       border: 1px solid rgba(139, 92, 246, 0.55);
@@ -859,7 +859,7 @@
     .route-progress-wrap {
       position: absolute;
       right: 8px;
-      top: 42px;
+      top: 50px;
       bottom: 224px;
       width: 50px;
       display: none;
@@ -876,6 +876,9 @@
       touch-action: manipulation;
       user-select: none;
       z-index: 9;
+    }
+    .canvas-wrap:has(#recenterBtn.show) .route-progress-wrap {
+      bottom: 274px;
     }
     .route-progress-wrap.show { display: flex; }
     .route-progress-wrap:active { transform: scale(0.96); }
@@ -1760,9 +1763,6 @@
         flex: 1.6; min-width: 0;
         min-height: 54px; padding: 0 5px; font-size: clamp(12px, 1.6vw, 17px);
       }
-      .mode-btn.view3d-btn {
-        flex: 0.9; padding: 0 4px; font-size: clamp(13px, 1.75vw, 18px);
-      }
     }
 
     @media (orientation: landscape) and (max-height: 480px) {
@@ -1787,7 +1787,7 @@
       .fab { width: 42px; min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
       .fab.view3d-fab { font-size: 12.5px; }
       .fab.precip-fab { font-size: 10px; }
-      .precip-legend { top: 44px; width: 142px; padding: 4px 6px; }
+      .precip-legend { top: 48px; width: 142px; padding: 4px 6px; }
       body.landscape-panel-hidden .precip-legend { top: 52px; right: 6px; left: auto; width: 142px; padding: 4px 6px; }
       .osm-credit { right: 54px; font-size: 9px; }
       .badge { min-height: 36px; padding: 0 9px; font-size: 13px; }
@@ -1842,12 +1842,15 @@
       .bottombar { gap: 3px; padding: 4px 5px; }
       .route-progress-wrap {
         right: 6px;
-        top: 44px;
+        top: 48px;
         bottom: 180px;
         width: 42px;
         padding: 5px 3px;
         gap: 4px;
         border-radius: 10px;
+      }
+      .canvas-wrap:has(#recenterBtn.show) .route-progress-wrap {
+        bottom: 222px;
       }
       body.landscape-panel-hidden .route-progress-wrap {
         top: 52px;
@@ -1873,7 +1876,6 @@
       .stat-lbl { font-size: 11px; margin-top: 1px; line-height: 1; }
       .bottombar .mode-btn-group { gap: 3px; }
       .mode-btn { min-height: 42px; padding: 0 4px; font-size: clamp(11px, 3.2vh, 15px); }
-      .mode-btn.view3d-btn { padding: 0 4px; font-size: clamp(12px, 3.4vh, 16px); }
     }
   </style>
 </head>
@@ -2283,8 +2285,13 @@
     function showTopErr(text) {
       var bar = document.getElementById("errBar");
       if (bar) {
-        bar.textContent = text;
+        bar.textContent = text + " (tap to dismiss)";
         bar.className = "err-bar show";
+        if (!bar.dataset.dismissBound) {
+          bar.dataset.dismissBound = "1";
+          bar.style.cursor = "pointer";
+          bar.onclick = function () { bar.className = "err-bar"; };
+        }
       }
     }
     window.onerror = function (msg, src, line) {
@@ -2335,12 +2342,11 @@
         groupMenuBtn: $("groupMenuBtn"),
         mgrsToggleBtn: $("mgrsToggleBtn"),
         poiMenuBtn: $("poiMenuBtn"),
-        orientBtn: $("orientBtn"), view3dBtn: $("view3dBtn"), baseMapBtn: $("baseMapBtn"), mapCredit: $("mapCredit"),
+        view3dBtn: $("view3dBtn"), baseMapBtn: $("baseMapBtn"), mapCredit: $("mapCredit"),
         offrouteBanner: $("offrouteBanner"), recalcBtn: $("recalcBtn"),
         recenterBtn: $("recenterBtn"), precipBtn: $("precipBtn"), zoomInBtn: $("zoomInBtn"), zoomOutBtn: $("zoomOutBtn"),
         precipLegend: $("precipLegend"), precipTime: $("precipTime"),
-        bottombar: $("bottombar"),
-        routeProgressWrap: $("routeProgressWrap"), routeProgressDone: $("routeProgressDone"),
+        routeProgressWrap: $("routeProgressWrap"),
         routeProgressFill: $("routeProgressFill"), routeProgressStops: $("routeProgressStops"),
         routeProgressMarker: $("routeProgressMarker"), routeProgressPct: $("routeProgressPct"),
         speedVal: $("speedVal"), remDistVal: $("remDistVal"), etaVal: $("etaVal"),
@@ -2352,7 +2358,7 @@
         wpModal: $("wpModal"), wpSearchInput: $("wpSearchInput"), wpSearchBtn: $("wpSearchBtn"),
         wpSearchResults: $("wpSearchResults"), wpList: $("wpList"),
         wpPickMapBtn: $("wpPickMapBtn"), wpClearAllBtn: $("wpClearAllBtn"), wpCloseBtn: $("wpCloseBtn"),
-        groupModal: $("groupModal"), groupModalSub: $("groupModalSub"),
+        groupModal: $("groupModal"),
         groupStatusDot: $("groupStatusDot"), groupStatusText: $("groupStatusText"),
         groupNameInput: $("groupNameInput"), groupCodeInput: $("groupCodeInput"),
         groupGenBtn: $("groupGenBtn"), groupCopyBtn: $("groupCopyBtn"),
@@ -2862,7 +2868,6 @@
       let toastTimer = null;
 
       let overpassChain = Promise.resolve();
-      let lastOverpassEndMs = 0;
 
       const VALHALLA_ENDPOINT = "https://valhalla1.openstreetmap.de/route";
       const VALHALLA_TRACE_ENDPOINT = "https://valhalla1.openstreetmap.de/trace_attributes";
@@ -2891,7 +2896,6 @@
         routeOverviewActive: false,
         preOverviewAutoZoom: true,
         preOverviewRadiusM: null,
-        statsPanelHidden: false,
         speedWarnEnabled: true,
         speedWarnActive: false,
         lastSpeedWarnCheckMs: 0,
@@ -2901,7 +2905,8 @@
           radiusM: 0,
           fetching: false,
           lastFetchMs: 0,
-          retryScheduled: false
+          retryScheduled: false,
+          retryCount: 0
         },
         wakeLock: null,
         wakeDesired: false,
@@ -2934,8 +2939,8 @@
           gpsHeading: null, prevPos: null, prevPosTs: 0, prevPosPerf: 0, derivedHeading: null,
           lastMoveMs: 0, fixWallMs: 0, lastFixIntervalMs: 1000,
           renderPos: null, blendOffsetLat: 0, blendOffsetLon: 0, blendStartMs: 0,
-          compassHeading: null, watchId: null, watchdogId: null,
-          lowAccuracyMode: false, permState: "tundmatu", status: "idle", errorText: ""
+          compassHeading: null, watchId: null, watchdogId: null, startSeq: 0,
+          lowAccuracyMode: false, permState: "unknown", status: "idle", errorText: ""
         },
 
         roads: {
@@ -2944,7 +2949,8 @@
           radiusM: 0,
           fetching: false,
           lastFetchMs: 0,
-          retryScheduled: false
+          retryScheduled: false,
+          retryCount: 0
         },
 
         pois: {
@@ -2956,7 +2962,7 @@
           items: [],
           center: null,
           radiusM: 0,
-          searchRadiusM: 10000,
+          searchRadiusM: 5000,
           fetching: false,
           lastAttemptMs: 0,
           sourceNote: "",
@@ -2968,6 +2974,7 @@
         pickingWaypoint: false,
         route: null,
         routeReqSeq: 0,
+        routeAbortCtrl: null,
         routingInFlight: false,
         lastAutoRerouteMs: 0,
         lastAutoReroutePos: null,
@@ -2980,7 +2987,6 @@
         offRoute: false,
         offRouteHits: 0,
         offRouteSinceMs: 0,
-        lastChimeKey: null,
         announcedPrompts: new Set(),
         voiceUnlocked: false,
         audioCtx: null,
@@ -2991,7 +2997,6 @@
           path: "",
           frameTimeSec: 0,
           maxZoom: 7,
-          provider: "",
           fetchedAt: 0,
           lastErrorAt: 0
         },
@@ -3077,14 +3082,14 @@
       function recenterMap() {
         const wasOverview = state.routeOverviewActive;
         clearRouteOverviewFlag();
-        state.followGps = true;
-        state.viewCenter = null;
-        el.recenterBtn.classList.remove("show");
+        if (hasValidGps()) {
+          state.followGps = true;
+          state.viewCenter = null;
+          el.recenterBtn.classList.remove("show");
+        }
         updateMgrsBar();
         if (!state.autoZoomUserOff) {
           setAutoZoomMode(true, false);
-        } else if (state.autoZoom) {
-          state.targetRadiusM = computeAutoZoomTarget();
         } else if (wasOverview && Number.isFinite(state.preOverviewRadiusM)) {
           state.targetRadiusM = state.preOverviewRadiusM;
           updateScaleBadge();
@@ -3099,15 +3104,18 @@
           const restoreAuto = state.preOverviewAutoZoom !== false;
           const prevRadius = state.preOverviewRadiusM;
           clearRouteOverviewFlag();
-          state.followGps = true;
-          state.viewCenter = null;
-          el.recenterBtn.classList.remove("show");
+          if (hasValidGps()) {
+            state.followGps = true;
+            state.viewCenter = null;
+            el.recenterBtn.classList.remove("show");
+          }
           updateMgrsBar();
           setAutoZoomMode(restoreAuto, false);
           if (!restoreAuto) {
             state.targetRadiusM = Number.isFinite(prevRadius) ? prevRadius : computeAutoZoomTarget();
             updateScaleBadge();
           }
+          fetchNearbyRoads(false);
           state.needsRedraw = true;
           return;
         }
@@ -3257,7 +3265,7 @@
                 finish(json);
                 return;
               }
-              throw new Error("vigane vastus");
+              throw new Error("invalid response");
             }).catch(() => {
               if (timer) clearTimeout(timer);
               pending--;
@@ -3279,7 +3287,6 @@
           if (!json && !(typeof shouldCancel === "function" && shouldCancel())) {
             addLog(`${tag}: servers did not respond`);
           }
-          lastOverpassEndMs = Date.now();
           return json;
         };
 
@@ -3368,6 +3375,7 @@
 
       function setManualRadius(radiusM, skipRoadFetch, skipPoiFetch) {
         const clamped = Math.max(25, Math.min(1000000, radiusM));
+        if (state.routeOverviewActive) clearRouteOverviewFlag();
         state.targetRadiusM = clamped;
         state.zoomIndex = findNearestZoomIndex(clamped);
         setAutoZoomMode(false, false);
@@ -3399,9 +3407,9 @@
 
       function latLonToMGRS(lat, lon) {
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) return "--";
-        if (lat < -80 || lat >= 84) return "Polaarala (UPS)";
+        if (lat < -80 || lat >= 84) return "Polar (UPS)";
 
-        let zone = Math.floor((lon + 180) / 6) + 1;
+        let zone = Math.min(60, Math.max(1, Math.floor((lon + 180) / 6) + 1));
         if (lat >= 56 && lat < 64 && lon >= 3 && lon < 12) zone = 32;
         if (lat >= 72 && lat < 84) {
           if (lon >= 0 && lon < 9) zone = 31;
@@ -3496,7 +3504,7 @@
       }
 
       function looksLikeMGRS(raw) {
-        return /^\s*\d{1,2}\s*[A-Za-z]\s*[A-Za-z]{2}([\s\-_]*\d+)?\s*$/.test(raw);
+        return /^\s*\d{1,2}\s*[A-Za-z]\s*[A-Za-z]{2}(?:[\s\-_]*\d+)*\s*$/.test(raw);
       }
 
       function parseMGRS(raw) {
@@ -3594,11 +3602,11 @@
         if ((s.includes(";") || /\d,\d+\s+[-+NSEW]?\d/.test(s)) && !s.includes(".")) {
           s = s.replace(/,/g, ".");
         }
-        const re = /(?:([NSEW])\s*([+-]?\d+(?:\.\d+)?)\s*°?|([+-]?\d+(?:\.\d+)?)\s*°?\s*(?:([NSEW])(?![0-9+-]))?)/g;
+        const re = /(?:([NSEW])\s*([+-]?\d+(?:\.\d+)?)\s*°?|([+-]?\d+(?:\.\d+)?)\s*°?(?:([NSEW])|\s+([NSEW])(?![0-9+-]))?)/g;
         const parts = [];
         let m;
         while ((m = re.exec(s)) !== null) {
-          const hemi = m[1] || m[4] || "";
+          const hemi = m[1] || m[4] || m[5] || "";
           let val = parseFloat(m[2] !== undefined ? m[2] : m[3]);
           if (!Number.isFinite(val)) continue;
           if (hemi === "S" || hemi === "W") val = -Math.abs(val);
@@ -3614,11 +3622,11 @@
 
       function parseDegDecMin(raw) {
         const s = normalizeCoordText(raw).toUpperCase().replace(/(\d),(\d)/g, "$1.$2");
-        const re = /(?:([NSEW])\s*([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:'|M)?|([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:'|M)?\s*(?:([NSEW])(?![0-9+-]))?)/g;
+        const re = /(?:([NSEW])\s*([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:'|M)?|([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:'|M)?(?:([NSEW])|\s+([NSEW])(?![0-9+-]))?)/g;
         const parts = [];
         let m;
         while ((m = re.exec(s)) !== null) {
-          const hemi = m[1] || m[6] || "";
+          const hemi = m[1] || m[6] || m[7] || "";
           const degStr = m[2] !== undefined ? m[2] : m[4];
           const minStr = m[3] !== undefined ? m[3] : m[5];
           const degRaw = parseFloat(degStr);
@@ -3640,11 +3648,11 @@
 
       function parseDMS(raw) {
         const s = normalizeCoordText(raw).toUpperCase().replace(/(\d),(\d)/g, "$1.$2");
-        const re = /(?:([NSEW])\s*([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2})\s*(?:'|M|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|S)?|([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2})\s*(?:'|M|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|S)?\s*(?:([NSEW])(?![0-9+-]))?)/g;
+        const re = /(?:([NSEW])\s*([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2})\s*(?:'|M|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|S)?|([+-]?\d{1,3})\s*(?:°|D|\s)\s*(\d{1,2})\s*(?:'|M|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|S)?(?:([NSEW])|\s+([NSEW])(?![0-9+-]))?)/g;
         const parts = [];
         let m;
         while ((m = re.exec(s)) !== null) {
-          const hemi = m[1] || m[8] || "";
+          const hemi = m[1] || m[8] || m[9] || "";
           const degStr = m[2] !== undefined ? m[2] : m[5];
           const minStr = m[3] !== undefined ? m[3] : m[6];
           const secStr = m[4] !== undefined ? m[4] : m[7];
@@ -3679,13 +3687,19 @@
         let northing = parseFloat(m[7]);
         const tag1 = m[3] || m[5] || "";
         const tag2 = m[6] || m[8] || "";
-        if (tag1 === "N" && tag2 === "E") {
+        if (tag1 && tag2 && tag1 === tag2) {
+          return { error: `Conflicting UTM axis tags (both "${tag1}").` };
+        }
+        if (tag1 === "N" || tag2 === "E") {
           const tmp = easting; easting = northing; northing = tmp;
         }
         if (!Number.isFinite(easting) || !Number.isFinite(northing) || easting < 100000 || easting > 900000 || northing < 0 || northing > 10000000) {
           return { error: "UTM Easting (100000–900000) or Northing (0–10000000) out of range." };
         }
-        const isNorth = band === "N" ? true : (band === "S" ? false : MGRS_BANDS.indexOf(band) >= 10);
+        // Band "S" is Northern Hemisphere 32°N–40°N (northing ~3.54M–4.44M), unless used as S-hemisphere shorthand (>4.5M or <3.5M)
+        const isNorth = band === "N"
+          ? true
+          : (band === "S" ? (northing >= 3500000 && northing <= 4500000) : MGRS_BANDS.indexOf(band) >= 10);
         const pt = utmToLatLon(zone, isNorth, easting, northing);
         if (!pt) return { error: "Could not convert UTM coordinate." };
         return { lat: pt.lat, lon: pt.lon, label: `UTM ${zone}${band} ${Math.round(easting)} ${Math.round(northing)}` };
@@ -3788,7 +3802,7 @@
       function toDeg(r) { return (r * 180) / Math.PI; }
 
       function shortestAngleDelta(fromDeg, toDeg) {
-        return ((toDeg - fromDeg + 540) % 360) - 180;
+        return ((((toDeg - fromDeg) % 360) + 540) % 360) - 180;
       }
 
       function distanceMeters(a, b) {
@@ -3818,7 +3832,7 @@
       function tileXYToLatLon(tx, ty, z) {
         const n = Math.pow(2, z);
         let lon = (tx / n) * 360 - 180;
-        lon = ((lon + 540) % 360) - 180;
+        lon = ((((lon + 180) % 360) + 360) % 360) - 180;
         const latRad = Math.atan(Math.sinh(Math.PI * (1 - (2 * ty) / n)));
         const lat = Math.max(-85.0511, Math.min(85.0511, (latRad * 180) / Math.PI));
         return toValidCoord(lat, lon);
@@ -4093,9 +4107,10 @@
 
       function formatDistance(m) {
         if (!Number.isFinite(m)) return "--";
-        if (m < 1000) return m < 50 ? `${Math.max(0, Math.round(m / 5) * 5)} m` : `${Math.round(m / 10) * 10} m`;
-        const km = m / 1000;
-        return km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
+        const safeM = Math.max(0, m);
+        if (safeM < 995) return safeM < 50 ? `${Math.round(safeM / 5) * 5} m` : `${Math.round(safeM / 10) * 10} m`;
+        const km = safeM / 1000;
+        return km < 9.95 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
       }
 
       function formatDuration(s) {
@@ -4136,8 +4151,6 @@
       let panState = {
         active: false,
         wasPinch: false,
-        startX: 0,
-        startY: 0,
         lastX: 0,
         lastY: 0,
         totalMove: 0,
@@ -4299,7 +4312,7 @@
 
         longPress.timerId = setTimeout(() => {
           longPress.timerId = null;
-          if (!longPress.active || panState.wasPinch || panState.totalMove >= 12) {
+          if (!longPress.active || panState.wasPinch || panState.totalMove >= 8) {
             longPress.active = false;
             return;
           }
@@ -4315,6 +4328,13 @@
           playShortConfirmBeep();
 
           const mgrs = latLonToMGRS(pt.lat, pt.lon);
+          if (state.pickingWaypoint) {
+            state.pickingWaypoint = false;
+            el.wpPickBanner.classList.remove("show");
+            addLog(`Long-press waypoint: ${mgrs}`);
+            addWaypoint({ lat: pt.lat, lon: pt.lon, name: mgrs });
+            return;
+          }
           addLog(`Long-press on map: ${mgrs}`);
           showToast(`Route → ${mgrs}`, 2800);
           setDestination({
@@ -4331,6 +4351,9 @@
         const center = getMapCenter();
         if (!center) return;
 
+        if (state.routeOverviewActive) {
+          clearRouteOverviewFlag();
+        }
         if (state.followGps) {
           state.followGps = false;
           state.viewCenter = { lat: center.lat, lon: center.lon };
@@ -4351,9 +4374,14 @@
           const rect = el.radarCanvas.getBoundingClientRect();
           const minSafeY = Math.max(cam.horizonY + 75, metrics.h * 0.28);
           const curSx = refClientX - rect.left;
-          const curSy = Math.max(minSafeY, refClientY - rect.top);
+          let curSy = Math.max(minSafeY, refClientY - rect.top);
           const prevSx = curSx - dxScreen;
-          const prevSy = Math.max(minSafeY, curSy - dyScreen);
+          let prevSy = curSy - dyScreen;
+          if (prevSy < minSafeY) {
+            const shift = minSafeY - prevSy;
+            prevSy += shift;
+            curSy += shift;
+          }
           const gPrev = cam.unprojectScreen(prevSx, prevSy);
           const gCur = cam.unprojectScreen(curSx, curSy);
           if (gPrev && gCur) {
@@ -4390,6 +4418,7 @@
       el.radarCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
       el.radarCanvas.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
         if (!getMapCenter()) return;
         try { el.radarCanvas.setPointerCapture(e.pointerId); } catch (_) {}
 
@@ -4400,8 +4429,6 @@
         if (activePointers.size === 1) {
           panState.active = true;
           panState.wasPinch = false;
-          panState.startX = e.clientX;
-          panState.startY = e.clientY;
           panState.lastX = e.clientX;
           panState.lastY = e.clientY;
           panState.totalMove = 0;
@@ -4427,11 +4454,11 @@
           panState.lastY = e.clientY;
           panState.totalMove += Math.hypot(dx, dy);
 
-          if (panState.totalMove >= 12) {
+          if (panState.totalMove >= 8) {
             cancelLongPress();
-          }
-          if (panState.totalMove >= 6 && !longPress.triggered) {
-            applyScreenPan(dx, dy, e.clientX, e.clientY);
+            if (!longPress.triggered) {
+              applyScreenPan(dx, dy, e.clientX, e.clientY);
+            }
           }
         } else if (activePointers.size >= 2) {
           cancelLongPress();
@@ -4443,6 +4470,7 @@
           if (panState.lastPinchDist > 10 && dist > 10) {
             const ratio = panState.lastPinchDist / dist;
             const nextR = Math.max(25, Math.min(1000000, state.radarRadiusM * ratio));
+            if (state.routeOverviewActive) clearRouteOverviewFlag();
             state.radarRadiusM = nextR;
             state.targetRadiusM = nextR;
             state.zoomIndex = findNearestZoomIndex(nextR);
@@ -4468,6 +4496,16 @@
         try { el.radarCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
         activePointers.delete(e.pointerId);
 
+        if (activePointers.size === 2) {
+          cancelLongPress();
+          const [p1, p2] = getTwoPointers();
+          panState.wasPinch = true;
+          panState.lastPinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          panState.lastMidX = (p1.x + p2.x) / 2;
+          panState.lastMidY = (p1.y + p2.y) / 2;
+          return;
+        }
+
         if (activePointers.size === 1) {
           cancelLongPress();
           const remaining = activePointers.values().next().value;
@@ -4483,7 +4521,7 @@
           cancelLongPress();
           longPress.triggered = false;
 
-          const wasTap = !didLongPress && panState.active && !panState.wasPinch && panState.totalMove < 10;
+          const wasTap = !didLongPress && panState.active && !panState.wasPinch && panState.totalMove < 8;
           panState.active = false;
           state.isInteracting = false;
           el.radarCanvas.classList.remove("dragging");
@@ -4542,7 +4580,11 @@
           const m = state.pois.metaByCat[cid];
           if (m) {
             if (m.fetching) anyFetching = true;
-            if (m.radiusM > 0 && m.radiusM < minRadius) minRadius = m.radiusM;
+            if (m.radiusM > 0) {
+              if (m.radiusM < minRadius) minRadius = m.radiusM;
+            } else {
+              minRadius = 0;
+            }
             if (m.center) latestCenter = m.center;
           } else {
             minRadius = 0;
@@ -4890,8 +4932,13 @@
           const d = distanceMeters(center, item);
           if (d > limitR) return;
           for (let i = 0; i < out.length; i++) {
-            if (isSamePoi(out[i], item)) {
-              out[i] = pickBetterPoi(out[i], item);
+            const ex = out[i];
+            if ((!ex.id || !item.id || ex.id !== item.id) &&
+                (Math.abs(ex.lat - item.lat) > 0.0025 || Math.abs(ex.lon - item.lon) > 0.006)) {
+              continue;
+            }
+            if (isSamePoi(ex, item)) {
+              out[i] = pickBetterPoi(ex, item);
               out[i].distM = distanceMeters(center, out[i]);
               return;
             }
@@ -5237,104 +5284,87 @@
         return outer;
       }
 
-      async function fetchPoisFromNominatim(cat, center, reqRadius, shouldCancel, maxTerms) {
-        const inEstonia = isCoordInEstonia(center.lat, center.lon);
-        const allTerms = (inEstonia ? cat.nominatimTerms : (cat.globalNominatimTerms || cat.nominatimTerms)) || [];
-        const terms = Number.isFinite(maxTerms) ? allTerms.slice(0, maxTerms) : allTerms;
-        const bb = getSearchBbox(center, reqRadius, false);
-        if (!bb) return [];
-        const out = [];
-        for (let t = 0; t < terms.length; t++) {
-          if (typeof shouldCancel === "function" && shouldCancel()) break;
-          try {
-            const url = `https://nominatim.openstreetmap.org/search?format=json&bounded=1&viewbox=${bb.w},${bb.n},${bb.e},${bb.s}&limit=25&accept-language=en,et&q=${encodeURIComponent(terms[t])}`;
-            const res = await fetchWithTimeout(url, { method: "GET" }, 5000);
-            if (!res.ok) continue;
-            const arr = await res.json();
-            if (!Array.isArray(arr)) continue;
-            for (let i = 0; i < arr.length; i++) {
-              const it = arr[i];
-              const c = toValidCoord(it.lat, it.lon);
-              if (!c) continue;
-              const d = distanceMeters(center, c);
-              if (d > reqRadius) continue;
-              const name = (it.name && it.name.trim()) || (it.display_name ? it.display_name.split(",")[0] : cat.label);
-              const sub = it.display_name ? it.display_name.split(",").slice(1, 3).join(",").trim() : "";
-              out.push({
-                id: `nm_${it.osm_id || i}_${Math.round(c.lat * 10000)}`,
+      async function fetchCombinedPoisFromOverpass(cats, center, reqRadius, shouldCancel) {
+        if (!cats.length) return null;
+        const parseElements = (elements, ringR) => {
+          const byCat = {};
+          cats.forEach((c) => { byCat[c.id] = []; });
+          for (let i = 0; i < elements.length; i++) {
+            const elem = elements[i];
+            const rawLat = elem.lat !== undefined ? elem.lat : (elem.center && elem.center.lat);
+            const rawLon = elem.lon !== undefined ? elem.lon : (elem.center && elem.center.lon);
+            const c = toValidCoord(rawLat, rawLon);
+            if (!c) continue;
+            const d = distanceMeters(center, c);
+            if (d > ringR) continue;
+
+            const tags = elem.tags || {};
+            const tagVals = [tags.amenity, tags.shop, tags.tourism, tags.leisure]
+              .filter(Boolean)
+              .map((v) => String(v).toLowerCase());
+            if (!tagVals.length) continue;
+
+            const ovStreet = tags["addr:street"]
+              ? (tags["addr:housenumber"] ? `${tags["addr:street"]} ${tags["addr:housenumber"]}` : tags["addr:street"])
+              : (tags["addr:full"] || "");
+            const ovCity = tags["addr:city"] || tags["addr:town"] || tags["addr:village"] || tags["addr:municipality"] || "";
+            const ovAddr = [ovStreet, ovCity].filter(Boolean).join(", ");
+
+            for (let ci = 0; ci < cats.length; ci++) {
+              const cat = cats[ci];
+              const mv = cat.matchValues || [];
+              let matched = false;
+              for (let ti = 0; ti < tagVals.length; ti++) {
+                if (mv.indexOf(tagVals[ti]) !== -1) { matched = true; break; }
+              }
+              if (!matched) continue;
+              const name = tags.name || tags.brand || tags.operator || cat.label;
+              const sub = ovAddr || (tags.brand && tags.brand !== name ? tags.brand : "");
+              byCat[cat.id].push({
+                id: `ov_${elem.type}_${elem.id}`,
                 lat: c.lat, lon: c.lon, name, sub,
                 catId: cat.id, color: cat.color, code: cat.code, distM: d,
-                source: "nominatim", sources: ["nominatim"]
+                source: "overpass", sources: ["overpass"]
               });
             }
-          } catch (_) {}
-          if (t + 1 < terms.length) {
-            await new Promise((r) => setTimeout(r, 320));
           }
-        }
-        return out;
-      }
+          return byCat;
+        };
 
-      async function fetchCombinedPoisFromOverpass(cats, center, reqRadius, shouldCancel) {
-        const bb = getSearchBbox(center, reqRadius, false);
-        if (!bb || !cats.length) return null;
-        const clauseSet = new Set();
-        const parts = [];
-        for (let ci = 0; ci < cats.length; ci++) {
-          const ovList = cats[ci].overpass || [];
-          for (let i = 0; i < ovList.length; i++) {
-            const f = ovList[i];
-            if (clauseSet.has(f)) continue;
-            clauseSet.add(f);
-            parts.push(`nw${f}(${bb.s},${bb.w},${bb.n},${bb.e});`);
-          }
-        }
-        if (!parts.length) return null;
-
-        const query = `[out:json][timeout:14];(${parts.join("")});out center qt 900;`;
-        const data = await enqueueOverpass(query, "POI-Overpass-Multi", shouldCancel);
-        if (!data || !Array.isArray(data.elements)) return null;
-
-        const byCat = {};
-        cats.forEach((c) => { byCat[c.id] = []; });
-
-        for (let i = 0; i < data.elements.length; i++) {
-          const elem = data.elements[i];
-          const rawLat = elem.lat !== undefined ? elem.lat : (elem.center && elem.center.lat);
-          const rawLon = elem.lon !== undefined ? elem.lon : (elem.center && elem.center.lon);
-          const c = toValidCoord(rawLat, rawLon);
-          if (!c) continue;
-          const d = distanceMeters(center, c);
-          if (d > reqRadius) continue;
-
-          const tags = elem.tags || {};
-          const tagVals = [tags.amenity, tags.shop, tags.tourism, tags.leisure]
-            .filter(Boolean)
-            .map((v) => String(v).toLowerCase());
-          if (!tagVals.length) continue;
-
-          const ovStreet = tags["addr:street"]
-            ? (tags["addr:housenumber"] ? `${tags["addr:street"]} ${tags["addr:housenumber"]}` : tags["addr:street"])
-            : (tags["addr:full"] || "");
-          const ovCity = tags["addr:city"] || tags["addr:town"] || tags["addr:village"] || tags["addr:municipality"] || "";
-          const ovAddr = [ovStreet, ovCity].filter(Boolean).join(", ");
-
+        const runRing = async (ringR, limit) => {
+          const bb = getSearchBbox(center, ringR, false);
+          if (!bb) return null;
+          const clauseSet = new Set();
+          const parts = [];
           for (let ci = 0; ci < cats.length; ci++) {
-            const cat = cats[ci];
-            const mv = cat.matchValues || [];
-            let matched = false;
-            for (let ti = 0; ti < tagVals.length; ti++) {
-              if (mv.indexOf(tagVals[ti]) !== -1) { matched = true; break; }
+            const ovList = cats[ci].overpass || [];
+            for (let i = 0; i < ovList.length; i++) {
+              const f = ovList[i];
+              if (clauseSet.has(f)) continue;
+              clauseSet.add(f);
+              parts.push(`nw${f}(${bb.s},${bb.w},${bb.n},${bb.e});`);
             }
-            if (!matched) continue;
-            const name = tags.name || tags.brand || tags.operator || cat.label;
-            const sub = ovAddr || (tags.brand && tags.brand !== name ? tags.brand : "");
-            byCat[cat.id].push({
-              id: `ov_${elem.type}_${elem.id}`,
-              lat: c.lat, lon: c.lon, name, sub,
-              catId: cat.id, color: cat.color, code: cat.code, distM: d,
-              source: "overpass", sources: ["overpass"]
-            });
+          }
+          if (!parts.length) return null;
+          const query = `[out:json][timeout:14];(${parts.join("")});out center qt ${limit};`;
+          return await enqueueOverpass(query, "POI-Overpass-Multi", shouldCancel);
+        };
+
+        const data = await runRing(reqRadius, 900);
+        if (!data || !Array.isArray(data.elements)) return null;
+        const byCat = parseElements(data.elements, reqRadius);
+
+        // Kui suure raadiuse (25–100 km) ühispäring tabas limiiti, küsi lisaks 10 km lähiring
+        if (reqRadius > 15000 && data.elements.length >= 700 && !(typeof shouldCancel === "function" && shouldCancel())) {
+          const innerData = await runRing(10000, 450);
+          if (innerData && Array.isArray(innerData.elements) && innerData.elements.length > 0) {
+            const innerByCat = parseElements(innerData.elements, 10000);
+            for (let ci = 0; ci < cats.length; ci++) {
+              const cid = cats[ci].id;
+              if (innerByCat[cid] && innerByCat[cid].length > 0) {
+                byCat[cid] = mergePoiItems(byCat[cid], innerByCat[cid], center, reqRadius);
+              }
+            }
           }
         }
         return byCat;
@@ -5386,7 +5416,7 @@
             meta.center = cached.center;
             meta.radiusM = cached.radiusM;
             meta.fetching = false;
-            rebuildCombinedPoiItems(center);
+            rebuildCombinedPoiItems(getMapCenter() || center);
             const cnt = countPoisInCircle();
             state.pois.sourceNote = cnt > 0 ? `${cnt} found (cached)` : "no results";
             updatePoiButtonLabel();
@@ -5402,7 +5432,7 @@
           const rollingStepM = Math.min(8000, Math.max(500, meta.radiusM * 0.35));
           const recentEmpty = existingCatItems.length === 0 && (Date.now() - meta.lastAttemptMs) < 15000;
           if ((existingCatItems.length > 0 && moved < rollingStepM) || (recentEmpty && moved < Math.max(300, reqRadius * 0.25))) {
-            rebuildCombinedPoiItems(center);
+            rebuildCombinedPoiItems(getMapCenter() || center);
             updatePoiButtonLabel();
             renderPoiModalContent();
             state.needsRedraw = true;
@@ -5419,96 +5449,109 @@
         syncPoiFetchingFlag();
         state.pois.sourceNote = "searching...";
 
-        if (!Array.isArray(state.pois.itemsByCat[cat.id])) {
-          state.pois.itemsByCat[cat.id] = [];
-        }
-
-        // 0 ms kohene kuva Eesti võrdlusmeetodil kontrollitud baasnimistust (kui asutakse Eestis)
-        if (inEstonia) {
-          const verifiedSeed = getVerifiedEstoniaPois(cat, center, reqRadius);
-          if (verifiedSeed.length > 0) {
-            state.pois.itemsByCat[cat.id] = mergePoiItems(state.pois.itemsByCat[cat.id], verifiedSeed, center, reqRadius);
-            meta.center = center;
-            meta.radiusM = reqRadius;
-            rebuildCombinedPoiItems(center);
-            state.pois.sourceNote = `${countPoisInCircle()} verified, checking open data...`;
-            state.needsRedraw = true;
+        let gotNetworkData = false;
+        try {
+          if (!Array.isArray(state.pois.itemsByCat[cat.id])) {
+            state.pois.itemsByCat[cat.id] = [];
           }
-        }
 
-        updatePoiButtonLabel();
-        renderPoiModalContent();
-        addLog(`POI search: ${cat.label} (${formatDistance(reqRadius)})`);
+          // 0 ms kohene kuva Eesti võrdlusmeetodil kontrollitud baasnimistust (kui asutakse Eestis)
+          if (inEstonia) {
+            const verifiedSeed = getVerifiedEstoniaPois(cat, center, reqRadius);
+            if (verifiedSeed.length > 0) {
+              state.pois.itemsByCat[cat.id] = mergePoiItems(state.pois.itemsByCat[cat.id], verifiedSeed, center, reqRadius);
+              meta.center = center;
+              meta.radiusM = reqRadius;
+              rebuildCombinedPoiItems(getMapCenter() || center);
+              state.pois.sourceNote = `${countPoisInCircle()} verified, checking open data...`;
+              state.needsRedraw = true;
+            }
+          }
 
-        const applyBatch = (incoming, noteLabel) => {
-          if (isCancelled() || !incoming || incoming.length === 0) return;
-          state.pois.itemsByCat[cat.id] = mergePoiItems(state.pois.itemsByCat[cat.id] || [], incoming, center, reqRadius);
-          meta.center = center;
-          meta.radiusM = reqRadius;
-          rebuildCombinedPoiItems(center);
-          if (noteLabel) state.pois.sourceNote = noteLabel;
           updatePoiButtonLabel();
           renderPoiModalContent();
-          state.needsRedraw = true;
-        };
+          addLog(`POI search: ${cat.label} (${formatDistance(reqRadius)})`);
 
-        // 1. Photon (kiire globaalne OSM otsing, osm_tag-põhine)
-        const photonPromise = fetchPoisFromPhoton(cat, center, reqRadius, (batch) => {
-          applyBatch(batch, inEstonia ? "merging sources (Photon + OSM + In-ADS)..." : "merging sources (Photon + OSM)...");
-        }, isCancelled);
+          const applyBatch = (incoming, noteLabel, fromNetwork) => {
+            if (isCancelled() || !incoming || incoming.length === 0) return;
+            if (fromNetwork) gotNetworkData = true;
+            state.pois.itemsByCat[cat.id] = mergePoiItems(state.pois.itemsByCat[cat.id] || [], incoming, center, reqRadius);
+            meta.center = center;
+            meta.radiusM = reqRadius;
+            rebuildCombinedPoiItems(getMapCenter() || center);
+            if (noteLabel) state.pois.sourceNote = noteLabel;
+            updatePoiButtonLabel();
+            renderPoiModalContent();
+            state.needsRedraw = true;
+          };
 
-        // 2. Overpass OSM (mitme kategooria korral 1 ühine päring, ühe puhul tavaline)
-        const overpassPromise = sharedOverpassPromise
-          ? sharedOverpassPromise.then((byCat) => {
-              if (isCancelled() || !byCat) return;
-              const ovItems = byCat[cat.id];
-              if (ovItems && ovItems.length > 0) {
-                applyBatch(ovItems, "OSM Overpass merged...");
-                addLog(`Overpass POI: +${ovItems.length} (${cat.label})`);
-              }
-            })
-          : fetchPoisFromOverpass(cat, center, reqRadius, isCancelled).then((ovItems) => {
-              if (isCancelled()) return;
-              if (ovItems && ovItems.length > 0) {
-                applyBatch(ovItems, "OSM Overpass merged...");
-                addLog(`Overpass POI: +${ovItems.length} (${cat.label})`);
-              }
+          // 1. Photon (kiire globaalne OSM otsing, osm_tag-põhine)
+          const photonPromise = fetchPoisFromPhoton(cat, center, reqRadius, (batch) => {
+            applyBatch(batch, inEstonia ? "merging sources (Photon + OSM + In-ADS)..." : "merging sources (Photon + OSM)...", true);
+          }, isCancelled);
+
+          // 2. Overpass OSM (mitme kategooria korral 1 ühine päring, ühe puhul tavaline)
+          const overpassPromise = sharedOverpassPromise
+            ? sharedOverpassPromise.then((byCat) => {
+                if (isCancelled() || !byCat) return;
+                const ovItems = byCat[cat.id];
+                if (Array.isArray(ovItems)) {
+                  gotNetworkData = true;
+                  if (ovItems.length > 0) {
+                    applyBatch(ovItems, "OSM Overpass merged...", true);
+                    addLog(`Overpass POI: +${ovItems.length} (${cat.label})`);
+                  }
+                }
+              })
+            : fetchPoisFromOverpass(cat, center, reqRadius, isCancelled).then((ovItems) => {
+                if (isCancelled()) return;
+                if (Array.isArray(ovItems)) {
+                  gotNetworkData = true;
+                  if (ovItems.length > 0) {
+                    applyBatch(ovItems, "OSM Overpass merged...", true);
+                    addLog(`Overpass POI: +${ovItems.length} (${cat.label})`);
+                  }
+                }
+              });
+
+          // 3. Maa- ja Ruumiamet In-ADS ametliku hoonepunkti täpsustus (ainult Eestis)
+          const inAdsPromise = inEstonia
+            ? refineVerifiedPoisWithInAds(cat, center, reqRadius, (refinedItems) => {
+                applyBatch(refinedItems, null, false);
+              }, isCancelled)
+            : Promise.resolve();
+
+          await Promise.all([photonPromise, overpassPromise, inAdsPromise]);
+          if (isCancelled()) return;
+
+          meta.center = center;
+          meta.radiusM = reqRadius;
+          const catItems = state.pois.itemsByCat[cat.id] || [];
+          // Ära salvesta 10 min puhvrisse poolikut ainult-kinnitatud tulemust, kui võrguallikad ei vastanud
+          if (catItems.length > 0 && (gotNetworkData || !inEstonia)) {
+            poiCache.set(cat.id, {
+              center,
+              radiusM: reqRadius,
+              items: catItems.slice(),
+              ts: Date.now()
             });
-
-        // 3. Maa- ja Ruumiamet In-ADS ametliku hoonepunkti täpsustus (ainult Eestis)
-        const inAdsPromise = inEstonia
-          ? refineVerifiedPoisWithInAds(cat, center, reqRadius, (refinedItems) => {
-              applyBatch(refinedItems, null);
-            }, isCancelled)
-          : Promise.resolve();
-
-        await Promise.all([photonPromise, overpassPromise, inAdsPromise]);
-        if (isCancelled()) {
-          meta.fetching = false;
-          syncPoiFetchingFlag();
-          return;
+          }
+        } finally {
+          if (mySeq === state.pois.reqSeqByCat[cat.id]) {
+            meta.fetching = false;
+            syncPoiFetchingFlag();
+            if (isPoiCatActive(cat.id)) {
+              rebuildCombinedPoiItems(getMapCenter() || center);
+              const cnt = countPoisInCircle();
+              if (!state.pois.fetching) {
+                state.pois.sourceNote = cnt > 0 ? `${cnt} in range` : "no results";
+              }
+              updatePoiButtonLabel();
+              renderPoiModalContent();
+              state.needsRedraw = true;
+            }
+          }
         }
-
-        meta.center = center;
-        meta.radiusM = reqRadius;
-        meta.fetching = false;
-        const catItems = state.pois.itemsByCat[cat.id] || [];
-        if (catItems.length > 0) {
-          poiCache.set(cat.id, {
-            center,
-            radiusM: reqRadius,
-            items: catItems.slice(),
-            ts: Date.now()
-          });
-        }
-        rebuildCombinedPoiItems(center);
-        const cnt = countPoisInCircle();
-        if (!state.pois.fetching) {
-          state.pois.sourceNote = cnt > 0 ? `${cnt} in range` : "no results";
-        }
-        updatePoiButtonLabel();
-        renderPoiModalContent();
-        state.needsRedraw = true;
       }
 
       async function fetchPois(force, bypassCache, onlyCatIds) {
@@ -5529,16 +5572,26 @@
         const inEstonia = isCoordInEstonia(center.lat, center.lon);
 
         // Kui >= 2 kategooriat vajavad värsket päringut, tee Overpassist 1 ühine päring 4 eraldi asemel!
+        // Ära tühista käimasolevat ühispäringut tühja GPS-tiksu/nihutamise peale (kui ükski kategooria ei vaja võrgupäringut)
         const catsNeedingNetwork = cats.filter((c) => doesPoiCatNeedFetch(c, center, reqRadius, force, bypassCache));
-        const sharedBatchSeq = ++state.pois.reqSeq;
-        const sharedOverpassPromise = catsNeedingNetwork.length >= 2
-          ? fetchCombinedPoisFromOverpass(
-              catsNeedingNetwork,
-              center,
-              reqRadius,
-              () => sharedBatchSeq !== state.pois.reqSeq || !hasActivePois()
-            )
-          : null;
+        if (!catsNeedingNetwork.length && !force && !bypassCache) {
+          await Promise.all(
+            cats.map((cat) => fetchSinglePoiCategory(cat, center, reqRadius, inEstonia, false, false, null))
+          );
+          return;
+        }
+
+        let sharedBatchSeq = state.pois.reqSeq;
+        let sharedOverpassPromise = null;
+        if (catsNeedingNetwork.length >= 2) {
+          sharedBatchSeq = ++state.pois.reqSeq;
+          sharedOverpassPromise = fetchCombinedPoisFromOverpass(
+            catsNeedingNetwork,
+            center,
+            reqRadius,
+            () => sharedBatchSeq !== state.pois.reqSeq || !hasActivePois()
+          );
+        }
 
         await Promise.all(
           cats.map((cat) =>
@@ -5554,7 +5607,8 @@
           )
         );
 
-        rebuildCombinedPoiItems(center);
+        if (catsNeedingNetwork.length >= 2 && sharedBatchSeq !== state.pois.reqSeq) return;
+        rebuildCombinedPoiItems(getMapCenter() || center);
         const cnt = countPoisInCircle();
         if (!state.pois.fetching) {
           state.pois.sourceNote = cnt > 0 ? `${cnt} in range` : "no results";
@@ -5563,7 +5617,7 @@
         renderPoiModalContent();
         state.needsRedraw = true;
 
-        if (force && hasActivePois()) {
+        if (force && hasActivePois() && !state.pois.fetching) {
           const activeCats = getActivePoiCats();
           const label = activeCats.length === POI_CATEGORIES.length
             ? "All POIs"
@@ -5595,98 +5649,161 @@
       const MVT_WANTED_KEYS = new Set(["class", "subclass", "name", "name:et", "name:latin", "ref", "rank", "ramp", "brunnel", "intermittent"]);
 
       function mvtDecodeUtf8(bytes, start, end) {
-        if (MVT_TEXT_DECODER) return MVT_TEXT_DECODER.decode(bytes.subarray(start, end));
+        const s0 = Math.max(0, Math.min(bytes.length, start));
+        const e0 = Math.max(s0, Math.min(bytes.length, end));
+        if (MVT_TEXT_DECODER) return MVT_TEXT_DECODER.decode(bytes.subarray(s0, e0));
         let s = "";
-        for (let i = start; i < end; i++) s += String.fromCharCode(bytes[i]);
+        for (let i = s0; i < e0; i++) s += String.fromCharCode(bytes[i]);
         return s;
       }
 
-      function mvtReadVarint(buf, posObj) {
-        let val = 0, mult = 1;
-        while (posObj.p < buf.length) {
+      function mvtReadVarint(buf, posObj, limit) {
+        const end = limit !== undefined ? Math.min(limit, buf.length) : buf.length;
+        let val = 0, mult = 1, count = 0;
+        while (posObj.p < end && count < 10) {
           const b = buf[posObj.p++];
           val += (b & 0x7f) * mult;
           if ((b & 0x80) === 0) return val;
           mult *= 128;
+          count++;
         }
         return val;
       }
 
-      function mvtReadVarint32(buf, posObj) {
-        let shift = 0, val = 0;
-        while (posObj.p < buf.length) {
+      function mvtReadVarint32(buf, posObj, limit) {
+        const end = limit !== undefined ? Math.min(limit, buf.length) : buf.length;
+        let shift = 0, val = 0, count = 0;
+        while (posObj.p < end && count < 10) {
           const b = buf[posObj.p++];
-          val |= (b & 0x7f) << shift;
+          if (shift < 32) val |= (b & 0x7f) << shift;
           if ((b & 0x80) === 0) return val >>> 0;
           shift += 7;
+          count++;
         }
         return val >>> 0;
       }
 
-      function mvtSkipField(buf, posObj, wireType) {
-        if (wireType === 0) mvtReadVarint(buf, posObj);
-        else if (wireType === 1) posObj.p += 8;
-        else if (wireType === 2) { const len = mvtReadVarint(buf, posObj); posObj.p += len; }
-        else if (wireType === 5) posObj.p += 4;
+      function mvtReadSignedVarint(buf, posObj, limit) {
+        const end = limit !== undefined ? Math.min(limit, buf.length) : buf.length;
+        let lo = 0, hi = 0, shift = 0;
+        for (let count = 0; count < 10 && posObj.p < end; count++) {
+          const b = buf[posObj.p++];
+          const low7 = b & 0x7f;
+          if (shift < 28) {
+            lo |= low7 << shift;
+          } else if (shift === 28) {
+            lo |= (low7 & 0x0f) << 28;
+            hi |= (low7 >>> 4);
+          } else {
+            hi |= low7 << (shift - 32);
+          }
+          if ((b & 0x80) === 0) {
+            return hi * 4294967296 + (lo >>> 0);
+          }
+          shift += 7;
+        }
+        return hi * 4294967296 + (lo >>> 0);
       }
 
-      function mvtReadValue(buf, start, end) {
+      function mvtSkipField(buf, posObj, wireType, limit) {
+        const end = limit !== undefined ? Math.min(limit, buf.length) : buf.length;
+        if (wireType === 0) {
+          mvtReadVarint(buf, posObj, end);
+          return true;
+        }
+        if (wireType === 1) {
+          posObj.p = Math.min(end, posObj.p + 8);
+          return true;
+        }
+        if (wireType === 2) {
+          const len = mvtReadVarint(buf, posObj, end);
+          if (len < 0 || posObj.p + len > end) { posObj.p = end; return false; }
+          posObj.p += len;
+          return true;
+        }
+        if (wireType === 5) {
+          posObj.p = Math.min(end, posObj.p + 4);
+          return true;
+        }
+        // Invalid/unsupported wire type (3, 4, 6, 7) — stop loop safely
+        posObj.p = end;
+        return false;
+      }
+
+      function mvtReadValue(buf, start, end, dvRef) {
+        const safeEnd = Math.min(end, buf.length);
         const pos = { p: start };
-        const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
         let res = null;
-        while (pos.p < end) {
-          const tag = mvtReadVarint32(buf, pos);
+        while (pos.p < safeEnd) {
+          const prevP = pos.p;
+          const tag = mvtReadVarint32(buf, pos, safeEnd);
+          if (pos.p === prevP) break;
           const field = tag >>> 3;
           const wt = tag & 7;
           if (field === 1 && wt === 2) {
-            const len = mvtReadVarint(buf, pos);
-            res = mvtDecodeUtf8(buf, pos.p, pos.p + len);
-            pos.p += len;
+            const len = mvtReadVarint(buf, pos, safeEnd);
+            const strEnd = Math.min(safeEnd, pos.p + len);
+            res = mvtDecodeUtf8(buf, pos.p, strEnd);
+            pos.p = strEnd;
           } else if (field === 2 && wt === 5) {
-            res = dv.getFloat32(pos.p, true); pos.p += 4;
+            if (pos.p + 4 > safeEnd) break;
+            if (!dvRef.dv) dvRef.dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+            res = dvRef.dv.getFloat32(pos.p, true);
+            pos.p += 4;
           } else if (field === 3 && wt === 1) {
-            res = dv.getFloat64(pos.p, true); pos.p += 8;
-          } else if ((field === 4 || field === 5) && wt === 0) {
-            res = mvtReadVarint(buf, pos);
+            if (pos.p + 8 > safeEnd) break;
+            if (!dvRef.dv) dvRef.dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+            res = dvRef.dv.getFloat64(pos.p, true);
+            pos.p += 8;
+          } else if (field === 4 && wt === 0) {
+            res = mvtReadSignedVarint(buf, pos, safeEnd);
+          } else if (field === 5 && wt === 0) {
+            res = mvtReadVarint(buf, pos, safeEnd);
           } else if (field === 6 && wt === 0) {
-            const n = mvtReadVarint32(buf, pos);
-            res = (n >>> 1) ^ -(n & 1);
+            const n = mvtReadVarint(buf, pos, safeEnd);
+            res = (n % 2 === 1) ? -((n + 1) / 2) : (n / 2);
           } else if (field === 7 && wt === 0) {
-            res = mvtReadVarint(buf, pos) !== 0;
+            res = mvtReadVarint(buf, pos, safeEnd) !== 0;
           } else {
-            mvtSkipField(buf, pos, wt);
+            if (!mvtSkipField(buf, pos, wt, safeEnd)) break;
           }
         }
         return res;
       }
 
-      function mvtDecodeGeometry(buf, start, end) {
+      function mvtDecodeGeometry(buf, start, end, coordScale) {
+        const safeEnd = Math.min(end, buf.length);
         const pos = { p: start };
         const rings = [];
         let cur = null;
         let cx = 0, cy = 0;
+        const sc = coordScale || 1;
 
-        while (pos.p < end) {
-          const cmdInt = mvtReadVarint32(buf, pos);
+        while (pos.p < safeEnd) {
+          const prevP = pos.p;
+          const cmdInt = mvtReadVarint32(buf, pos, safeEnd);
+          if (pos.p === prevP) break;
           const cmd = cmdInt & 0x7;
           const count = cmdInt >>> 3;
           if (cmd === 1) {
-            for (let i = 0; i < count; i++) {
-              const dx = mvtReadVarint32(buf, pos);
-              const dy = mvtReadVarint32(buf, pos);
+            for (let i = 0; i < count && pos.p < safeEnd; i++) {
+              const dx = mvtReadVarint32(buf, pos, safeEnd);
+              if (pos.p >= safeEnd) break;
+              const dy = mvtReadVarint32(buf, pos, safeEnd);
               cx += (dx >>> 1) ^ -(dx & 1);
               cy += (dy >>> 1) ^ -(dy & 1);
-              cur = [cx, cy];
+              cur = sc === 1 ? [cx, cy] : [cx * sc, cy * sc];
               rings.push(cur);
             }
           } else if (cmd === 2) {
-            if (!cur) { cur = [cx, cy]; rings.push(cur); }
-            for (let i = 0; i < count; i++) {
-              const dx = mvtReadVarint32(buf, pos);
-              const dy = mvtReadVarint32(buf, pos);
+            if (!cur) { cur = sc === 1 ? [cx, cy] : [cx * sc, cy * sc]; rings.push(cur); }
+            for (let i = 0; i < count && pos.p < safeEnd; i++) {
+              const dx = mvtReadVarint32(buf, pos, safeEnd);
+              if (pos.p >= safeEnd) break;
+              const dy = mvtReadVarint32(buf, pos, safeEnd);
               cx += (dx >>> 1) ^ -(dx & 1);
               cy += (dy >>> 1) ^ -(dy & 1);
-              cur.push(cx, cy);
+              cur.push(sc === 1 ? cx : cx * sc, sc === 1 ? cy : cy * sc);
             }
           } else if (cmd === 7) {
             // ClosePath — canvas closePath joonistamisel
@@ -5713,6 +5830,7 @@
       function parseMvtTile(arrayBuffer) {
         const buf = new Uint8Array(arrayBuffer);
         const pos = { p: 0 };
+        const dvRef = { dv: null };
         const result = {
           extent: 4096,
           water: [],
@@ -5727,76 +5845,102 @@
         };
 
         while (pos.p < buf.length) {
-          const tag = mvtReadVarint32(buf, pos);
+          const prevP = pos.p;
+          const tag = mvtReadVarint32(buf, pos, buf.length);
+          if (pos.p === prevP) break;
           const field = tag >>> 3;
           const wt = tag & 7;
           if (field === 3 && wt === 2) {
-            const layerLen = mvtReadVarint(buf, pos);
+            const layerLen = mvtReadVarint(buf, pos, buf.length);
             const layerStart = pos.p;
-            const layerEnd = layerStart + layerLen;
+            const layerEnd = Math.min(buf.length, layerStart + layerLen);
             pos.p = layerEnd;
+            if (layerEnd <= layerStart) continue;
 
-            // Esmalt leia kihi nimi, võtmed, väärtused ja extent
-            const lpos = { p: layerStart };
+            // Kiirskaneering: leia kihi nimi esimesena, et vältida hoonete/maakatte jms dekodeerimist
             let layerName = "";
+            let scanPos = { p: layerStart };
+            while (scanPos.p < layerEnd) {
+              const prevS = scanPos.p;
+              const stag = mvtReadVarint32(buf, scanPos, layerEnd);
+              if (scanPos.p === prevS) break;
+              const sf = stag >>> 3;
+              const swt = stag & 7;
+              if (sf === 1 && swt === 2) {
+                const nlen = mvtReadVarint(buf, scanPos, layerEnd);
+                const nEnd = Math.min(layerEnd, scanPos.p + nlen);
+                layerName = mvtDecodeUtf8(buf, scanPos.p, nEnd);
+                break;
+              }
+              if (!mvtSkipField(buf, scanPos, swt, layerEnd)) break;
+            }
+            if (!MVT_WANTED_LAYERS.has(layerName)) continue;
+
+            // Nüüd dekodeeri ainult vajaliku kihi võtmed, väärtused, extent ja geomeetria
+            const lpos = { p: layerStart };
             let extent = 4096;
             const keys = [];
             const values = [];
             const rawFeatures = [];
 
             while (lpos.p < layerEnd) {
-              const ltag = mvtReadVarint32(buf, lpos);
+              const prevL = lpos.p;
+              const ltag = mvtReadVarint32(buf, lpos, layerEnd);
+              if (lpos.p === prevL) break;
               const lf = ltag >>> 3;
               const lwt = ltag & 7;
-              if (lf === 1 && lwt === 2) {
-                const nlen = mvtReadVarint(buf, lpos);
-                layerName = mvtDecodeUtf8(buf, lpos.p, lpos.p + nlen);
-                lpos.p += nlen;
-              } else if (lf === 2 && lwt === 2) {
-                const flen = mvtReadVarint(buf, lpos);
-                rawFeatures.push([lpos.p, lpos.p + flen]);
-                lpos.p += flen;
+              if (lf === 2 && lwt === 2) {
+                const flen = mvtReadVarint(buf, lpos, layerEnd);
+                const fEnd = Math.min(layerEnd, lpos.p + flen);
+                if (fEnd > lpos.p) rawFeatures.push([lpos.p, fEnd]);
+                lpos.p = fEnd;
               } else if (lf === 3 && lwt === 2) {
-                const klen = mvtReadVarint(buf, lpos);
-                keys.push(mvtDecodeUtf8(buf, lpos.p, lpos.p + klen));
-                lpos.p += klen;
+                const klen = mvtReadVarint(buf, lpos, layerEnd);
+                const kEnd = Math.min(layerEnd, lpos.p + klen);
+                keys.push(mvtDecodeUtf8(buf, lpos.p, kEnd));
+                lpos.p = kEnd;
               } else if (lf === 4 && lwt === 2) {
-                const vlen = mvtReadVarint(buf, lpos);
-                values.push(mvtReadValue(buf, lpos.p, lpos.p + vlen));
-                lpos.p += vlen;
+                const vlen = mvtReadVarint(buf, lpos, layerEnd);
+                const vEnd = Math.min(layerEnd, lpos.p + vlen);
+                values.push(mvtReadValue(buf, lpos.p, vEnd, dvRef));
+                lpos.p = vEnd;
               } else if (lf === 5 && lwt === 0) {
-                extent = mvtReadVarint(buf, lpos) || 4096;
+                extent = mvtReadVarint(buf, lpos, layerEnd) || 4096;
               } else {
-                mvtSkipField(buf, lpos, lwt);
+                if (!mvtSkipField(buf, lpos, lwt, layerEnd)) break;
               }
             }
 
-            if (!MVT_WANTED_LAYERS.has(layerName)) continue;
-            result.extent = extent;
+            // Normaliseeri iga kihi koordinaadid ühisesse 4096 ruumi
+            const coordScale = extent === 4096 ? 1 : (4096 / extent);
 
             for (let fi = 0; fi < rawFeatures.length; fi++) {
-              const fStart = rawFeatures[fi][0], fEnd = rawFeatures[fi][1];
+              const fStart = rawFeatures[fi][0], fEnd = Math.min(layerEnd, rawFeatures[fi][1]);
               const fpos = { p: fStart };
               let geomType = 0;
               let tagsStart = 0, tagsEnd = 0;
               let geomStart = 0, geomEnd = 0;
 
               while (fpos.p < fEnd) {
-                const ftag = mvtReadVarint32(buf, fpos);
+                const prevF = fpos.p;
+                const ftag = mvtReadVarint32(buf, fpos, fEnd);
+                if (fpos.p === prevF) break;
                 const ff = ftag >>> 3;
                 const fwt = ftag & 7;
                 if (ff === 2 && fwt === 2) {
-                  const len = mvtReadVarint(buf, fpos);
-                  tagsStart = fpos.p; tagsEnd = fpos.p + len;
-                  fpos.p += len;
+                  const len = mvtReadVarint(buf, fpos, fEnd);
+                  tagsStart = fpos.p;
+                  tagsEnd = Math.min(fEnd, fpos.p + len);
+                  fpos.p = tagsEnd;
                 } else if (ff === 3 && fwt === 0) {
-                  geomType = mvtReadVarint32(buf, fpos);
+                  geomType = mvtReadVarint32(buf, fpos, fEnd);
                 } else if (ff === 4 && fwt === 2) {
-                  const len = mvtReadVarint(buf, fpos);
-                  geomStart = fpos.p; geomEnd = fpos.p + len;
-                  fpos.p += len;
+                  const len = mvtReadVarint(buf, fpos, fEnd);
+                  geomStart = fpos.p;
+                  geomEnd = Math.min(fEnd, fpos.p + len);
+                  fpos.p = geomEnd;
                 } else {
-                  mvtSkipField(buf, fpos, fwt);
+                  if (!mvtSkipField(buf, fpos, fwt, fEnd)) break;
                 }
               }
 
@@ -5806,18 +5950,20 @@
               if (tagsEnd > tagsStart) {
                 const tpos = { p: tagsStart };
                 while (tpos.p < tagsEnd) {
-                  const ki = mvtReadVarint32(buf, tpos);
-                  const vi = mvtReadVarint32(buf, tpos);
+                  const prevT = tpos.p;
+                  const ki = mvtReadVarint32(buf, tpos, tagsEnd);
+                  if (tpos.p >= tagsEnd || tpos.p === prevT) break;
+                  const vi = mvtReadVarint32(buf, tpos, tagsEnd);
                   const k = keys[ki];
                   if (k && MVT_WANTED_KEYS.has(k)) props[k] = values[vi];
                 }
               }
 
               if (layerName === "water" && geomType === 3) {
-                const rings = mvtDecodeGeometry(buf, geomStart, geomEnd);
+                const rings = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
                 if (rings.length) result.water.push(rings);
               } else if (layerName === "waterway" && geomType === 2) {
-                const lines = mvtDecodeGeometry(buf, geomStart, geomEnd);
+                const lines = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
                 const cls = props.class || "";
                 const target = (cls === "river" || cls === "canal") ? result.waterwayMajor : result.waterwayMinor;
                 for (let li = 0; li < lines.length; li++) {
@@ -5826,7 +5972,7 @@
               } else if (layerName === "transportation" && geomType === 2) {
                 const isBrunnel = props.brunnel === "bridge" || props.brunnel === "tunnel";
                 if (props.class === "rail") {
-                  const lines = mvtDecodeGeometry(buf, geomStart, geomEnd);
+                  const lines = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
                   for (let li = 0; li < lines.length; li++) {
                     if (lines[li].length >= 4) {
                       result.railways.push(lines[li]);
@@ -5837,7 +5983,7 @@
                 }
                 const tier = mvtRoadTier(props.class);
                 if (tier < 0) continue;
-                const lines = mvtDecodeGeometry(buf, geomStart, geomEnd);
+                const lines = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
                 const bucket = result.roads[tier];
                 for (let li = 0; li < lines.length; li++) {
                   if (lines[li].length >= 4) {
@@ -5850,7 +5996,7 @@
                 if (!text) continue;
                 const tier = mvtRoadTier(props.class);
                 if (tier < 2) continue;
-                const lines = mvtDecodeGeometry(buf, geomStart, geomEnd);
+                const lines = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
                 if (!lines.length) continue;
                 const txtStr = String(text);
                 let bestPts = null;
@@ -5899,7 +6045,7 @@
                 else if (cls === "village" || cls === "suburb") prio = 2;
                 else if (cls === "hamlet" || cls === "quarter" || cls === "neighbourhood") prio = 1;
                 if (prio === 0) continue;
-                const pts = mvtDecodeGeometry(buf, geomStart, geomEnd);
+                const pts = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
                 if (!pts.length || pts[0].length < 2) continue;
                 result.placeLabels.push({
                   x: pts[0][0],
@@ -5910,7 +6056,7 @@
               }
             }
           } else {
-            mvtSkipField(buf, pos, wt);
+            if (!mvtSkipField(buf, pos, wt, buf.length)) break;
           }
         }
         return result;
@@ -5918,7 +6064,10 @@
 
       async function maybeGunzipBuffer(ab) {
         const u8 = new Uint8Array(ab);
-        if (u8.length >= 2 && u8[0] === 0x1f && u8[1] === 0x8b && typeof DecompressionStream !== "undefined") {
+        if (u8.length >= 2 && u8[0] === 0x1f && u8[1] === 0x8b) {
+          if (typeof DecompressionStream === "undefined") {
+            throw new Error("Gzip tile decompression unavailable");
+          }
           const ds = new DecompressionStream("gzip");
           const stream = new Blob([ab]).stream().pipeThrough(ds);
           return await new Response(stream).arrayBuffer();
@@ -5940,17 +6089,37 @@
         }
         if (victimKey !== undefined && victimKey !== null) {
           const victim = cache.get(victimKey);
-          if (victim && victim.loadTimer) clearTimeout(victim.loadTimer);
+          if (victim) {
+            if (cache === tileCache && typeof cancelRasterEntry === "function") {
+              cancelRasterEntry(victim);
+            } else if (cache === vectorTileCache) {
+              victim.aborted = true;
+              if (victim.ctrl) { try { victim.ctrl.abort(); } catch (_) {} }
+              if (victim.queued) {
+                const qi = vectorPendingQueue.indexOf(victim);
+                if (qi !== -1) vectorPendingQueue.splice(qi, 1);
+                victim.queued = false;
+              }
+            } else if (victim.loadTimer) {
+              clearTimeout(victim.loadTimer);
+            }
+          }
           cache.delete(victimKey);
         }
       }
 
+      let tileRetryRedrawAt = 0;
       function scheduleTileRetryRedraw(delayMs) {
-        if (tileRetryRedrawTimer) return;
+        const safeDelay = Math.max(800, delayMs);
+        const targetAt = Date.now() + safeDelay;
+        if (tileRetryRedrawTimer && tileRetryRedrawAt <= targetAt) return;
+        if (tileRetryRedrawTimer) clearTimeout(tileRetryRedrawTimer);
+        tileRetryRedrawAt = targetAt;
         tileRetryRedrawTimer = setTimeout(() => {
           tileRetryRedrawTimer = null;
+          tileRetryRedrawAt = 0;
           state.needsRedraw = true;
-        }, Math.max(800, delayMs));
+        }, safeDelay);
       }
 
       function resetFailedTiles(onlyVector) {
@@ -6009,6 +6178,13 @@
         if (offlineDbPromise) return offlineDbPromise;
         if (typeof indexedDB === "undefined") return Promise.resolve(null);
         offlineDbPromise = new Promise((resolve) => {
+          let settled = false;
+          const done = (db) => {
+            if (settled) return;
+            settled = true;
+            if (!db) offlineDbPromise = null;
+            resolve(db);
+          };
           try {
             const req = indexedDB.open(OFFLINE_DB_NAME, 1);
             req.onupgradeneeded = () => {
@@ -6017,10 +6193,18 @@
                 db.createObjectStore(OFFLINE_STORE_MVT);
               }
             };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
+            req.onsuccess = () => {
+              const db = req.result;
+              db.onversionchange = () => {
+                try { db.close(); } catch (_) {}
+                offlineDbPromise = null;
+              };
+              done(db);
+            };
+            req.onerror = () => done(null);
+            req.onblocked = () => done(null);
           } catch (_) {
-            resolve(null);
+            done(null);
           }
         });
         return offlineDbPromise;
@@ -6030,16 +6214,20 @@
         const db = await openOfflineTileDb();
         if (!db) return null;
         return new Promise((resolve) => {
+          let settled = false;
+          const done = (v) => { if (!settled) { settled = true; resolve(v); } };
           try {
             const tx = db.transaction(OFFLINE_STORE_MVT, "readonly");
+            tx.onabort = () => done(null);
+            tx.onerror = () => done(null);
             const req = tx.objectStore(OFFLINE_STORE_MVT).get(key);
             req.onsuccess = () => {
               const val = req.result;
-              resolve(val && val.ab ? val.ab : null);
+              done(val && val.ab ? val.ab : null);
             };
-            req.onerror = () => resolve(null);
+            req.onerror = () => done(null);
           } catch (_) {
-            resolve(null);
+            done(null);
           }
         });
       }
@@ -6052,26 +6240,31 @@
         }
         const byteLen = arrayBuffer.byteLength || 0;
         return new Promise((resolve) => {
+          let settled = false;
+          const done = (ok) => { if (!settled) { settled = true; resolve(ok); } };
           try {
             const tx = db.transaction(OFFLINE_STORE_MVT, "readwrite");
+            let prevBytes = 0;
+            let hadPrev = false;
+            tx.oncomplete = () => {
+              if (offlineCacheMeta.loaded) {
+                if (!hadPrev) offlineCacheMeta.count += 1;
+                offlineCacheMeta.bytes = Math.max(0, offlineCacheMeta.bytes - prevBytes + byteLen);
+              }
+              done(true);
+            };
+            tx.onerror = () => done(false);
+            tx.onabort = () => done(false);
             const store = tx.objectStore(OFFLINE_STORE_MVT);
             const checkReq = store.get(key);
             checkReq.onsuccess = () => {
-              const prevBytes = (checkReq.result && checkReq.result.bytes) ? checkReq.result.bytes : 0;
-              const hadPrev = Boolean(checkReq.result);
+              prevBytes = (checkReq.result && checkReq.result.bytes) ? checkReq.result.bytes : 0;
+              hadPrev = Boolean(checkReq.result);
               store.put({ ab: arrayBuffer, bytes: byteLen, ts: Date.now() }, key);
-              tx.oncomplete = () => {
-                if (offlineCacheMeta.loaded) {
-                  if (!hadPrev) offlineCacheMeta.count += 1;
-                  offlineCacheMeta.bytes = Math.max(0, offlineCacheMeta.bytes - prevBytes + byteLen);
-                }
-                resolve(true);
-              };
-              tx.onerror = () => resolve(false);
             };
-            checkReq.onerror = () => resolve(false);
+            checkReq.onerror = () => done(false);
           } catch (_) {
-            resolve(false);
+            done(false);
           }
         });
       }
@@ -6085,10 +6278,14 @@
           return offlineCacheMeta;
         }
         return new Promise((resolve) => {
+          let settled = false;
+          const done = () => { if (!settled) { settled = true; resolve(offlineCacheMeta); } };
           try {
             let count = 0;
             let bytes = 0;
             const tx = db.transaction(OFFLINE_STORE_MVT, "readonly");
+            tx.onabort = done;
+            tx.onerror = done;
             const req = tx.objectStore(OFFLINE_STORE_MVT).openCursor();
             req.onsuccess = () => {
               const cursor = req.result;
@@ -6100,12 +6297,12 @@
                 offlineCacheMeta.count = count;
                 offlineCacheMeta.bytes = bytes;
                 offlineCacheMeta.loaded = true;
-                resolve(offlineCacheMeta);
+                done();
               }
             };
-            req.onerror = () => resolve(offlineCacheMeta);
+            req.onerror = done;
           } catch (_) {
-            resolve(offlineCacheMeta);
+            done();
           }
         });
       }
@@ -6114,13 +6311,16 @@
         const db = await openOfflineTileDb();
         if (db) {
           await new Promise((resolve) => {
+            let settled = false;
+            const done = () => { if (!settled) { settled = true; resolve(); } };
             try {
               const tx = db.transaction(OFFLINE_STORE_MVT, "readwrite");
+              tx.oncomplete = done;
+              tx.onerror = done;
+              tx.onabort = done;
               tx.objectStore(OFFLINE_STORE_MVT).clear();
-              tx.oncomplete = () => resolve();
-              tx.onerror = () => resolve();
             } catch (_) {
-              resolve();
+              done();
             }
           });
         }
@@ -6191,7 +6391,7 @@
           if (!res.ok) throw new Error("HTTP " + res.status);
           return res.arrayBuffer();
         };
-        return tryTpl(openFreeMapTileTemplate, false).catch((err) => {
+        return tryTpl(openFreeMapTileTemplate, true).catch((err) => {
           if (signal && signal.aborted) throw err;
           return tryTpl(openFreeMapFallbackTemplate, true);
         });
@@ -6255,13 +6455,13 @@
 
           fetchRawVectorTileBytes(z, wrapX, ty, entry.ctrl ? entry.ctrl.signal : undefined)
             .then(async (rawAb) => {
-              // Kui võrgupakk jõudis juba alla tulla, salvesta ja parsi see alati ära (ära raiska liikluskulu)
-              if (rawAb && rawAb.byteLength > 0) {
-                offlineTilePut(key, rawAb, false);
-              }
               const parsed = (!rawAb || rawAb.byteLength === 0)
                 ? makeEmptyVectorTileData()
                 : parseMvtTile(await maybeGunzipBuffer(rawAb));
+              // Salvesta kohalikku puhvrisse alles pärast edukat dekodeerimist (sh tühjad mereplaadid)
+              if (rawAb) {
+                offlineTilePut(key, rawAb, false);
+              }
               finishVectorTileEntry(entry, parsed);
             })
             .catch(() => {
@@ -6298,7 +6498,7 @@
 
         offlineTileGet(key)
           .then(async (cachedAb) => {
-            if (entry.ready) {
+            if (entry.ready || vectorTileCache.get(key) !== entry) {
               entry.queued = false;
               return;
             }
@@ -6322,7 +6522,8 @@
           })
           .catch(() => {
             entry.loading = false;
-            if (!entry.aborted && !entry.ready) {
+            if (!entry.aborted && !entry.ready && vectorTileCache.get(key) === entry) {
+              entry.queued = true;
               vectorPendingQueue.push(entry);
               drainVectorQueue();
             } else {
@@ -6404,6 +6605,7 @@
         state.baseMapMode = validId;
         state.currentTileZ = null;
         if (cfg.isVectorGraphic) syncRasterFetchFocus("", -1);
+        else syncVectorFetchFocus(-1);
         el.baseMapBtn.textContent = cfg.label;
         if (el.mapCredit) el.mapCredit.textContent = cfg.credit;
         if (!hasActivePois()) {
@@ -6644,7 +6846,7 @@
           tileCache.set(key, existing);
           if (prio < existing.priority) existing.priority = prio;
           if (existing.failed && !existing.loading && !existing.queued && existing.retryCount < 5) {
-            const retryDelay = Math.min(16000, 2500 * Math.pow(2, existing.retryCount));
+            const retryDelay = Math.min(20000, 3500 * Math.pow(2, existing.retryCount));
             if (Date.now() - existing.failedAt >= retryDelay) {
               existing.retryCount++;
               enqueueRasterTileLoad(existing, layerCfg);
@@ -6940,11 +7142,18 @@
           entry.failed = true;
           entry.failedAt = Date.now();
           finish();
+          if (entry.path === state.precip.path && isPrecipLayerVisible()) {
+            scheduleTileRetryRedraw(15200);
+          }
         };
 
         img.onload = () => {
           if (settled) return;
           settled = true;
+          if (entry.path !== state.precip.path) {
+            finish();
+            return;
+          }
           if (!img.naturalWidth || !img.naturalHeight) {
             entry.failed = true;
             entry.failedAt = Date.now();
@@ -6993,7 +7202,7 @@
           return existing;
         }
 
-        evictCacheEntry(precipTileCache, MAX_PRECIP_TILES, 12);
+        evictCacheEntry(precipTileCache, MAX_PRECIP_TILES, 4);
         const url = `${state.precip.host}${state.precip.path}/256/${z}/${wrapX}/${ty}/2/1_1.png`;
         const entry = {
           path: state.precip.path,
@@ -7043,7 +7252,6 @@
               state.precip.path = latest.path;
               state.precip.frameTimeSec = Number(latest.time) || Math.floor(Date.now() / 1000);
               state.precip.maxZoom = prov.maxZoom;
-              state.precip.provider = prov.name;
               state.precip.fetchedAt = Date.now();
               state.precip.lastErrorAt = 0;
               if (changed) {
@@ -7085,7 +7293,7 @@
 
       async function fetchNearbyRoads(force) {
         const bm = getActiveBaseMap();
-        if (!force && !bm.useVectorOverlay) {
+        if (!bm.useVectorOverlay) {
           if (!hasActivePois()) el.roadsStatus.textContent = bm.shortStatus;
           return;
         }
@@ -7113,7 +7321,7 @@
 
         state.roads.fetching = true;
         state.roads.lastFetchMs = now;
-        el.roadsStatus.textContent = "Roads: loading...";
+        if (!hasActivePois()) el.roadsStatus.textContent = "Roads: loading...";
 
         const dLat = halfSpanM / 111320;
         const dLon = halfSpanM / (111320 * Math.max(0.2, Math.cos(toRad(center.lat))));
@@ -7131,17 +7339,24 @@
         state.roads.fetching = false;
 
         if (!data || !Array.isArray(data.elements)) {
-          el.roadsStatus.textContent = state.roads.ways.length ? `Roads: ${state.roads.ways.length}` : "Roads: OSM";
-          if (!state.roads.retryScheduled && state.roads.ways.length === 0) {
+          if (!hasActivePois()) {
+            el.roadsStatus.textContent = state.roads.ways.length ? `Roads: ${state.roads.ways.length}` : "Roads: OSM";
+          }
+          if (!state.roads.retryScheduled && state.roads.ways.length === 0 && state.roads.retryCount < 3 && navigator.onLine !== false) {
             state.roads.retryScheduled = true;
+            state.roads.retryCount += 1;
+            const retryMs = 3500 * Math.pow(2, state.roads.retryCount - 1);
             setTimeout(() => {
               state.roads.retryScheduled = false;
-              fetchNearbyRoads(true);
-            }, 3500);
+              if (getActiveBaseMap().useVectorOverlay && Math.max(state.radarRadiusM, state.targetRadiusM) <= 5500) {
+                fetchNearbyRoads(false);
+              }
+            }, retryMs);
           }
           return;
         }
 
+        state.roads.retryCount = 0;
         const ways = [];
         for (let i = 0; i < data.elements.length; i++) {
           const elem = data.elements[i];
@@ -7169,9 +7384,9 @@
         state.roads.ways = ways;
         state.roads.center = center;
         state.roads.radiusM = halfSpanM;
-        el.roadsStatus.textContent = `Roads: ${ways.length}`;
+        if (!hasActivePois()) el.roadsStatus.textContent = `Roads: ${ways.length}`;
         addLog(`Side roads OK: ${ways.length} segments (±${halfSpanM} m)`);
-        updateGpsUI();
+        updateGpsUI(true);
         state.needsRedraw = true;
       }
 
@@ -7190,6 +7405,7 @@
 
       function startGps(useLowAccuracy) {
         stopGps();
+        const mySeq = ++state.gps.startSeq;
         state.ctaDismissed = false;
         state.gps.lowAccuracyMode = !!useLowAccuracy;
 
@@ -7208,6 +7424,7 @@
         updateGpsUI();
 
         state.gps.watchdogId = setTimeout(() => {
+          if (mySeq !== state.gps.startSeq) return;
           if (!hasValidGps() && state.gps.status === "init") {
             if (!useLowAccuracy) {
               addLog("8 s timeout -> trying NET GPS");
@@ -7231,16 +7448,24 @@
 
         navigator.geolocation.getCurrentPosition(
           (pos) => {
+            if (mySeq !== state.gps.startSeq) return;
             onGpsSuccess(pos);
-            if (state.gps.watchId === null) {
+            if (state.gps.watchId === null && mySeq === state.gps.startSeq) {
               state.gps.watchId = navigator.geolocation.watchPosition(
-                onGpsSuccess,
-                (wErr) => addLog(`watchPosition warning (${wErr.code})`),
+                (wPos) => { if (mySeq === state.gps.startSeq) onGpsSuccess(wPos); },
+                (wErr) => {
+                  if (mySeq !== state.gps.startSeq) return;
+                  addLog(`watchPosition warning (${wErr.code})`);
+                  if (wErr && wErr.code === 1) onGpsError(wErr, !!useLowAccuracy);
+                },
                 { enableHighAccuracy: !useLowAccuracy, timeout: 15000, maximumAge: 0 }
               );
             }
           },
-          (err) => onGpsError(err, !!useLowAccuracy),
+          (err) => {
+            if (mySeq !== state.gps.startSeq) return;
+            onGpsError(err, !!useLowAccuracy);
+          },
           opts
         );
       }
@@ -7265,14 +7490,17 @@
 
         const nowMs = position.timestamp || Date.now();
         const acc = Number.isFinite(position.coords.accuracy) ? parseFloat(position.coords.accuracy) : null;
+        const goodAcc = acc === null || acc <= 60;
         let derivedSpeedKmh = null;
+        let movedReliably = false;
 
         if (state.gps.prevPos) {
           const movedM = distanceMeters(state.gps.prevPos, coord);
           const dtTsSec = (nowMs - state.gps.prevPosTs) / 1000;
           const dtPerfSec = state.gps.prevPosPerf > 0 ? (nowPerf - state.gps.prevPosPerf) / 1000 : 0;
           const dtSec = (dtTsSec >= 0.25 && dtTsSec <= 15) ? dtTsSec : dtPerfSec;
-          if (movedM >= 3) {
+          const minDeriveMove = acc !== null ? Math.max(3, acc * 0.30) : 4;
+          if (goodAcc && movedM >= minDeriveMove) {
             const newBrg = bearingDegrees(state.gps.prevPos, coord);
             if (state.gps.derivedHeading === null) state.gps.derivedHeading = newBrg;
             else {
@@ -7280,11 +7508,16 @@
               const brgAlpha = movedM >= 15 ? 0.7 : 0.45;
               state.gps.derivedHeading = (state.gps.derivedHeading + d * brgAlpha + 360) % 360;
             }
-            const minDeriveMove = acc !== null ? Math.max(3, acc * 0.30) : 4;
-            if ((acc === null || acc <= 55) && dtSec >= 0.25 && dtSec <= 15 && movedM >= minDeriveMove) {
+            if (dtSec >= 0.25 && dtSec <= 15) {
               derivedSpeedKmh = Math.min(220, (movedM / dtSec) * 3.6);
             }
+            movedReliably = true;
             state.gps.lastMoveMs = Date.now();
+            state.gps.prevPos = coord;
+            state.gps.prevPosTs = nowMs;
+            state.gps.prevPosPerf = nowPerf;
+          } else if (movedM >= 3 && !goodAcc) {
+            // Uuenda lähtepunkti ilma kompassi/liikumissuunda müraga rikkumata
             state.gps.prevPos = coord;
             state.gps.prevPosTs = nowMs;
             state.gps.prevPosPerf = nowPerf;
@@ -7306,14 +7539,18 @@
         state.gps.speedMps = (Number.isFinite(parsedSpeed) && parsedSpeed >= 0) ? parsedSpeed : null;
         const parsedHdg = (position.coords.heading !== null && position.coords.heading !== undefined)
           ? parseFloat(position.coords.heading) : NaN;
-        state.gps.gpsHeading = (Number.isFinite(parsedHdg) && parsedHdg >= 0) ? parsedHdg : null;
+        state.gps.gpsHeading = (Number.isFinite(parsedHdg) && parsedHdg >= 0) ? (parsedHdg % 360) : null;
 
         let rawKmh;
+        let hasLiveMotionSpeed = false;
         if (state.gps.speedMps !== null && (state.gps.speedMps >= 0.5 || derivedSpeedKmh === null || derivedSpeedKmh < 7)) {
           rawKmh = state.gps.speedMps * 3.6;
+          hasLiveMotionSpeed = rawKmh >= 3.6;
         } else if (derivedSpeedKmh !== null) {
           rawKmh = derivedSpeedKmh;
+          hasLiveMotionSpeed = rawKmh >= 3.6;
         } else {
+          // Ära uuenda lastMoveMs hoitud kiirusest, muidu ei kuku spidomeeter kunagi 0-i!
           rawKmh = (Date.now() - state.gps.lastMoveMs > 4000) ? 0 : state.gps.smoothSpeedKmh;
         }
         if (rawKmh < 2.2) rawKmh = 0;
@@ -7322,7 +7559,7 @@
         if (state.gps.smoothSpeedKmh < 1) state.gps.smoothSpeedKmh = 0;
         state.gps.rawSpeedMps = rawKmh / 3.6;
 
-        if (rawKmh >= 3.6) {
+        if (hasLiveMotionSpeed || movedReliably) {
           state.gps.lastMoveMs = Date.now();
         }
         state.gps.status = "ok";
@@ -7332,12 +7569,13 @@
           addLog(`Position: ${latLonToMGRS(coord.lat, coord.lon)} (±${Math.round(acc || 0)}m)`);
         }
 
-        updateGpsUI();
-
+        // Uuenda navigatsioon ja riderProj enne updateGpsUI()-d, et kiirushoiatus kasutaks alati värsket asukohta
         if (wasEmpty && state.destination && !state.route) {
           calculateRoute();
+          updateGpsUI(false);
         } else {
           updateNavigation();
+          updateGpsUI(Boolean(state.route));
         }
         maybePublishGroupLocation(false);
         recordTripPoint(coord, state.gps.rawSpeedMps, position.coords.altitude, acc);
@@ -7402,12 +7640,18 @@
         updateGpsUI();
       }
 
+      let compassListenerBound = false;
       function initCompassListener() {
+        if (compassListenerBound) return;
         const handler = (event) => {
           let raw = null;
           if (typeof event.webkitCompassHeading === "number" && Number.isFinite(event.webkitCompassHeading)) {
             raw = event.webkitCompassHeading;
-          } else if (typeof event.alpha === "number" && Number.isFinite(event.alpha)) {
+          } else if (
+            typeof event.alpha === "number" &&
+            Number.isFinite(event.alpha) &&
+            (event.type === "deviceorientationabsolute" || event.absolute === true)
+          ) {
             raw = (360 - event.alpha) % 360;
           }
           if (raw === null) return;
@@ -7434,12 +7678,14 @@
 
         if ("ondeviceorientationabsolute" in window) {
           window.addEventListener("deviceorientationabsolute", handler, { passive: true });
+          compassListenerBound = true;
         } else if ("ondeviceorientation" in window) {
           window.addEventListener("deviceorientation", handler, { passive: true });
+          compassListenerBound = true;
         }
       }
 
-      function updateGpsUI() {
+      function updateGpsUI(skipSpeedWarnCheck) {
         const g = state.gps;
         el.dEnv.textContent = isAndroidWebView
           ? "Acode WebView"
@@ -7467,10 +7713,12 @@
           if (el.gpsMiniTxt) el.gpsMiniTxt.textContent = acc !== null ? `${lbl} ${acc}m` : lbl;
           el.dAcc.textContent = acc !== null ? `±${acc} m (${lbl})` : lbl;
           const kmh = Math.round(g.smoothSpeedKmh || 0);
-          const hdgDegNow = getActiveHeading().deg;
-          el.dSpdHdg.textContent = `${kmh} km/h · ${Math.round(hdgDegNow)}°`;
+          const hdgDegNow = getMovementHeadingDeg() !== null ? getMovementHeadingDeg() : getActiveHeading().deg;
+          el.dSpdHdg.textContent = `${kmh} km/h · ${Math.round(((hdgDegNow % 360) + 360) % 360) % 360}°`;
           el.speedVal.textContent = String(kmh);
-          checkSpeedLimitWarning({ lat: g.lat, lon: g.lon }, g.smoothSpeedKmh || 0, hdgDegNow, state.riderProj);
+          if (!skipSpeedWarnCheck) {
+            checkSpeedLimitWarning({ lat: g.lat, lon: g.lon }, g.smoothSpeedKmh || 0, hdgDegNow, state.riderProj);
+          }
           if (!state.destination) {
             el.turnDesc.textContent = state.mode === "compass" ? "Compass ready" : "Position locked";
             el.turnStreet.textContent = "Search a place, pick a POI, or long-press the map";
@@ -7493,10 +7741,23 @@
       /* ===================== SIHTKOHA VALIK (MGRS + KOHANIMI + POI + PIKK VAJUTUS) ===================== */
 
       function setDestination(dest) {
+        if (searchSuggestTimer !== null) {
+          clearTimeout(searchSuggestTimer);
+          searchSuggestTimer = null;
+        }
+        if (searchAbortCtrl) {
+          try { searchAbortCtrl.abort(); } catch (_) {}
+          searchAbortCtrl = null;
+        }
+        searchSeq += 1;
+        el.searchBtn.disabled = false;
         el.results.classList.remove("open");
         el.searchInput.value = dest.name;
         setSearchPanelOpen(false, true);
         setLandscapePanelHidden(true, true);
+        clearRouteOverviewFlag();
+        hideCurveWarnBanner();
+        hideSpeedWarnBanner();
         state.destination = dest;
         state.route = null;
         state.riderProj = null;
@@ -7504,6 +7765,8 @@
         state.offRoute = false;
         state.offRouteHits = 0;
         state.offRouteSinceMs = 0;
+        state.lastAutoRerouteMs = 0;
+        state.lastAutoReroutePos = null;
         state.distToNextTurnM = null;
         state.lastRemSec = null;
         updateClockUI();
@@ -7512,7 +7775,7 @@
 
         const mgrsLabel = dest.isMgrs ? dest.name : latLonToMGRS(dest.lat, dest.lon);
         addLog(`Destination: ${dest.name}${dest.isMgrs ? "" : " (" + mgrsLabel + ")"}`);
-        updateGpsUI();
+        updateGpsUI(true);
 
         if (!hasValidGps()) {
           el.turnDist.textContent = "GPS?";
@@ -7520,7 +7783,7 @@
           el.turnDesc.textContent = dest.isMgrs ? "MGRS destination set" : "Destination set";
           el.turnStreet.textContent = `${dest.name} — start GPS`;
           state.ctaDismissed = false;
-          updateGpsUI();
+          updateGpsUI(true);
         } else {
           state.followGps = true;
           state.viewCenter = null;
@@ -7806,6 +8069,9 @@
         }
 
         if (looksLikeMGRS(q)) {
+          if (searchAbortCtrl) { try { searchAbortCtrl.abort(); } catch (_) {} searchAbortCtrl = null; }
+          searchSeq += 1;
+          el.searchBtn.disabled = false;
           const parsed = parseMGRS(q);
           if (parsed.error) {
             if (!isAutocomplete) {
@@ -7830,6 +8096,9 @@
         const cacheKey = q.toLowerCase();
         const cached = searchSuggestCache.get(cacheKey);
         if (cached && cached.length > 0) {
+          if (searchAbortCtrl) { try { searchAbortCtrl.abort(); } catch (_) {} searchAbortCtrl = null; }
+          searchSeq += 1;
+          el.searchBtn.disabled = false;
           renderSearchResults(cached);
           return;
         }
@@ -7852,37 +8121,39 @@
           el.results.classList.add("open");
         }
 
-        const timeoutMs = isAutocomplete ? 3500 : 5500;
-        const [inAdsItems, photonItems] = await Promise.all([
-          fetchAddressesFromInAds(q, signal, Math.min(2800, timeoutMs)),
-          fetchAddressesFromPhoton(q, signal, timeoutMs)
-        ]);
-        if (mySeq !== searchSeq) return;
-
-        let items = dedupeAddressItems([...inAdsItems, ...photonItems]);
-
-        if (items.length < 3) {
-          const nomItems = await fetchAddressesFromNominatim(q, signal, timeoutMs);
+        try {
+          const timeoutMs = isAutocomplete ? 3500 : 5500;
+          const [inAdsItems, photonItems] = await Promise.all([
+            fetchAddressesFromInAds(q, signal, Math.min(2800, timeoutMs)),
+            fetchAddressesFromPhoton(q, signal, timeoutMs)
+          ]);
           if (mySeq !== searchSeq) return;
-          items = dedupeAddressItems([...items, ...nomItems]);
-        }
 
-        if (!isAutocomplete) el.searchBtn.disabled = false;
+          let items = dedupeAddressItems([...inAdsItems, ...photonItems]);
 
-        if (items.length > 0) {
-          if (searchSuggestCache.size >= MAX_SEARCH_CACHE) {
-            const firstKey = searchSuggestCache.keys().next().value;
-            searchSuggestCache.delete(firstKey);
+          if (items.length < 3) {
+            const nomItems = await fetchAddressesFromNominatim(q, signal, timeoutMs);
+            if (mySeq !== searchSeq) return;
+            items = dedupeAddressItems([...items, ...nomItems]);
           }
-          searchSuggestCache.set(cacheKey, items);
-        }
 
-        if (items.length === 0) {
-          renderSearchResults([], isAutocomplete ? "" : "Address not found. Try refining the street or city name.");
-          return;
-        }
+          if (items.length > 0) {
+            if (searchSuggestCache.size >= MAX_SEARCH_CACHE) {
+              const firstKey = searchSuggestCache.keys().next().value;
+              searchSuggestCache.delete(firstKey);
+            }
+            searchSuggestCache.set(cacheKey, items);
+          }
 
-        renderSearchResults(items);
+          if (items.length === 0) {
+            renderSearchResults([], isAutocomplete ? "" : "Address not found. Try refining the street or city name.");
+            return;
+          }
+
+          renderSearchResults(items);
+        } finally {
+          if (!isAutocomplete) el.searchBtn.disabled = false;
+        }
       }
 
       function scheduleAddressAutocomplete() {
@@ -7897,11 +8168,18 @@
             searchAbortCtrl = null;
           }
           searchSeq += 1;
+          el.searchBtn.disabled = false;
           el.results.classList.remove("open");
           return;
         }
         const cached = searchSuggestCache.get(q.toLowerCase());
         if (cached && cached.length > 0) {
+          if (searchAbortCtrl) {
+            try { searchAbortCtrl.abort(); } catch (_) {}
+            searchAbortCtrl = null;
+          }
+          searchSeq += 1;
+          el.searchBtn.disabled = false;
           renderSearchResults(cached);
           return;
         }
@@ -8090,6 +8368,7 @@
             result |= (b & 0x1f) << shift;
             shift += 5;
           } while (b >= 0x20 && index < len);
+          if (index >= len) break;
           lat += (result & 1) ? ~(result >> 1) : (result >> 1);
 
           shift = 0; result = 0;
@@ -8138,14 +8417,15 @@
           : (Array.isArray(m && m.begin_street_names) && m.begin_street_names.length ? m.begin_street_names[0] : "");
         const exit = m && m.roundabout_exit_count ? m.roundabout_exit_count : null;
         if (t === 4 || t === 5 || t === 6) return { type: "arrive", modifier: "", exit: null, name: streetName };
-        if (t === 26 || t === 27) return { type: "roundabout", modifier: "", exit, name: streetName };
+        if (t === 26) return { type: "roundabout", modifier: "", exit, name: streetName };
+        if (t === 27) return { type: "exit roundabout", modifier: "", exit, name: streetName };
         if (t === 12 || t === 13) return { type: "turn", modifier: "uturn", exit: null, name: streetName };
-        if (t === 9 || t === 18 || t === 20 || t === 23) return { type: "turn", modifier: "slight right", exit: null, name: streetName };
+        if (t === 9 || t === 18 || t === 20 || t === 23 || t === 37) return { type: "turn", modifier: "slight right", exit: null, name: streetName };
         if (t === 10) return { type: "turn", modifier: "right", exit: null, name: streetName };
         if (t === 11) return { type: "turn", modifier: "sharp right", exit: null, name: streetName };
         if (t === 14) return { type: "turn", modifier: "sharp left", exit: null, name: streetName };
         if (t === 15) return { type: "turn", modifier: "left", exit: null, name: streetName };
-        if (t === 16 || t === 19 || t === 21 || t === 24) return { type: "turn", modifier: "slight left", exit: null, name: streetName };
+        if (t === 16 || t === 19 || t === 21 || t === 24 || t === 38) return { type: "turn", modifier: "slight left", exit: null, name: streetName };
         return { type: "continue", modifier: "straight", exit: null, name: streetName };
       }
 
@@ -8173,6 +8453,8 @@
             const mapped = mapValhallaManeuver(m);
             if (li < trip.legs.length - 1 && mapped.type === "arrive") continue;
             if (li > 0 && mi === 0 && (m.type === 1 || m.type === 2 || m.type === 3)) continue;
+            // Väldi topelt-ringteesammu, kui eelmine samm oli juba kRoundaboutEnter (26) koos väljasõidunumbriga
+            if (Number(m.type) === 27 && steps.length > 0 && steps[steps.length - 1].type === "roundabout") continue;
             const rawIdx = startOffset + (Number(m.begin_shape_index) || 0);
             const gIdx = Math.max(0, Math.min(coords.length - 1, rawIdx));
             const pt = coords[gIdx];
@@ -8188,6 +8470,14 @@
         }
 
         if (coords.length < 2) return null;
+        if (!steps.length) {
+          const lastPt = coords[coords.length - 1];
+          steps.push({
+            lat: lastPt.lat, lon: lastPt.lon, geomIdx: coords.length - 1,
+            type: "arrive", modifier: "", exit: null, name: "",
+            branchBearings: [], laneSide: null, lanes: null, laneInfo: null
+          });
+        }
         const cumDist = new Float64Array(coords.length);
         for (let i = 1; i < coords.length; i++) {
           cumDist[i] = cumDist[i - 1] + distanceMeters(coords[i - 1], coords[i]);
@@ -8475,7 +8765,7 @@
         return valid[0];
       }
 
-      async function fetchRouteFromValhalla(points, profile, startHeading) {
+      async function fetchRouteFromValhalla(points, profile, startHeading, signal) {
         let motoOpts;
         if (profile === "gravel") {
           motoOpts = { use_highways: 0.0, use_tolls: 0.0, use_trails: 1.0, exclude_unpaved: false, top_speed: 68 };
@@ -8497,7 +8787,7 @@
               type: (idx === 0 || idx === pts.length - 1) ? "break" : "through"
             };
             if (idx === 0 && useHeading && Number.isFinite(startHeading)) {
-              loc.heading = Math.round((startHeading + 360) % 360);
+              loc.heading = Math.round(((startHeading % 360) + 360) % 360) % 360;
               loc.heading_tolerance = 65;
             }
             return loc;
@@ -8519,7 +8809,8 @@
           const res = await fetchWithTimeout(VALHALLA_ENDPOINT, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(payload),
+            signal
           }, timeoutMs || 9500);
           if (!res.ok) throw new Error(`Valhalla HTTP ${res.status}`);
           const data = await res.json();
@@ -8541,6 +8832,7 @@
             if (list.length) return list;
             throw new Error("Valhalla empty route");
           } catch (err) {
+            if (signal && signal.aborted) throw err;
             if (Number.isFinite(startHeading)) {
               const list = await queryValhalla(points, false, altCount, 9500);
               if (list.length) return list;
@@ -8571,6 +8863,7 @@
           Promise.allSettled(tasks),
           directRefPromise
         ]);
+        if (signal && signal.aborted) throw new Error("Aborted");
 
         const allCandidates = [];
         for (let i = 0; i < settled.length; i++) {
@@ -8593,23 +8886,23 @@
         return chosen;
       }
 
-      async function fetchRouteFromOsrm(points, profile, startHeading) {
+      async function fetchRouteFromOsrm(points, profile, startHeading, signal) {
         const coordStr = points.map((p) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
         const callOnce = async (useHeading) => {
           const alts = profile !== "direct" && points.length === 2 ? "&alternatives=true" : "";
           let bearParam = "";
           if (useHeading && Number.isFinite(startHeading)) {
-            const hdgInt = Math.round((startHeading + 360) % 360);
+            const hdgInt = Math.round(((startHeading % 360) + 360) % 360) % 360;
             bearParam = `&bearings=${hdgInt},65` + ";".repeat(points.length - 1);
           }
           const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=true${alts}${bearParam}`;
-          const res = await fetchWithTimeout(url, {}, 9000);
+          const res = await fetchWithTimeout(url, { signal }, 9000);
           if (!res.ok) throw new Error(`OSRM HTTP ${res.status}`);
           const data = await res.json();
           if (data.code !== "Ok" || !data.routes || !data.routes.length) {
             throw new Error("No route found.");
           }
-          const built = data.routes.map(buildRouteFromOsrmRoute).filter(Boolean);
+          const built = data.routes.map((rt) => buildRouteFromOsrmRoute(rt, "OSRM")).filter(Boolean);
           if (!built.length) throw new Error("Empty route.");
           return pickBestCandidate(built, profile);
         };
@@ -8617,6 +8910,7 @@
         try {
           return await callOnce(Number.isFinite(startHeading));
         } catch (err) {
+          if (signal && signal.aborted) throw err;
           if (Number.isFinite(startHeading)) {
             return await callOnce(false);
           }
@@ -8644,18 +8938,28 @@
           else if (preferHeading) startHeading = getActiveHeading().deg;
         }
 
+        if (state.routeAbortCtrl) {
+          try { state.routeAbortCtrl.abort(); } catch (_) {}
+        }
+        const routeCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        state.routeAbortCtrl = routeCtrl;
+        const routeSig = routeCtrl ? routeCtrl.signal : undefined;
+
         const mySeq = ++state.routeReqSeq;
         state.routingInFlight = true;
 
+        const hdgRounded = startHeading !== null ? (Math.round(((startHeading % 360) + 360) % 360) % 360) : null;
         if (isAutoReroute) {
           state.lastAutoRerouteMs = Date.now();
           state.lastAutoReroutePos = { lat: start.lat, lon: start.lon };
           el.turnDesc.textContent = "Recalculating route...";
-          el.turnStreet.textContent = startHeading !== null
-            ? `Heading ${Math.round(startHeading)}° (${profMeta.label})`
+          el.turnStreet.textContent = hdgRounded !== null
+            ? `Heading ${hdgRounded}° (${profMeta.label})`
             : `${profMeta.label}: ${state.destination.name}`;
           showToast(`Recalculating route (${profMeta.label})...`, 2200);
         } else {
+          state.lastAutoRerouteMs = 0;
+          state.lastAutoReroutePos = null;
           el.turnDist.textContent = "...";
           el.turnDesc.textContent = `Calculating (${profMeta.label})`;
           el.turnStreet.textContent = activeWps.length
@@ -8663,29 +8967,33 @@
             : state.destination.name;
           el.offrouteBanner.classList.remove("show");
         }
-        addLog(`Route (${profMeta.label}${activeWps.length ? ", +" + activeWps.length + " stops" : ""}${startHeading !== null ? ", hdg " + Math.round(startHeading) + "°" : ""})`);
+        addLog(`Route (${profMeta.label}${activeWps.length ? ", +" + activeWps.length + " stops" : ""}${hdgRounded !== null ? ", hdg " + hdgRounded + "°" : ""})`);
 
         try {
           let built = null;
           if (profile === "curvy" || profile === "gravel") {
             try {
-              built = await fetchRouteFromValhalla(points, profile, startHeading);
+              built = await fetchRouteFromValhalla(points, profile, startHeading, routeSig);
             } catch (vErr) {
+              if (mySeq !== state.routeReqSeq) return;
               addLog(`Valhalla fallback -> OSRM (${vErr.message})`);
-              built = await fetchRouteFromOsrm(points, profile, startHeading);
+              built = await fetchRouteFromOsrm(points, profile, startHeading, routeSig);
             }
           } else {
             try {
-              built = await fetchRouteFromOsrm(points, profile, startHeading);
+              built = await fetchRouteFromOsrm(points, profile, startHeading, routeSig);
             } catch (oErr) {
+              if (mySeq !== state.routeReqSeq) return;
               addLog(`OSRM fallback -> Valhalla (${oErr.message})`);
-              built = await fetchRouteFromValhalla(points, profile, startHeading);
+              built = await fetchRouteFromValhalla(points, profile, startHeading, routeSig);
             }
           }
 
           if (mySeq !== state.routeReqSeq) return;
           state.routingInFlight = false;
-          if (!built || built.coords.length < 2) throw new Error("No route found.");
+          if (!built || built.coords.length < 2 || !Array.isArray(built.steps) || !built.steps.length) {
+            throw new Error("No route found.");
+          }
 
           state.route = built;
           saveActiveRouteOffline();
@@ -8700,11 +9008,11 @@
           state.offRoute = false;
           state.offRouteHits = 0;
           state.offRouteSinceMs = 0;
-          state.lastChimeKey = null;
           state.announcedPrompts.clear();
           state.gps.blendOffsetLat = 0;
           state.gps.blendOffsetLon = 0;
           state.gps.blendStartMs = 0;
+          hideCurveWarnBanner();
 
           const extraInfo = profile === "gravel" && built.roughPct > 0
             ? ` · ~${built.roughPct}% unpaved`
@@ -8721,12 +9029,15 @@
           if (mySeq !== state.routeReqSeq) return;
           state.routingInFlight = false;
           addLog(`Route error: ${e.message}`);
+          hideCurveWarnBanner();
           if (!isAutoReroute || !state.route) {
             el.turnDist.textContent = "!";
             el.turnDesc.textContent = "Could not calculate route";
             el.turnStreet.textContent = "Try again or switch to COMPASS mode";
             renderLaneGuidance(null);
           } else {
+            el.turnDesc.textContent = "Off route";
+            el.turnStreet.textContent = "Reroute failed — tap Recalculate";
             el.offrouteBanner.classList.add("show");
           }
           state.needsRedraw = true;
@@ -8738,7 +9049,7 @@
       let lastRouteProgressStopsKey = "";
 
       function computeRouteWaypointFracs(route, waypoints) {
-        if (!route || !Array.isArray(route.coords) || !Array.isArray(route.cumDist) || !waypoints || !waypoints.length) {
+        if (!route || !Array.isArray(route.coords) || !route.cumDist || route.cumDist.length < route.coords.length || !waypoints || !waypoints.length) {
           return [];
         }
         const total = route.cumDist[route.coords.length - 1] || route.totalDistance || 0;
@@ -8812,6 +9123,7 @@
       function updateRouteProgressUI(proj, pos, speedMps) {
         if (!state.route || !proj || !pos) return;
         const { coords, steps, cumDist } = state.route;
+        if (!Array.isArray(steps) || !steps.length || !cumDist) return;
         const alongM = proj.alongM;
         const passMarginM = Math.min(45, Math.max(20, (speedMps || 0) * 1.1));
 
@@ -8828,9 +9140,10 @@
         }
         state.activeStepIdx = nextIdx;
         const step = steps[nextIdx];
+        if (!step) return;
 
         const totalGeomDist = cumDist[coords.length - 1] || 0;
-        const stepAlongM = cumDist[step.geomIdx];
+        const stepAlongM = cumDist[step.geomIdx] || 0;
         const distToTurn = Math.max(0, stepAlongM - alongM);
         const remDist = Math.max(0, totalGeomDist - alongM);
         const remSec = state.route.totalDistance > 0
@@ -8838,6 +9151,12 @@
 
         const directToDest = distanceMeters(pos, state.destination);
         state.distToNextTurnM = state.offRoute ? null : distToTurn;
+        const travelHdg = getMovementHeadingDeg() !== null ? getMovementHeadingDeg() : getActiveHeading().deg;
+        const noPendingStops = getActiveWaypoints().length === 0;
+        const isArrived = noPendingStops && (
+          (step.type === "arrive" && distToTurn < 35 && directToDest < 60) ||
+          (directToDest < 30 && remDist < 250)
+        );
 
         if (state.offRoute) {
           el.turnDist.textContent = state.routingInFlight ? "..." : formatDistance(proj.distM);
@@ -8848,8 +9167,8 @@
           renderLaneGuidance(null);
           hideCurveWarnBanner();
           checkRailwayCrossingAlert(pos, null, speedMps);
-          checkSpeedLimitWarning(pos, state.gps.smoothSpeedKmh || 0, getActiveHeading().deg, null);
-        } else if (directToDest < 30 || (step.type === "arrive" && distToTurn < 35 && directToDest < 60)) {
+          checkSpeedLimitWarning(pos, state.gps.smoothSpeedKmh || 0, travelHdg, null);
+        } else if (isArrived) {
           el.turnDist.textContent = "ARRIVED";
           el.turnDist.className = "turn-dist soon";
           el.turnDesc.textContent = "You have arrived";
@@ -8876,11 +9195,11 @@
               break;
             }
           }
-          const legLenM = Math.max(0, stepAlongM - cumDist[steps[prevTurnIdx].geomIdx]);
+          const legLenM = Math.max(0, stepAlongM - (cumDist[steps[prevTurnIdx].geomIdx] || 0));
           checkVoiceTurnPrompts(step, nextIdx, distToTurn, speedMps, legLenM);
           checkRailwayCrossingAlert(pos, proj, speedMps);
           checkSharpCurveAlert(pos, proj, speedMps);
-          checkSpeedLimitWarning(pos, state.gps.smoothSpeedKmh || 0, getActiveHeading().deg, proj);
+          checkSpeedLimitWarning(pos, state.gps.smoothSpeedKmh || 0, travelHdg, proj);
         }
         state.lastRemSec = remSec;
         el.remDistVal.textContent = formatDistance(remDist);
@@ -8922,6 +9241,7 @@
           }
           if (changedWp) {
             updateWaypointBadge();
+            saveActiveRouteOffline();
             if (el.wpModal && el.wpModal.classList.contains("open")) renderWaypointModal();
           }
         }
@@ -8948,7 +9268,7 @@
           const brg = bearingDegrees(pos, state.destination);
           el.turnDist.textContent = formatDistance(d);
           el.turnDist.className = "turn-dist" + (d < 150 ? " soon" : "");
-          el.turnDesc.textContent = `Direct bearing ${Math.round(brg)}°`;
+          el.turnDesc.textContent = `Direct bearing ${Math.round(brg) % 360}°`;
           el.turnStreet.textContent = state.destination.isMgrs
             ? `MGRS ${state.destination.name}`
             : state.destination.name;
@@ -9003,6 +9323,9 @@
           state.offRoute = false;
           state.offRouteHits = 0;
           state.offRouteSinceMs = 0;
+        } else if (!state.offRoute && state.offRouteSinceMs && (nowMs - state.offRouteSinceMs) > 6000) {
+          state.offRouteHits = 0;
+          state.offRouteSinceMs = 0;
         }
         el.offrouteBanner.classList.toggle("show", state.offRoute && !state.routingInFlight);
 
@@ -9023,7 +9346,7 @@
 
       function translateManeuver(s) {
         if (s.type === "arrive") return "Destination ahead";
-        if (s.type === "roundabout" || s.type === "rotary" || s.type === "roundabout turn" || s.type === "exit roundabout") {
+        if (s.type === "roundabout" || s.type === "rotary" || s.type === "roundabout turn" || s.type === "exit roundabout" || s.type === "exit rotary") {
           return s.exit ? `Roundabout exit ${s.exit}` : "Exit roundabout";
         }
         if (s.modifier === "uturn") return "Make a U-turn";
@@ -9038,7 +9361,7 @@
 
       function getIconKey(s) {
         if (s.type === "arrive") return "arrive";
-        if (s.type === "roundabout" || s.type === "rotary" || s.type === "roundabout turn" || s.type === "exit roundabout") {
+        if (s.type === "roundabout" || s.type === "rotary" || s.type === "roundabout turn" || s.type === "exit roundabout" || s.type === "exit rotary") {
           if (s.exit === 1) return "roundabout_1";
           if (s.exit === 2) return "roundabout_2";
           if (s.exit === 3) return "roundabout_3";
@@ -9069,7 +9392,6 @@
           roundabout_2: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="12" opacity="0.28"/><path d="M32 56V46A12 12 0 0 0 32 22V10"/><path d="M24 18l8-8 8 8"/></svg>`,
           roundabout_3: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="12" opacity="0.28"/><path d="M32 56V46A12 12 0 1 0 20 34H9"/><path d="M17 26l-8 8 8 8"/></svg>`,
           roundabout_4: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="12" opacity="0.28"/><path d="M32 56V46A12 12 0 1 0 20 34V52"/><path d="M13 45l7 7 7-7"/></svg>`,
-          roundabout: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="12" opacity="0.28"/><path d="M32 56V46A12 12 0 0 0 32 22V10"/><path d="M24 18l8-8 8 8"/></svg>`,
           arrive: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6"><path d="M32 54s16-14 16-28a16 16 0 1 0-32 0c0 14 16 28 16 28z"/><circle cx="32" cy="26" r="5" fill="currentColor"/></svg>`,
           compass: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="currentColor" stroke-width="6"><circle cx="32" cy="32" r="22"/><polygon points="32,14 40,36 32,31 24,36" fill="currentColor" stroke="none"/></svg>`,
           offroute: `<svg viewBox="0 0 64 64" width="42" height="42" fill="none" stroke="#ff3d57" stroke-width="7" stroke-linecap="round"><path d="M32 14v22"/><circle cx="32" cy="48" r="2.5" fill="#ff3d57"/></svg>`
@@ -9963,7 +10285,9 @@
           Math.sin(relRad) * (ptrR + 14),
           Math.min(cam.maxRy, -Math.cos(relRad) * (ptrR + 14))
         );
-        const ang = Math.atan2(pTip.sy - pBase.sy, pTip.sx - pBase.sx) + Math.PI / 2;
+        const dxP = pTip.sx - pBase.sx;
+        const dyP = pTip.sy - pBase.sy;
+        const ang = Math.hypot(dxP, dyP) >= 1 ? (Math.atan2(dyP, dxP) + Math.PI / 2) : relRad;
 
         ctx.save();
         ctx.translate(pBase.sx, pBase.sy);
@@ -10117,15 +10441,21 @@
           if (placed.length >= 100) break;
         }
 
+        for (let i = 0; i < placed.length; i++) {
+          placed[i].showLabel = i < 12 || placed[i].isSelected;
+        }
         if (cam.is3d && placed.length > 1) {
-          placed.sort((a, b) => a.ry - b.ry);
+          placed.sort((a, b) => {
+            if (a.isSelected !== b.isSelected) return a.isSelected ? 1 : -1;
+            return a.ry - b.ry;
+          });
         }
 
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
         for (let i = 0; i < placed.length; i++) {
-          const { poi, sx, sy, k, isSelected } = placed[i];
+          const { poi, sx, sy, k, isSelected, showLabel } = placed[i];
           const depthScale = cam.is3d ? Math.max(0.76, Math.min(1.16, k)) : 1;
           const pinR = (isSelected ? 12 : 10) * depthScale;
 
@@ -10142,7 +10472,7 @@
           ctx.font = `900 ${Math.max(9, Math.round(11 * depthScale))}px sans-serif`;
           ctx.fillText(poi.code, sx, sy + 0.5);
 
-          if (i < 12 || isSelected) {
+          if (showLabel) {
             const shortLbl = poi.name.length > 15 ? poi.name.slice(0, 14) + "…" : poi.name;
             ctx.font = "700 10px sans-serif";
             const tw = ctx.measureText(shortLbl).width;
@@ -10489,7 +10819,7 @@
           : (rawSrc === "GPS" ? "GPS"
             : rawSrc === "Compass" ? "CMP"
             : rawSrc === "Route" ? "RTE"
-            : rawSrc === "North" ? "N-UP"
+            : (rawSrc === "North" || rawSrc === "North up") ? "N-UP"
             : rawSrc.slice(0, 4).toUpperCase());
         const hdgKey = `${compassRounded}|${srcTag}`;
         if (hdgKey !== state.lastHeadingText) {
@@ -10646,10 +10976,11 @@
               // 3D vaates nihuta plaatide otsingukese sõidusuunas ettepoole horisondi suunas
               const fwdLimit = Math.min(2600, Math.abs(cam.minRy));
               const backLimit = Math.min(520, cam.maxRy);
-              const fwdShiftPx = Math.min(fwdLimit * 0.42, tileSizePx * 1.6);
+              const wide3dDetail = z === bm.maxZoom && state.radarRadiusM >= 600;
+              const fwdShiftPx = Math.min(fwdLimit * 0.42, tileSizePx * (wide3dDetail ? 2.6 : 1.6));
               const focusTx = Math.floor(centerTile.x + (fwdShiftPx * sinH) / tileSizePx);
               const focusTy = Math.floor(centerTile.y + (-fwdShiftPx * cosH) / tileSizePx);
-              const spanTiles = Math.min(7, Math.ceil((fwdLimit * 0.65) / tileSizePx) + 1);
+              const spanTiles = Math.min(wide3dDetail ? 9 : 7, Math.ceil((fwdLimit * 0.65) / tileSizePx) + 1);
               const sideHalfBase = w * 0.55;
 
               for (let dxT = -spanTiles; dxT <= spanTiles; dxT++) {
@@ -11056,7 +11387,7 @@
             // Eeltöötle öörežiimi rasterplaadi filter 1 kord plaadi kohta vahe-canvasele,
             // et joonistamistsükkel ei peaks 60x sekundis iga plaadi peal kallist ctx.filter-it käivitama
             const getDrawableTileSource = (e, nightFilter) => {
-              if (!nightFilter) return e.img;
+              if (!nightFilter || e.nightFilterUnsupported) return e.img;
               if (e.nightCanvas && e.nightFilterKey === nightFilter) return e.nightCanvas;
               const img = e.img;
               const tw = img.naturalWidth || 256;
@@ -11075,6 +11406,7 @@
                   return c;
                 }
               } catch (_) {}
+              e.nightFilterUnsupported = true;
               return img;
             };
             const drawRasterLayers = (tCtx, targetScale, reachPx, shiftFwdPx) => {
@@ -11284,10 +11616,20 @@
                 if (sw0 <= 0.5 || dw0 <= 0.5) continue;
                 const rawSy = offCy + pTop.ry * offScale;
                 const rawSh = Math.max(0.5, (pBot.ry - pTop.ry) * offScale);
-                const sy0 = Math.max(0, rawSy);
-                const sh0 = Math.min(offH, rawSy + rawSh) - sy0;
-                if (sh0 <= 0.2) continue;
-                ctx.drawImage(rasterOffCanvas, sx0, sy0, sw0, sh0, dx0, sy, dw0, stripH + 0.7);
+                let sy0 = rawSy, sh0 = rawSh;
+                let dy0 = sy, dh0 = stripH + 0.7;
+                if (sy0 < 0) {
+                  const cut = -sy0 / rawSh;
+                  dy0 += cut * stripH; dh0 -= cut * stripH;
+                  sh0 += sy0; sy0 = 0;
+                }
+                if (sy0 + sh0 > offH) {
+                  const cut = (sy0 + sh0 - offH) / rawSh;
+                  dh0 -= cut * stripH;
+                  sh0 = offH - sy0;
+                }
+                if (sh0 <= 0.2 || dh0 <= 0.2) continue;
+                ctx.drawImage(rasterOffCanvas, sx0, sy0, sw0, sh0, dx0, dy0, dw0, dh0);
               }
             }
           }
@@ -11447,10 +11789,20 @@
                     if (sw0 <= 0.5 || dw0 <= 0.5) continue;
                     const rawSy = offCy + pTop.ry * offScale;
                     const rawSh = Math.max(0.5, (pBot.ry - pTop.ry) * offScale);
-                    const sy0 = Math.max(0, rawSy);
-                    const sh0 = Math.min(offH, rawSy + rawSh) - sy0;
-                    if (sh0 <= 0.2) continue;
-                    ctx.drawImage(precipOffCanvas, sx0, sy0, sw0, sh0, dx0, sy, dw0, stripH + 0.7);
+                    let sy0 = rawSy, sh0 = rawSh;
+                    let dy0 = sy, dh0 = stripH;
+                    if (sy0 < 0) {
+                      const cut = -sy0 / rawSh;
+                      dy0 += cut * stripH; dh0 -= cut * stripH;
+                      sh0 += sy0; sy0 = 0;
+                    }
+                    if (sy0 + sh0 > offH) {
+                      const cut = (sy0 + sh0 - offH) / rawSh;
+                      dh0 -= cut * stripH;
+                      sh0 = offH - sy0;
+                    }
+                    if (sh0 <= 0.2 || dh0 <= 0.2) continue;
+                    ctx.drawImage(precipOffCanvas, sx0, sy0, sw0, sh0, dx0, dy0, dw0, dh0);
                   }
                 }
               }
@@ -11651,7 +12003,7 @@
               if (!c.isPlace) {
                 const minFitRatio = c.tier >= 3 ? 0.60 : 0.68;
                 if (c.fitLen < textW * minFitRatio) continue;
-                angle = normalizeReadableLabelAngle(c.angle, normTxt);
+                angle = c.angle;
                 pillW = textW + 10;
                 pillH = fontSize + 5;
                 halfW = pillW * 0.5 + 3;
@@ -11687,6 +12039,9 @@
               }
               if (overlaps) continue;
 
+              if (!c.isPlace) {
+                angle = normalizeReadableLabelAngle(c.angle, normTxt);
+              }
               placedShapes.push(shape);
               seenTexts.add(normTxt);
 
@@ -11795,11 +12150,16 @@
           }
 
           // F) KUI KAARTI ON NIHUTATUD, JOONISTA SÕITJA TEGELIK GPS-NOOL KAARDILE
+          const riderTravelDeg = state.orientMode === "north"
+            ? (getMovementHeadingDeg() !== null
+                ? getMovementHeadingDeg()
+                : (state.gps.compassHeading !== null ? state.gps.compassHeading : hdgInfo.deg))
+            : hdgInfo.deg;
           if (!state.followGps && hasValidGps()) {
             const rRider = toRotXY(state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon });
             if (!cam.is3d || (rRider.ry <= cam.maxRy && rRider.ry >= cam.minRy)) {
               const rp = cam.projectRot(rRider.rx, rRider.ry);
-              drawRiderArrow(ctx, rp.sx, rp.sy, toRad(hdgInfo.deg) - hdgRad, pal, cam.pitch, isMinimalCompass ? 0.72 : 1);
+              drawRiderArrow(ctx, rp.sx, rp.sy, toRad(riderTravelDeg) - hdgRad, pal, cam.pitch, isMinimalCompass ? 0.72 : 1);
             }
           }
         }
@@ -11831,9 +12191,17 @@
 
         // I) KESKPUNKT: GPS-JÄLGIMISEL SÕITJA NOOL, VABAS VAATES KESKRIST
         if (state.followGps) {
+          const centeredTravelDeg = state.orientMode === "north"
+            ? (getMovementHeadingDeg() !== null
+                ? getMovementHeadingDeg()
+                : (state.gps.compassHeading !== null ? state.gps.compassHeading : hdgDeg))
+            : hdgDeg;
+          const centeredArrowRad = state.orientMode === "north" ? (toRad(centeredTravelDeg) - hdgRad) : 0;
           if (!isMinimalCompass) {
-            const pGuide0 = cam.projectRot(0, -22);
-            const pGuide1 = cam.projectRot(0, -(radiusPx - 14));
+            const gSin = Math.sin(centeredArrowRad);
+            const gCos = Math.cos(centeredArrowRad);
+            const pGuide0 = cam.projectRot(gSin * 22, -gCos * 22);
+            const pGuide1 = cam.projectRot(gSin * (radiusPx - 14), -gCos * (radiusPx - 14));
             ctx.strokeStyle = pal.accent;
             ctx.lineWidth = 2;
             ctx.setLineDash([3, 5]);
@@ -11844,7 +12212,7 @@
             ctx.setLineDash([]);
           }
 
-          drawRiderArrow(ctx, cx, cy, 0, pal, cam.pitch, isMinimalCompass ? 0.72 : 1);
+          drawRiderArrow(ctx, cx, cy, centeredArrowRad, pal, cam.pitch, isMinimalCompass ? 0.72 : 1);
         } else {
           ctx.strokeStyle = pal.accent;
           ctx.lineWidth = 2;
@@ -11917,7 +12285,6 @@
           ) {
             state.lastLiveNavUiMs = ts;
             updateRouteProgressUI(liveMotion.proj, liveMotion.pos, liveMotion.speedMps);
-            if (state.autoZoom && state.followGps) state.targetRadiusM = computeAutoZoomTarget();
           }
         }
 
@@ -11943,6 +12310,9 @@
             const hdgRate = speedKmh >= 40 ? 9.5 : 5.5;
             const hFactor = 1 - Math.exp(-hdgRate * dtSec);
             state.displayHeading = (state.displayHeading + hDiff * hFactor + 360) % 360;
+            state.needsRedraw = true;
+          } else if (Math.abs(hDiff) > 1e-4) {
+            state.displayHeading = ((targetHdg % 360) + 360) % 360;
             state.needsRedraw = true;
           }
         }
@@ -12001,7 +12371,7 @@
           state.needsRedraw = true;
         }
 
-        const animateLongPress = longPress.active && !longPress.triggered;
+        const animateLongPress = longPress.active && !longPress.triggered && (ts - longPress.startMs) >= LONG_PRESS_VISUAL_DELAY_MS;
         if (animateLongPress) {
           state.needsRedraw = true;
         }
@@ -12263,7 +12633,7 @@
           lon: Number(pos.lon.toFixed(6)),
           hdg: Number(((hdgInfo && Number.isFinite(hdgInfo.deg) ? hdgInfo.deg : state.displayHeading) || 0).toFixed(1)),
           spd: Number((state.gps.rawSpeedMps || 0).toFixed(2)),
-          acc: Math.round(state.gps.acc || 0),
+          acc: Math.round(state.gps.accuracy || 0),
           ts: Date.now()
         };
       }
@@ -12442,6 +12812,7 @@
         const wps = Array.isArray(msg.waypoints) ? msg.waypoints : [];
         const cleanWps = [];
         for (let i = 0; i < wps.length && cleanWps.length < 12; i++) {
+          if (!wps[i] || typeof wps[i] !== "object") continue;
           const wc = toValidCoord(wps[i].lat, wps[i].lon);
           if (!wc) continue;
           cleanWps.push({
@@ -12463,20 +12834,24 @@
           name: String(msg.dest.name || "Group Destination").slice(0, 64),
           isMgrs: Boolean(msg.dest.isMgrs)
         });
-        showToast(`Accepted route from ${msg.n || "Rider"}`, 2600);
+        const senderName = String(msg.n || "Rider").trim().slice(0, 20) || "Rider";
+        showToast(`Accepted route from ${senderName}`, 2600);
       }
 
       async function handleGroupRelayMessage(rawStr) {
         const g = state.group;
         if (!g.active || !g.aesKey) return;
+        const activeCode = g.code;
         const msg = await decryptGroupEnvelope(rawStr, g.aesKey);
-        if (!msg || typeof msg !== "object" || !msg.id) return;
-        if (msg.id === getGroupPeerId()) return;
+        if (!g.active || g.code !== activeCode) return;
+        if (!msg || typeof msg !== "object" || msg.id === null || msg.id === undefined) return;
+        const peerId = String(msg.id).trim();
+        if (!peerId || peerId === getGroupPeerId()) return;
 
         if (msg.t === "bye") {
-          const existing = g.peers.get(msg.id);
+          const existing = g.peers.get(peerId);
           if (existing) {
-            g.peers.delete(msg.id);
+            g.peers.delete(peerId);
             updateGroupUI();
             state.needsRedraw = true;
             addLog(`Group: ${existing.name} left`);
@@ -12489,7 +12864,7 @@
           if (!meta) return;
           const sender = String(msg.n || "Rider").trim().slice(0, 20) || "Rider";
           const sigCoord = toValidCoord(msg.lat, msg.lon);
-          const peer = g.peers.get(msg.id);
+          const peer = g.peers.get(peerId);
           if (peer) {
             peer.lastSig = msg.sig;
             peer.lastSigMs = Date.now();
@@ -12551,11 +12926,12 @@
         const c = toValidCoord(msg.lat, msg.lon);
         if (!c) return;
         const now = Date.now();
-        const prev = g.peers.get(msg.id);
+        const prev = g.peers.get(peerId);
+        if (!prev && g.peers.size >= 50) return;
         const safeName = String(msg.n || "Rider").trim().slice(0, 20) || "Rider";
         const safeColor = (typeof msg.c === "string" && /^#[0-9a-fA-F]{6}$/.test(msg.c))
           ? msg.c
-          : getGroupPeerColor(msg.id);
+          : getGroupPeerColor(peerId);
         const hdg = Number.isFinite(Number(msg.hdg)) ? ((Number(msg.hdg) % 360) + 360) % 360 : 0;
         const spd = Number.isFinite(Number(msg.spd)) ? Math.max(0, Number(msg.spd)) : 0;
 
@@ -12575,8 +12951,8 @@
           prev.ts = Number(msg.ts) || now;
           prev.rxMs = now;
         } else {
-          g.peers.set(msg.id, {
-            id: msg.id,
+          g.peers.set(peerId, {
+            id: peerId,
             name: safeName,
             color: safeColor,
             lat: c.lat,
@@ -12619,7 +12995,14 @@
             }
             mult *= 128;
           }
-          if (!gotLen) break;
+          if (!gotLen) {
+            if (pos > 4) {
+              g.mqttBuf = null;
+              scheduleGroupReconnect("Malformed relay packet");
+              return;
+            }
+            break;
+          }
           const totalLen = pos + remLen;
           if (buf.length < totalLen) break;
 
@@ -12632,7 +13015,6 @@
               g.mqttConnected = true;
               g.failCount = 0;
               g.lastPongMs = Date.now();
-              if (g.connectTimeoutTimer) { clearTimeout(g.connectTimeoutTimer); g.connectTimeoutTimer = null; }
               if (g.ws && g.ws.readyState === WebSocket.OPEN) {
                 g.ws.send(mqttBuildSubscribe(1, g.topic));
               }
@@ -12642,7 +13024,13 @@
             }
           } else if (pktType === 9) {
             // SUBACK
+            if (g.connectTimeoutTimer) { clearTimeout(g.connectTimeoutTimer); g.connectTimeoutTimer = null; }
+            if (payload.length >= 3 && payload[2] === 0x80) {
+              scheduleGroupReconnect("Relay subscription rejected");
+              return;
+            }
             g.mqttSubscribed = true;
+            g.retryStep = 0;
             g.status = "connected";
             g.statusDetail = `Connected (${g.brokerName} · AES-256)`;
             updateGroupUI();
@@ -12681,7 +13069,14 @@
         const g = state.group;
         if (!g.active) return;
         closeGroupSocket();
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          g.status = "offline";
+          g.statusDetail = "Offline — waiting for network...";
+          updateGroupUI();
+          return;
+        }
         g.failCount += 1;
+        g.retryStep = (g.retryStep || 0) + 1;
         if (g.failCount >= 2) {
           g.brokerIdx = (g.brokerIdx + 1) % GROUP_BROKERS.length;
           g.failCount = 0;
@@ -12689,7 +13084,7 @@
         g.status = "reconnecting";
         g.statusDetail = reason ? `${reason} — reconnecting...` : "Reconnecting...";
         updateGroupUI();
-        const delayMs = Math.min(6000, 1800 + g.failCount * 1800);
+        const delayMs = Math.min(15000, Math.round(1800 * Math.pow(1.6, Math.min(6, g.retryStep - 1))));
         g.reconnectTimer = setTimeout(() => {
           if (state.group.active) connectGroupBroker();
         }, delayMs);
@@ -12785,6 +13180,7 @@
         g.active = true;
         g.brokerIdx = 0;
         g.failCount = 0;
+        g.retryStep = 0;
         g.lastPublishMs = 0;
         g.lastPublishPos = null;
         g.status = "connecting";
@@ -12814,6 +13210,7 @@
           }
           return true;
         } catch (err) {
+          if (g.code !== normCode) return false;
           g.active = false;
           g.status = "error";
           g.statusDetail = err && err.message ? err.message : "Encryption unavailable";
@@ -12826,16 +13223,30 @@
       async function stopGroupSharing(saveStorage) {
         const g = state.group;
         const wasActive = g.active;
-        if (wasActive && g.mqttSubscribed) {
-          await publishGroupMsg({ t: "bye", id: getGroupPeerId(), ts: Date.now() });
-        }
+        const byeWs = (wasActive && g.mqttSubscribed && g.ws && g.ws.readyState === WebSocket.OPEN) ? g.ws : null;
+        const byeTopic = g.topic;
+        const byeKey = g.aesKey;
+
+        // Detach active state immediately so a concurrent startGroupSharing is never clobbered
+        clearGroupTimers();
         g.active = false;
+        g.mqttConnected = false;
+        g.mqttSubscribed = false;
+        g.mqttBuf = null;
         g.status = "idle";
         g.statusDetail = "";
         g.topic = "";
         g.aesKey = null;
         g.peers.clear();
-        closeGroupSocket();
+        if (byeWs) {
+          g.ws = null;
+          byeWs.onopen = null;
+          byeWs.onmessage = null;
+          byeWs.onerror = null;
+          byeWs.onclose = null;
+        } else {
+          closeGroupSocket();
+        }
         if (saveStorage) {
           try { localStorage.setItem("motonav_group_active", "0"); } catch (_) {}
         }
@@ -12844,6 +13255,24 @@
         if (wasActive) {
           addLog("Group sharing stopped");
           showToast("Left group sharing", 2000);
+        }
+
+        if (byeWs && byeTopic && byeKey) {
+          try {
+            const env = await Promise.race([
+              encryptGroupEnvelope({ t: "bye", id: getGroupPeerId(), ts: Date.now() }, byeKey),
+              new Promise((resolve) => setTimeout(() => resolve(null), 400))
+            ]);
+            if (env && byeWs.readyState === WebSocket.OPEN) {
+              byeWs.send(mqttBuildPublish(byeTopic, env));
+            }
+          } catch (_) {}
+          try {
+            if (byeWs.readyState === WebSocket.OPEN) {
+              byeWs.send(new Uint8Array([0xe0, 0x00])); // MQTT DISCONNECT
+            }
+          } catch (_) {}
+          try { byeWs.close(); } catch (_) {}
         }
       }
 
@@ -13277,6 +13706,18 @@
       }
 
       function getXmlFirstChildText(node, localName) {
+        if (!node) return "";
+        const children = node.children || node.childNodes;
+        if (children && children.length) {
+          for (let i = 0; i < children.length; i++) {
+            const c = children[i];
+            if (c.nodeType !== 1) continue;
+            const cLocal = c.localName || (c.tagName ? c.tagName.replace(/^.*:/, "") : "");
+            if (cLocal === localName) {
+              return String(c.textContent || "").trim();
+            }
+          }
+        }
         const list = getXmlTags(node, localName);
         if (!list.length) return "";
         return String(list[0].textContent || "").trim();
@@ -13449,6 +13890,8 @@
           const json = JSON.stringify(track);
           if (json.length <= 420000) {
             localStorage.setItem(GPX_STORAGE_KEY, json);
+          } else {
+            localStorage.removeItem(GPX_STORAGE_KEY);
           }
         } catch (_) {}
       }
@@ -13492,7 +13935,7 @@
         state.targetRadiusM = fitR;
         state.radarRadiusM = fitR;
         updateScaleBadge();
-        updateMgrsUI();
+        updateMgrsBar();
         state.needsRedraw = true;
         closeGpxModal();
       }
@@ -13587,7 +14030,14 @@
           const rawGpx = localStorage.getItem(GPX_STORAGE_KEY);
           if (rawGpx) {
             const parsed = JSON.parse(rawGpx);
-            if (parsed && Array.isArray(parsed.drawSegments) && parsed.drawSegments.length > 0) {
+            if (
+              parsed &&
+              Array.isArray(parsed.drawSegments) &&
+              parsed.drawSegments.length > 0 &&
+              parsed.drawSegments.every(
+                (seg) => Array.isArray(seg) && seg.length >= 2 && seg.every((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon))
+              )
+            ) {
               state.gpxTrack = parsed;
             }
           }
@@ -13605,6 +14055,7 @@
               r.distanceM = Number(parsed.distanceM) || 0;
               r.maxSpeedKmh = Number(parsed.maxSpeedKmh) || 0;
               r.points = parsed.points.filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+              r.justResumed = r.active && r.points.length > 0;
             }
           }
         } catch (_) {}
@@ -13615,8 +14066,10 @@
         if (r.active) return;
         const now = Date.now();
         if (!r.startMs) r.startMs = now;
+        const isResuming = r.points.length > 0;
         r.active = true;
         r.lastTickMs = now;
+        r.justResumed = isResuming;
         if (hasValidGps()) {
           recordTripPoint(
             { lat: state.gps.lat, lon: state.gps.lon },
@@ -13629,8 +14082,8 @@
         saveRecorderToStorage();
         updateGpxUI();
         state.needsRedraw = true;
-        addLog("Trip recording started");
-        showToast("Trip recording started", 2200);
+        addLog(isResuming ? "Trip recording resumed" : "Trip recording started");
+        showToast(isResuming ? "Trip recording resumed" : "Trip recording started", 2200);
       }
 
       function stopTripRecorder() {
@@ -13639,6 +14092,7 @@
         r.elapsedMs = getRecorderElapsedMs();
         r.lastTickMs = 0;
         r.active = false;
+        r.justResumed = false;
         saveRecorderToStorage();
         updateGpxUI();
         addLog(`Trip recording paused (${formatDistance(r.distanceM)}, ${r.points.length} pts)`);
@@ -13653,6 +14107,7 @@
         r.lastTickMs = 0;
         r.distanceM = 0;
         r.maxSpeedKmh = 0;
+        r.justResumed = false;
         r.points = [];
         saveRecorderToStorage();
         updateGpxUI();
@@ -13668,22 +14123,30 @@
 
         const now = Date.now();
         const kmh = Math.max(0, (Number(speedMps) || 0) * 3.6);
-        if (kmh > r.maxSpeedKmh && kmh < 320) r.maxSpeedKmh = kmh;
-
         const prev = r.points.length > 0 ? r.points[r.points.length - 1] : null;
-        if (prev) {
+        let isSegStart = false;
+
+        if (r.justResumed && prev) {
+          r.justResumed = false;
+          isSegStart = true;
+        } else if (prev) {
           const dist = distanceMeters(prev, coord);
           const dtSec = Math.max(0.1, (now - (prev.t || now)) / 1000);
           if (dist / dtSec > 250) return; // Ignore GPS teleport glitch
           if (!forceFirst && dist < 5 && (kmh < 4 || dtSec < 4)) return;
           if (dist >= 2) r.distanceM += dist;
+        } else {
+          r.justResumed = false;
         }
+
+        if (kmh > r.maxSpeedKmh && kmh < 320) r.maxSpeedKmh = kmh;
 
         const pt = {
           lat: Number(coord.lat.toFixed(6)),
           lon: Number(coord.lon.toFixed(6)),
           t: now
         };
+        if (isSegStart) pt.segStart = true;
         if (altM !== null && altM !== undefined && Number.isFinite(Number(altM))) {
           pt.ele = Math.round(Number(altM) * 10) / 10;
         }
@@ -13693,7 +14156,7 @@
         if (r.points.length > 8000) {
           const thinned = [];
           for (let i = 0; i < r.points.length; i++) {
-            if (i === 0 || i === r.points.length - 1 || i % 2 === 0) thinned.push(r.points[i]);
+            if (i === 0 || i === r.points.length - 1 || i % 2 === 0 || r.points[i].segStart) thinned.push(r.points[i]);
           }
           r.points = thinned;
         }
@@ -13707,7 +14170,8 @@
 
       function buildGpxExportXml(rec) {
         const r = rec || state.recorder;
-        const startDate = new Date(r.startMs || Date.now());
+        const startMs = (Number.isFinite(Number(r.startMs)) && Number(r.startMs) > 0) ? Number(r.startMs) : Date.now();
+        const startDate = new Date(startMs);
         const isoStart = startDate.toISOString();
         const name = `MotoNav Ride ${isoStart.slice(0, 10)} ${isoStart.slice(11, 16)}`;
         const lines = [
@@ -13723,8 +14187,12 @@
         ];
         for (let i = 0; i < r.points.length; i++) {
           const p = r.points[i];
+          if (i > 0 && p.segStart) {
+            lines.push(`    </trkseg>`, `    <trkseg>`);
+          }
           const eleTag = Number.isFinite(p.ele) ? `<ele>${p.ele}</ele>` : "";
-          const timeTag = p.t ? `<time>${new Date(p.t).toISOString()}</time>` : "";
+          const tMs = Number(p.t);
+          const timeTag = (Number.isFinite(tMs) && tMs > 0) ? `<time>${new Date(tMs).toISOString()}</time>` : "";
           lines.push(`      <trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}">${eleTag}${timeTag}</trkpt>`);
         }
         lines.push(`    </trkseg>`, `  </trk>`, `</gpx>`);
@@ -13881,6 +14349,8 @@
           }
         }
 
+        if (!el.gpxModal || !el.gpxModal.classList.contains("open")) return;
+
         if (el.gpxTrackBadge) {
           el.gpxTrackBadge.textContent = tr ? `${formatDistance(tr.totalDistM)}` : "None loaded";
         }
@@ -13927,7 +14397,7 @@
           }
         }
         if (el.recExportBtn) el.recExportBtn.disabled = r.points.length < 2;
-        if (el.recResetBtn) el.recResetBtn.disabled = !r.active && r.points.length === 0;
+        if (el.recResetBtn) el.recResetBtn.disabled = !r.active && r.points.length === 0 && elapsedMs === 0;
         updateOfflineMapsUI();
       }
 
@@ -13959,16 +14429,20 @@
             localStorage.removeItem(OFFLINE_ROUTE_KEY);
             return;
           }
+          const routeCopy = Object.assign({}, state.route);
+          delete routeCopy.cumDist;
           const payload = {
             destination: state.destination,
             waypoints: state.waypoints,
             routeProfile: state.routeProfile,
-            route: state.route,
+            route: routeCopy,
             ts: Date.now()
           };
           const json = JSON.stringify(payload);
           if (json.length <= 420000) {
             localStorage.setItem(OFFLINE_ROUTE_KEY, json);
+          } else {
+            localStorage.removeItem(OFFLINE_ROUTE_KEY);
           }
         } catch (_) {}
       }
@@ -13983,10 +14457,24 @@
           if (!raw) return false;
           const p = JSON.parse(raw);
           if (!p || !p.destination || !p.route || !Array.isArray(p.route.coords) || p.route.coords.length < 2) return false;
+          const dc = toValidCoord(p.destination.lat, p.destination.lon);
+          if (!dc || !Array.isArray(p.route.steps) || p.route.steps.length === 0) return false;
           // Ära taasta üle 48h vanu marsruute
-          if (p.ts && (Date.now() - p.ts) > 48 * 3600 * 1000) return false;
-          state.destination = p.destination;
-          state.waypoints = Array.isArray(p.waypoints) ? p.waypoints : [];
+          if (p.ts && (Date.now() - p.ts) > 48 * 3600 * 1000) {
+            localStorage.removeItem(OFFLINE_ROUTE_KEY);
+            return false;
+          }
+          const coords = p.route.coords;
+          const cumDist = new Float64Array(coords.length);
+          cumDist[0] = 0;
+          for (let i = 1; i < coords.length; i++) {
+            cumDist[i] = cumDist[i - 1] + distanceMeters(coords[i - 1], coords[i]);
+          }
+          p.route.cumDist = cumDist;
+          state.destination = Object.assign({}, p.destination, { lat: dc.lat, lon: dc.lon });
+          state.waypoints = Array.isArray(p.waypoints)
+            ? p.waypoints.filter((w) => w && toValidCoord(w.lat, w.lon))
+            : [];
           if (p.routeProfile && ROUTE_PROFILES[p.routeProfile]) {
             applyRouteProfile(p.routeProfile, false, false);
           }
@@ -14012,29 +14500,49 @@
           const z = zooms[zi];
           const maxT = Math.pow(2, z);
           const buf = bufferTilesByZ[z] || 0;
+          const addTileWithBuf = (tx, ty, lastRef) => {
+            const ix = ((Math.floor(tx) % maxT) + maxT) % maxT;
+            const iy = Math.max(0, Math.min(maxT - 1, Math.floor(ty)));
+            if (ix === lastRef.x && iy === lastRef.y) return false;
+            lastRef.x = ix;
+            lastRef.y = iy;
+            for (let dy = -buf; dy <= buf; dy++) {
+              const ny = iy + dy;
+              if (ny < 0 || ny >= maxT) continue;
+              for (let dx = -buf; dx <= buf; dx++) {
+                const nx = ((ix + dx) % maxT + maxT) % maxT;
+                const key = `${z}/${nx}/${ny}`;
+                if (!seen.has(key)) {
+                  seen.add(key);
+                  tiles.push({ z, tx: nx, ty: ny, key });
+                  if (tiles.length >= maxTotal) return true;
+                }
+              }
+            }
+            return false;
+          };
           for (let li = 0; li < polylineList.length; li++) {
             const pts = polylineList[li];
             if (!pts || pts.length === 0) continue;
-            let lastX = -1, lastY = -1;
+            const lastRef = { x: -1, y: -1 };
+            let prevT = null;
             for (let i = 0; i < pts.length; i++) {
               const t = latLonToTileXY(pts[i].lat, pts[i].lon, z);
-              const ix = ((Math.floor(t.x) % maxT) + maxT) % maxT;
-              const iy = Math.max(0, Math.min(maxT - 1, Math.floor(t.y)));
-              if (ix === lastX && iy === lastY) continue;
-              lastX = ix; lastY = iy;
-              for (let dy = -buf; dy <= buf; dy++) {
-                const ny = iy + dy;
-                if (ny < 0 || ny >= maxT) continue;
-                for (let dx = -buf; dx <= buf; dx++) {
-                  const nx = ((ix + dx) % maxT + maxT) % maxT;
-                  const key = `${z}/${nx}/${ny}`;
-                  if (!seen.has(key)) {
-                    seen.add(key);
-                    tiles.push({ z, tx: nx, ty: ny, key });
-                    if (tiles.length >= maxTotal) return tiles;
+              if (prevT) {
+                let dxT = t.x - prevT.x;
+                if (Math.abs(dxT) > maxT * 0.5) dxT -= Math.sign(dxT) * maxT;
+                const dyT = t.y - prevT.y;
+                const maxTileStep = Math.max(Math.abs(dxT), Math.abs(dyT));
+                if (maxTileStep > 0.75) {
+                  const steps = Math.ceil(maxTileStep * 1.5);
+                  for (let s = 1; s < steps; s++) {
+                    const frac = s / steps;
+                    if (addTileWithBuf(prevT.x + dxT * frac, prevT.y + dyT * frac, lastRef)) return tiles;
                   }
                 }
               }
+              if (addTileWithBuf(t.x, t.y, lastRef)) return tiles;
+              prevT = t;
             }
           }
         }
@@ -14074,6 +14582,9 @@
       async function downloadOfflineTilesList(tileList, label) {
         if (offlineCacheMeta.downloading) {
           offlineCacheMeta.cancelRequested = true;
+          if (offlineCacheMeta.abortCtrl) {
+            try { offlineCacheMeta.abortCtrl.abort(); } catch (_) {}
+          }
           return;
         }
         if (!tileList || tileList.length === 0) {
@@ -14086,6 +14597,8 @@
         }
         offlineCacheMeta.downloading = true;
         offlineCacheMeta.cancelRequested = false;
+        offlineCacheMeta.abortCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const signal = offlineCacheMeta.abortCtrl ? offlineCacheMeta.abortCtrl.signal : undefined;
         updateOfflineMapsUI();
         if (el.offlineProgressWrap) el.offlineProgressWrap.classList.add("show");
 
@@ -14115,16 +14628,22 @@
             const item = tileList[idx];
             try {
               const existing = await offlineTileGet(item.key);
+              if (offlineCacheMeta.cancelRequested) break;
               if (existing !== null) {
                 skipped++;
               } else {
-                const rawAb = await fetchRawVectorTileBytes(item.z, item.tx, item.ty);
-                if (rawAb && rawAb.byteLength > 0) {
-                  await offlineTilePut(item.key, rawAb, true);
-                  downloaded++;
+                const rawAb = await fetchRawVectorTileBytes(item.z, item.tx, item.ty, signal);
+                if (offlineCacheMeta.cancelRequested) break;
+                if (rawAb !== null && rawAb !== undefined) {
+                  const saved = await offlineTilePut(item.key, rawAb, true);
+                  if (saved) downloaded++;
+                  else failed++;
+                } else {
+                  failed++;
                 }
               }
             } catch (_) {
+              if (offlineCacheMeta.cancelRequested) break;
               failed++;
             }
             done++;
@@ -14137,6 +14656,7 @@
         const wasCancelled = offlineCacheMeta.cancelRequested;
         offlineCacheMeta.downloading = false;
         offlineCacheMeta.cancelRequested = false;
+        offlineCacheMeta.abortCtrl = null;
         await refreshOfflineCacheStats();
         updateOfflineMapsUI();
         if (el.offlineProgressWrap) el.offlineProgressWrap.classList.remove("show");
@@ -14722,8 +15242,8 @@
 
       const CURVE_EXCLUDED_STEP_TYPES = new Set([
         "turn", "end of road", "fork", "roundabout", "rotary",
-        "exit roundabout", "exit rotary", "off ramp", "on ramp",
-        "depart", "arrive"
+        "roundabout turn", "exit roundabout", "exit rotary",
+        "off ramp", "on ramp", "merge", "depart", "arrive"
       ]);
 
       function signedAngleDiffDeg(b1, b2) {
@@ -14862,10 +15382,11 @@
           el.curveWarnBanner.classList.remove("show", "hairpin");
         }
         if (wasActive && state.speedWarnEnabled && hasValidGps()) {
+          const moveHdg = getMovementHeadingDeg();
           checkSpeedLimitWarning(
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
-            getActiveHeading().deg,
+            moveHdg !== null ? moveHdg : getActiveHeading().deg,
             state.riderProj,
             true
           );
@@ -14997,8 +15518,8 @@
 
         const coords = route.coords;
         let cumDist = route.cumDist;
-        if (!Array.isArray(cumDist) || cumDist.length !== coords.length) {
-          cumDist = new Array(coords.length);
+        if (!cumDist || typeof cumDist.length !== "number" || cumDist.length !== coords.length) {
+          cumDist = new Float64Array(coords.length);
           cumDist[0] = 0;
           for (let i = 1; i < coords.length; i++) {
             cumDist[i] = cumDist[i - 1] + distanceMeters(coords[i - 1], coords[i]);
@@ -15024,6 +15545,7 @@
         }
 
         const merged = [];
+        let hadFailure = false;
         for (let ci = 0; ci < chunks.length; ci++) {
           if (state.route !== route) return;
           const ch = chunks[ci];
@@ -15034,9 +15556,9 @@
           if (sampled[sampled.length - 1] !== coords[ch.endIdx]) sampled.push(coords[ch.endIdx]);
           if (sampled.length < 2) continue;
 
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 9000) : null;
           try {
-            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-            const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 9000) : null;
             const res = await fetch(VALHALLA_TRACE_ENDPOINT, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -15051,8 +15573,10 @@
               }),
               signal: ctrl ? ctrl.signal : undefined
             });
-            if (timer) clearTimeout(timer);
-            if (!res.ok) continue;
+            if (!res.ok) {
+              hadFailure = true;
+              continue;
+            }
             const data = await res.json();
             const edges = data && Array.isArray(data.edges) ? data.edges : [];
             if (!edges.length) continue;
@@ -15084,7 +15608,10 @@
               accM += lenM;
             }
           } catch (_) {
+            hadFailure = true;
             // Vaikne fallback: Overpass + ülejäänud lõigud katavad edasi
+          } finally {
+            if (timer) clearTimeout(timer);
           }
         }
 
@@ -15094,14 +15621,17 @@
           saveActiveRouteOffline();
           addLog(`Route speed limits: ${merged.length} segments`);
           if (hasValidGps() && state.speedWarnEnabled) {
+            const moveHdg = getMovementHeadingDeg();
             checkSpeedLimitWarning(
               { lat: state.gps.lat, lon: state.gps.lon },
               state.gps.smoothSpeedKmh || 0,
-              getActiveHeading().deg,
+              moveHdg !== null ? moveHdg : getActiveHeading().deg,
               state.riderProj,
               true
             );
           }
+        } else if (hadFailure) {
+          routeSpeedLimitFetched.delete(route);
         }
       }
 
@@ -15140,7 +15670,7 @@
           const v = parseInt(numMatch[1], 10);
           return (v >= 10 && v <= 140) ? v : null;
         }
-        const zoneNum = s.match(/(?:^|:|zone)(\d{2,3})$/);
+        const zoneNum = s.match(/^(?:[a-z]{2}:(?:zone:?)?|zone:?)(\d{2,3})$/);
         if (zoneNum) {
           const v = parseInt(zoneNum[1], 10);
           return (v >= 10 && v <= 140) ? v : null;
@@ -15157,7 +15687,7 @@
         for (let i = 0; i < candidates.length; i++) {
           const parsed = parseOsmMaxspeedValue(candidates[i]);
           if (parsed === -1) {
-            if (i === 0) return null; // eksplitsiitne maxspeed=none/signals/variable ei tohiks anda valehäiret
+            if (i === 0) return -1; // eksplitsiitne maxspeed=none/signals/variable ei tohiks anda valehäiret
             continue;
           }
           if (parsed !== null) return parsed;
@@ -15168,13 +15698,14 @@
 
       async function fetchSpeedLimitRoads(force) {
         if (!state.speedWarnEnabled || !hasValidGps()) return;
-        // Aktiivsel marsruudil, kus Valhalla piirangud on juba laetud, väldi raskeid Overpassi päringuid
+        // Aktiivsel marsruudil, kus Valhalla piirang katab ka praegust lõiku, väldi raskeid Overpassi päringuid
         if (
           !force &&
           state.route &&
           !state.offRoute &&
           Array.isArray(state.route.speedLimitSegments) &&
-          state.route.speedLimitSegments.length > 0
+          state.route.speedLimitSegments.length > 0 &&
+          (!state.riderProj || lookupRouteSpeedLimitKmh(state.route, state.riderProj.alongM) !== null)
         ) {
           return;
         }
@@ -15216,15 +15747,27 @@
         const data = await enqueueOverpass(query, "SpeedLimit-Overpass");
         sl.fetching = false;
         if (!data || !Array.isArray(data.elements)) {
-          if (!sl.retryScheduled && sl.ways.length === 0 && state.speedWarnEnabled) {
+          const retries = sl.retryCount || 0;
+          if (
+            !sl.retryScheduled &&
+            sl.ways.length === 0 &&
+            state.speedWarnEnabled &&
+            retries < 3 &&
+            (typeof navigator === "undefined" || navigator.onLine !== false)
+          ) {
             sl.retryScheduled = true;
+            sl.retryCount = retries + 1;
+            const delayMs = 5000 * Math.pow(2, retries);
             setTimeout(() => {
               sl.retryScheduled = false;
-              fetchSpeedLimitRoads(true);
-            }, 5000);
+              if (state.speedWarnEnabled && hasValidGps() && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+                fetchSpeedLimitRoads(true);
+              }
+            }, delayMs);
           }
           return;
         }
+        sl.retryCount = 0;
 
         const ways = [];
         for (let i = 0; i < data.elements.length; i++) {
@@ -15234,9 +15777,9 @@
           const limitKmh = parseOsmMaxspeedKmh(tags);
           const rawFwd = parseOsmMaxspeedValue(tags["maxspeed:forward"]);
           const rawBwd = parseOsmMaxspeedValue(tags["maxspeed:backward"]);
-          const limitFwd = (rawFwd !== null && rawFwd > 0) ? rawFwd : null;
-          const limitBwd = (rawBwd !== null && rawBwd > 0) ? rawBwd : null;
-          if (!limitKmh && !limitFwd && !limitBwd) continue;
+          const limitFwd = rawFwd !== null ? rawFwd : null;
+          const limitBwd = rawBwd !== null ? rawBwd : null;
+          if (limitKmh === null && limitFwd === null && limitBwd === null) continue;
           const pts = [];
           let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
           for (let j = 0; j < elem.geometry.length; j++) {
@@ -15250,7 +15793,7 @@
           }
           if (pts.length >= 2) {
             ways.push({
-              limitKmh: limitKmh || null,
+              limitKmh: limitKmh !== null ? limitKmh : null,
               limitFwd,
               limitBwd,
               bbox: [minLat, maxLat, minLon, maxLon],
@@ -15271,10 +15814,11 @@
         }
 
         if (hasValidGps() && state.speedWarnEnabled) {
+          const moveHdg = getMovementHeadingDeg();
           checkSpeedLimitWarning(
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
-            getActiveHeading().deg,
+            moveHdg !== null ? moveHdg : getActiveHeading().deg,
             state.riderProj,
             true
           );
@@ -15295,7 +15839,7 @@
         if (!ways || !ways.length) return null;
         const MAX_SNAP_M = 48;
         const padLat = 0.0006;
-        const padLon = 0.0012;
+        const padLon = padLat / Math.max(0.2, Math.cos(toRad(pos.lat)));
         const hasHdg = Number.isFinite(headingDeg);
         let bestScore = Infinity;
         let bestRawDist = Infinity;
@@ -15321,10 +15865,9 @@
               const alignDiff = Math.min(diff, 180 - diff); // mõlemasuunaline tee
               penalty = (alignDiff / 90) * 18;
             }
-            const segLimit = goingForward
-              ? (w.limitFwd || w.limitKmh || w.limitBwd)
-              : (w.limitBwd || w.limitKmh || w.limitFwd);
-            if (!segLimit) continue;
+            const dirLim = goingForward ? w.limitFwd : w.limitBwd;
+            const segLimit = dirLim === -1 ? -1 : (dirLim || w.limitKmh || null);
+            if (segLimit === null) continue;
             const score = dM + penalty;
             if (score < bestScore) {
               bestScore = score;
@@ -15333,7 +15876,7 @@
             }
           }
         }
-        return bestRawDist <= MAX_SNAP_M ? bestLimit : null;
+        return (bestRawDist <= MAX_SNAP_M && bestLimit !== null && bestLimit > 0) ? bestLimit : null;
       }
 
       function hideSpeedWarnBanner() {
@@ -15401,10 +15944,11 @@
           if (state.route && (!Array.isArray(state.route.speedLimitSegments) || state.route.speedLimitSegments.length === 0)) {
             fetchRouteSpeedLimits(state.route);
           }
+          const moveHdg = getMovementHeadingDeg();
           checkSpeedLimitWarning(
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
-            getActiveHeading().deg,
+            moveHdg !== null ? moveHdg : getActiveHeading().deg,
             state.riderProj,
             true
           );
@@ -15651,13 +16195,16 @@
             u.pitch = 1.0;
             u.volume = 1.0;
 
-            const finish = () => {
+            const finish = (fromTimeout) => {
               if (activeVoiceUtterance !== u) return;
               activeVoiceUtterance = null;
               voiceIsSpeaking = false;
               if (voiceSafetyTimer) {
                 clearTimeout(voiceSafetyTimer);
                 voiceSafetyTimer = null;
+              }
+              if (fromTimeout === true) {
+                try { window.speechSynthesis.cancel(); } catch (_) {}
               }
               const next = voicePendingPrompt;
               voicePendingPrompt = null;
@@ -15680,11 +16227,11 @@
                 startNavDuckCarrier();
               }
             };
-            u.onend = finish;
-            u.onerror = finish;
+            u.onend = () => finish(false);
+            u.onerror = () => finish(false);
             activeVoiceUtterance = u;
             // Turvataimer juhuks kui mobiilibrauser ei saada onend sündmust
-            voiceSafetyTimer = setTimeout(finish, Math.max(4500, Math.min(9000, text.length * 110 + 1800)));
+            voiceSafetyTimer = setTimeout(() => finish(true), Math.max(4500, Math.min(9000, text.length * 110 + 1800)));
             window.speechSynthesis.speak(u);
           } catch (_) {
             activeVoiceUtterance = null;
@@ -16039,13 +16586,11 @@
         const order = ["heading", "gps_only", "north"];
         const labels = { heading: "HEADING UP", gps_only: "GPS ONLY", north: "NORTH UP" };
         state.orientMode = order[(order.indexOf(state.orientMode) + 1) % order.length];
-        if (el.orientBtn) el.orientBtn.textContent = labels[state.orientMode];
         addLog("Map orientation: " + labels[state.orientMode]);
         showToast("Map: " + labels[state.orientMode], 1600);
         state.needsRedraw = true;
       }
       if (el.headingBadge) el.headingBadge.addEventListener("click", cycleOrientMode);
-      if (el.orientBtn) el.orientBtn.addEventListener("click", cycleOrientMode);
 
       function applyView3dMode(enabled, saveToStorage, instant) {
         state.view3d = Boolean(enabled);
@@ -16083,7 +16628,7 @@
         searchDestination({ isAutocomplete: false });
       });
       el.searchInput.addEventListener("input", () => {
-        el.clearBtn.style.display = (el.searchInput.value.trim() || state.destination) ? "inline-block" : "none";
+        el.clearBtn.style.display = (el.searchInput.value.trim() || (el.coordInput && el.coordInput.value.trim()) || state.destination) ? "inline-block" : "none";
         scheduleAddressAutocomplete();
       });
       el.searchInput.addEventListener("focus", () => {
@@ -16199,6 +16744,11 @@
             });
             el.wpSearchResults.appendChild(btn);
             el.wpSearchResults.classList.add("open");
+          } else if (!isAutocomplete) {
+            el.wpSearchResults.innerHTML = `<div class="result-item">${escapeHtml(parsed.error)}</div>`;
+            el.wpSearchResults.classList.add("open");
+          } else {
+            el.wpSearchResults.classList.remove("open");
           }
           return;
         }
@@ -16299,6 +16849,7 @@
         updateWaypointBadge();
         renderWaypointModal();
         if (state.destination && hasValidGps()) calculateRoute();
+        else saveActiveRouteOffline();
         state.needsRedraw = true;
       });
       el.wpCloseBtn.addEventListener("click", () => el.wpModal.classList.remove("open"));
@@ -16312,14 +16863,20 @@
           try { searchAbortCtrl.abort(); } catch (_) {}
           searchAbortCtrl = null;
         }
+        if (state.routeAbortCtrl) {
+          try { state.routeAbortCtrl.abort(); } catch (_) {}
+          state.routeAbortCtrl = null;
+        }
         searchSeq += 1;
         state.routeReqSeq += 1;
         state.routingInFlight = false;
+        clearRouteOverviewFlag();
         setWaypointPickMode(false);
         el.results.classList.remove("open");
         state.destination = null; state.waypoints = []; state.route = null;
         clearActiveRouteOffline();
         hideCurveWarnBanner();
+        hideSpeedWarnBanner();
         updateRouteProgressBar(0, 0);
         updateOfflineMapsUI();
         state.announcedPrompts.clear();
@@ -16327,6 +16884,7 @@
         updateWaypointBadge();
         state.riderProj = null; state.liveRiderProj = null;
         state.offRoute = false; state.offRouteHits = 0; state.offRouteSinceMs = 0;
+        state.lastAutoRerouteMs = 0; state.lastAutoReroutePos = null;
         state.distToNextTurnM = null;
         state.lastRemSec = null;
         el.searchInput.value = "";
@@ -16386,6 +16944,8 @@
       el.soundBtn.addEventListener("click", () => {
         state.soundOn = !state.soundOn;
         el.soundBtn.classList.toggle("active", state.soundOn);
+        el.soundBtn.setAttribute("aria-pressed", state.soundOn ? "true" : "false");
+        try { localStorage.setItem("motonav_sound_on", state.soundOn ? "1" : "0"); } catch (_) {}
         if (state.soundOn) {
           state.voiceUnlocked = true;
           getSharedAudioCtx();
@@ -16437,14 +16997,14 @@
           addLog("Compass listener active");
         }
       });
-      function setSearchPanelOpen(open, saveToStorage) {
+      function setSearchPanelOpen(open, saveToStorage, skipFocus) {
         const isOpen = Boolean(open);
         if (el.searchWrap) el.searchWrap.classList.toggle("collapsed", !isOpen);
         if (!isOpen && el.results) el.results.classList.remove("open");
         if (saveToStorage) {
           try { localStorage.setItem("motonav_search_open", isOpen ? "1" : "0"); } catch (_) {}
         }
-        if (isOpen && el.searchInput) {
+        if (isOpen && !skipFocus && el.searchInput) {
           setTimeout(() => { try { el.searchInput.focus(); } catch (_) {} }, 50);
         }
         scheduleResizeCanvas();
@@ -16461,10 +17021,6 @@
         if (saveToStorage) {
           try { localStorage.setItem("motonav_controls_open", isOpen ? "1" : "0"); } catch (_) {}
         }
-      }
-
-      function isLandscapeViewport() {
-        return typeof window !== "undefined" && window.matchMedia && window.matchMedia("(orientation: landscape) and (min-width: 560px)").matches;
       }
 
       function updateStatsPanelBtnLabel() {
@@ -16504,7 +17060,6 @@
 
       function setStatsPanelHidden(hidden, saveToStorage) {
         const isHidden = Boolean(hidden);
-        state.statsPanelHidden = isHidden;
         document.body.classList.toggle("stats-panel-hidden", isHidden);
         updateStatsPanelBtnLabel();
         if (saveToStorage) {
@@ -16587,10 +17142,30 @@
       el.gpsPill.addEventListener("click", openDiagModal);
       if (el.gpsMiniBadge) el.gpsMiniBadge.addEventListener("click", openDiagModal);
       el.closeDiagBtn.addEventListener("click", () => el.diagModal.classList.remove("open"));
+      if (el.diagModal) {
+        el.diagModal.addEventListener("click", (ev) => {
+          if (ev.target === el.diagModal) el.diagModal.classList.remove("open");
+        });
+      }
+      if (el.wpModal) {
+        el.wpModal.addEventListener("click", (ev) => {
+          if (ev.target === el.wpModal) el.wpModal.classList.remove("open");
+        });
+      }
+      if (el.poiModal) {
+        el.poiModal.addEventListener("click", (ev) => {
+          if (ev.target === el.poiModal) el.poiModal.classList.remove("open");
+        });
+      }
+      let resizeCanvasTimer = null;
       function scheduleResizeCanvas() {
         updatePanelToggleBtnLabel();
         resizeCanvas();
-        setTimeout(resizeCanvas, 160);
+        if (resizeCanvasTimer !== null) clearTimeout(resizeCanvasTimer);
+        resizeCanvasTimer = setTimeout(() => {
+          resizeCanvasTimer = null;
+          resizeCanvas();
+        }, 160);
       }
       window.addEventListener("resize", scheduleResizeCanvas);
       window.addEventListener("orientationchange", scheduleResizeCanvas);
@@ -16726,7 +17301,7 @@
               state.followGps = false;
               state.viewCenter = { lat: peer.lat, lon: peer.lon };
               el.recenterBtn.classList.add("show");
-              updateMgrsUI();
+              updateMgrsBar();
               state.needsRedraw = true;
               closeGroupModal();
               showToast(`Centered on ${peer.name}`, 2200);
@@ -16741,6 +17316,7 @@
         if (isPrecipLayerVisible()) ensurePrecipMetadata(true);
         if (state.group.active && !state.group.mqttSubscribed) {
           state.group.failCount = 0;
+          state.group.retryStep = 0;
           connectGroupBroker();
         }
         addLog("Network restored — reloading base maps");
@@ -16762,9 +17338,10 @@
           updateClockUI();
           if (isPrecipLayerVisible()) ensurePrecipMetadata(false);
           if (state.group.active) {
-            if (!state.group.ws || state.group.ws.readyState !== WebSocket.OPEN) {
+            const wsState = state.group.ws ? state.group.ws.readyState : -1;
+            if (wsState !== WebSocket.OPEN && wsState !== WebSocket.CONNECTING) {
               connectGroupBroker();
-            } else {
+            } else if (wsState === WebSocket.OPEN) {
               maybePublishGroupLocation(true);
             }
           }
@@ -16809,7 +17386,6 @@
       if (el.recExportBtn) el.recExportBtn.addEventListener("click", exportRecordedGpx);
       if (el.recResetBtn) {
         el.recResetBtn.addEventListener("click", () => {
-          if (state.recorder.active) stopTripRecorder();
           resetTripRecorder();
         });
       }
@@ -16817,6 +17393,9 @@
         el.offlineSaveRouteBtn.addEventListener("click", () => {
           if (offlineCacheMeta.downloading) {
             offlineCacheMeta.cancelRequested = true;
+            if (offlineCacheMeta.abortCtrl) {
+              try { offlineCacheMeta.abortCtrl.abort(); } catch (_) {}
+            }
           } else {
             saveRouteOrGpxOffline();
           }
@@ -16861,16 +17440,25 @@
         ev.preventDefault();
         const reader = new FileReader();
         reader.onload = () => loadGpxTrackFromXml(String(reader.result || ""), gpxFile.name, true);
+        reader.onerror = () => showToast("Failed to read GPX file", 2600);
         reader.readAsText(gpxFile);
       });
 
       window.addEventListener("pagehide", () => {
-        if (state.group.active && state.group.mqttSubscribed) {
-          publishGroupMsg({ t: "bye", id: getGroupPeerId(), ts: Date.now() });
-        }
-        closeGroupSocket();
         if (state.recorder && (state.recorder.active || state.recorder.points.length > 0)) {
           saveRecorderToStorage();
+        }
+        if (state.group.active && state.group.mqttSubscribed) {
+          let closed = false;
+          const finishClose = () => {
+            if (closed) return;
+            closed = true;
+            closeGroupSocket();
+          };
+          setTimeout(finishClose, 250);
+          publishGroupMsg({ t: "bye", id: getGroupPeerId(), ts: Date.now() }).finally(finishClose);
+        } else {
+          closeGroupSocket();
         }
       });
 
@@ -16885,6 +17473,7 @@
       let savedStatsPanelHidden = false;
       let savedShowMgrsBar = false;
       let savedSpeedWarnEnabled = true;
+      let savedSoundOn = true;
       let savedThemeMode = "auto";
       let savedCoordSys = "mgrs";
       let savedGroupName = "";
@@ -16906,6 +17495,8 @@
         savedShowMgrsBar = localStorage.getItem("motonav_show_mgrs_bar") === "1";
         const storedSpdWarn = localStorage.getItem("motonav_speed_warn");
         if (storedSpdWarn !== null) savedSpeedWarnEnabled = storedSpdWarn !== "0";
+        const storedSound = localStorage.getItem("motonav_sound_on");
+        if (storedSound !== null) savedSoundOn = storedSound !== "0";
         const storedTheme = localStorage.getItem("motonav_theme_mode");
         if (storedTheme === "night" || storedTheme === "day" || storedTheme === "auto") savedThemeMode = storedTheme;
         const storedCoordSys = localStorage.getItem("motonav_coord_sys");
@@ -16919,13 +17510,18 @@
         const qp = new URLSearchParams(window.location.search);
         urlGroupCode = normalizeGroupCode(qp.get("group") || "");
       } catch (_) {}
+      state.soundOn = savedSoundOn;
+      if (el.soundBtn) {
+        el.soundBtn.classList.toggle("active", state.soundOn);
+        el.soundBtn.setAttribute("aria-pressed", state.soundOn ? "true" : "false");
+      }
       state.precip.enabled = savedPrecipOn;
       applyBaseMapMode(savedBaseMap, false);
       applyView3dMode(savedView3d, false, true);
       applyRouteProfile(savedProfile, false, false);
       applyCoordSystem(savedCoordSys, false);
       applyThemeMode(savedThemeMode, false);
-      setSearchPanelOpen(savedSearchOpen, false);
+      setSearchPanelOpen(savedSearchOpen, false, true);
       setMapControlsOpen(savedControlsOpen, false);
       setLandscapePanelHidden(savedLsPanelHidden, false);
       applyMgrsBarVisible(savedShowMgrsBar, false);
@@ -16953,7 +17549,7 @@
       updateGpsUI();
       updateClockUI();
       setInterval(() => {
-        updateClockUI();
+        if (!document.hidden) updateClockUI();
         if (state.group.active && el.groupModal && el.groupModal.classList.contains("open")) {
           renderGroupPeerList();
         }
@@ -16972,6 +17568,10 @@
           navigator.permissions.query({ name: "geolocation" }).then((r) => {
             state.gps.permState = r.state;
             updateGpsUI();
+            r.onchange = () => {
+              state.gps.permState = r.state;
+              updateGpsUI();
+            };
           }).catch(() => {});
         }
       } catch (_) {}
