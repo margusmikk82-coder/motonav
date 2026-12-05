@@ -10727,15 +10727,15 @@
             ctx.lineJoin = "round";
             const riverW = Math.max(1.8, Math.min(4.5, pxPerM * 7));
             const streamW = Math.max(1.0, Math.min(2.2, pxPerM * 3));
-            const showStreams = state.radarRadiusM <= 6000;
+            const showStreams = state.radarRadiusM <= 1000;
             const zoomScale = Math.max(0.65, Math.min(1.7, Math.sqrt(pxPerM * 1.45)));
             const roadZoomMult = computeVectorRoadZoomMultiplier(state.radarRadiusM);
             const roadScale = zoomScale * roadZoomMult;
             const trackDashScale = 1 + (roadZoomMult - 1) * 0.65;
             const roadStyles = [
-              { show: state.radarRadiusM <= 2200, col: pal.roadTrack,   w: 1.15 * roadScale, dash: [5 * trackDashScale, 4 * trackDashScale] },
-              { show: state.radarRadiusM <= 1200, col: pal.roadService, w: 1.35 * roadScale, dash: [] },
-              { show: state.radarRadiusM <= 6500, col: pal.roadMinor,   w: 1.95 * roadScale, dash: [] },
+              { show: state.radarRadiusM <= 1000, col: pal.roadTrack,   w: 1.15 * roadScale, dash: [5 * trackDashScale, 4 * trackDashScale] },
+              { show: state.radarRadiusM <= 1000, col: pal.roadService, w: 1.35 * roadScale, dash: [] },
+              { show: state.radarRadiusM <= 1000, col: pal.roadMinor,   w: 1.95 * roadScale, dash: [] },
               { show: true,                       col: pal.roadMain,    w: 2.75 * roadScale, dash: [] },
               { show: true,                       col: pal.roadHighway, w: 3.75 * roadScale, dash: [] }
             ];
@@ -11556,7 +11556,7 @@
           // C2) GRAAFILISE KIHI ASULA- (HORISONTAALSED) JA TÄNAVANIMED (KÕRVALTEED; PÕHIMARSRUUT JA KOLMNURGA ALA JÄÄVAD PUHTAKS)
           if (graphicLabelTiles && graphicLabelTiles.length > 0) {
             const candidates = [];
-            const showMinorNames = state.radarRadiusM <= 1100;
+            const showMinorNames = state.radarRadiusM <= 1000;
             const showMainNames = state.radarRadiusM <= 3500;
             const minPlacePrio = state.radarRadiusM > 25000 ? 3 : (state.radarRadiusM > 6000 ? 2 : 1);
             const minLblY = cam.is3d ? Math.max(cam.horizonY + 46, h * 0.18) : 44;
