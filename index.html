@@ -2417,8 +2417,8 @@
           id: "fuel", label: "Fuel", code: "F", color: "#ff5252",
           overpass: ['["amenity"="fuel"]'],
           photonTags: ["amenity:fuel"],
-          photonQueries: ["tankla", "Olerex", "Circle K", "Alexela", "Neste", "Terminal", "Jetoil", "Krooning", "Hepa"],
-          globalPhotonQueries: ["fuel", "gas station", "petrol", "Shell", "Circle K", "BP", "Neste", "Total", "OMV", "Aral", "Orlen", "Viada"],
+          photonQueries: ["a", "s", "n"],
+          globalPhotonQueries: ["s", "a", "n"],
           nominatimTerms: ["tankla", "Olerex", "Circle K", "Alexela", "Neste", "Terminal"],
           globalNominatimTerms: ["fuel", "gas station", "petrol station", "Shell", "Circle K", "BP"],
           matchValues: ["fuel"]
@@ -2431,8 +2431,8 @@
             '["shop"~"^(bakery|pastry|coffee|confectionery|tea)$"]'
           ],
           photonTags: ["amenity:restaurant", "amenity:cafe", "amenity:fast_food", "amenity:pub", "amenity:bar"],
-          photonQueries: ["restoran", "kohvik", "cafe", "pubi", "bistroo", "pizza", "burger", "sushi", "pagar", "kondiiter", "trahter", "Hesburger", "Reval Cafe", "Gustav"],
-          globalPhotonQueries: ["restaurant", "cafe", "bistro", "pub", "pizza", "burger", "bakery", "grill", "diner", "sushi"],
+          photonQueries: ["a", "r", "p"],
+          globalPhotonQueries: ["a", "r", "p"],
           nominatimTerms: ["restoran", "kohvik", "pubi", "pizza", "bistroo", "pagarikoda"],
           globalNominatimTerms: ["restaurant", "cafe", "bistro", "pub", "pizza", "bakery"],
           matchValues: ["restaurant", "cafe", "fast_food", "pub", "bar", "biergarten", "food_court", "bistro", "ice_cream", "bakery", "pastry", "coffee", "confectionery", "tea"]
@@ -2441,12 +2441,11 @@
           id: "cafe", label: "Cafés", code: "C", color: "#c084fc",
           overpass: [
             '["amenity"~"^(cafe|ice_cream)$"]',
-            '["shop"~"^(bakery|pastry|coffee|confectionery|tea)$"]',
-            '["cuisine"~"coffee_shop|cake|pastry",i]'
+            '["shop"~"^(bakery|pastry|coffee|confectionery|tea)$"]'
           ],
           photonTags: ["amenity:cafe", "shop:bakery", "shop:pastry", "shop:coffee", "shop:confectionery"],
-          photonQueries: ["kohvik", "cafe", "pagar", "pagarikoda", "kondiiter", "coffee", "kohvituba", "teemaja", "Reval Cafe", "Caffeine", "Gustav", "Ristikheina", "Pihlaka"],
-          globalPhotonQueries: ["cafe", "coffee", "bakery", "pastry", "espresso", "tea", "ice cream"],
+          photonQueries: ["c", "k", "a"],
+          globalPhotonQueries: ["c", "k", "a"],
           nominatimTerms: ["kohvik", "cafe", "pagarikoda", "kondiiter", "kohvipood"],
           globalNominatimTerms: ["cafe", "coffee", "bakery", "pastry"],
           matchValues: ["cafe", "bakery", "pastry", "coffee", "confectionery", "tea", "ice_cream"]
@@ -2458,8 +2457,8 @@
             '["leisure"="resort"]'
           ],
           photonTags: ["tourism:hotel", "tourism:guest_house", "tourism:motel", "tourism:camp_site", "tourism:hostel", "tourism:chalet", "tourism:apartment"],
-          photonQueries: ["hotell", "külalistemaja", "puhkemaja", "hostel", "motell", "kämping", "puhkekeskus", "külaliskorter", "spaa"],
-          globalPhotonQueries: ["hotel", "motel", "hostel", "guest house", "camping", "campground", "resort", "inn", "lodge"],
+          photonQueries: ["h", "a", "c"],
+          globalPhotonQueries: ["h", "a", "c"],
           nominatimTerms: ["hotell", "külalistemaja", "hostel", "puhkemaja", "kämping"],
           globalNominatimTerms: ["hotel", "motel", "hostel", "guest house", "camping"],
           matchValues: ["hotel", "motel", "guest_house", "camp_site", "hostel", "chalet", "apartment", "caravan_site", "wilderness_hut", "alpine_hut", "resort"]
@@ -2839,9 +2838,10 @@
       };
 
       const OVERPASS_ENDPOINTS = [
-        "https://overpass.private.coffee/api/interpreter",
         "https://overpass-api.de/api/interpreter",
-        "https://overpass.osm.ch/api/interpreter"
+        "https://lz4.overpass-api.de/api/interpreter",
+        "https://z.overpass-api.de/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter"
       ];
 
       const tileCache = new Map();
@@ -5079,63 +5079,104 @@
         }
       }
 
-      async function fetchPoisFromPhoton(cat, center, reqRadius, onBatch) {
+      let photonChain = Promise.resolve();
+      let lastPhotonStartMs = 0;
+
+      function enqueuePhoton(fn, shouldCancel) {
+        const job = async () => {
+          if (typeof shouldCancel === "function" && shouldCancel()) return null;
+          const wait = Math.max(0, 360 - (Date.now() - lastPhotonStartMs));
+          if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+          if (typeof shouldCancel === "function" && shouldCancel()) return null;
+          lastPhotonStartMs = Date.now();
+          return fn();
+        };
+        const p = photonChain.then(job, job);
+        photonChain = p.catch(() => {});
+        return p;
+      }
+
+      async function fetchPoisFromPhoton(cat, center, reqRadius, onBatch, shouldCancel) {
         const results = [];
+        const seenIds = new Set();
         const inEstonia = isCoordInEstonia(center.lat, center.lon);
         const queries = (inEstonia ? cat.photonQueries : (cat.globalPhotonQueries || cat.photonQueries)) || [];
         const bb = getSearchBbox(center, reqRadius, false);
-        if (!bb) return results;
-        const tagParam = (cat.photonTags && cat.photonTags.length === 1)
-          ? `&osm_tag=${encodeURIComponent(cat.photonTags[0])}`
+        if (!bb || !queries.length) return results;
+        const tagParam = (cat.photonTags && cat.photonTags.length > 0)
+          ? cat.photonTags.map((t) => `&osm_tag=${encodeURIComponent(t)}`).join("")
           : "";
-        const calls = queries.map(async (q) => {
+
+        const runQuery = (q) => enqueuePhoton(async () => {
+          const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${center.lat.toFixed(4)}&lon=${center.lon.toFixed(4)}&bbox=${bb.w},${bb.s},${bb.e},${bb.n}&limit=50${tagParam}`;
+          let res = null;
           try {
-            const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${center.lat.toFixed(4)}&lon=${center.lon.toFixed(4)}&bbox=${bb.w},${bb.s},${bb.e},${bb.n}&limit=25${tagParam}`;
-            const res = await fetchWithTimeout(url, { method: "GET" }, 4500);
-            if (!res.ok) return;
-            const data = await res.json();
-            if (!data || !Array.isArray(data.features)) return;
-
-            const batch = [];
-            for (let i = 0; i < data.features.length; i++) {
-              const f = data.features[i];
-              const coords = f.geometry && f.geometry.coordinates;
-              if (!coords || coords.length < 2) continue;
-              const c = toValidCoord(coords[1], coords[0]);
-              if (!c) continue;
-              const d = distanceMeters(center, c);
-              if (d > reqRadius) continue;
-
-              const p = f.properties || {};
-              const val = String(p.osm_value || "").toLowerCase();
-              const key = String(p.osm_key || "").toLowerCase();
-              const name = p.name || q;
-
-              if (key === "boundary" || key === "place" || val === "residential" || val === "unclassified" || val === "bus_stop") {
-                continue;
-              }
-              const valMatch = cat.matchValues.indexOf(val) !== -1;
-              const nameMatch = name.toLowerCase().indexOf(q.toLowerCase()) !== -1;
-              if (!valMatch && !nameMatch) continue;
-
-              const stLine = p.street ? (p.housenumber ? `${p.street} ${p.housenumber}` : p.street) : "";
-              const sub = [stLine, p.city || p.town || p.village || p.county].filter(Boolean).join(", ");
-              const item = {
-                id: `ph_${p.osm_id || i}_${Math.round(c.lat * 10000)}`,
-                lat: c.lat, lon: c.lon, name, sub,
-                catId: cat.id, color: cat.color, code: cat.code, distM: d,
-                source: "photon", sources: ["photon"]
-              };
-              batch.push(item);
-              results.push(item);
+            res = await fetchWithTimeout(url, { method: "GET" }, 5500);
+            // Ühekordne viisakas korduskatse, kui Photon hetkeks piirab (429 / 503)
+            if (res && (res.status === 429 || res.status === 503) && !(typeof shouldCancel === "function" && shouldCancel())) {
+              await new Promise((r) => setTimeout(r, 1000));
+              if (typeof shouldCancel === "function" && shouldCancel()) return;
+              lastPhotonStartMs = Date.now();
+              res = await fetchWithTimeout(url, { method: "GET" }, 5500);
             }
-            if (batch.length > 0 && typeof onBatch === "function") {
-              onBatch(batch);
-            }
-          } catch (_) {}
-        });
+          } catch (_) {
+            return;
+          }
+          if (!res || !res.ok || (typeof shouldCancel === "function" && shouldCancel())) return;
+          let data = null;
+          try { data = await res.json(); } catch (_) { return; }
+          if (!data || !Array.isArray(data.features)) return;
 
-        await Promise.all(calls);
+          const batch = [];
+          for (let i = 0; i < data.features.length; i++) {
+            const f = data.features[i];
+            const coords = f.geometry && f.geometry.coordinates;
+            if (!coords || coords.length < 2) continue;
+            const c = toValidCoord(coords[1], coords[0]);
+            if (!c) continue;
+            const d = distanceMeters(center, c);
+            if (d > reqRadius) continue;
+
+            const p = f.properties || {};
+            const val = String(p.osm_value || "").toLowerCase();
+            const key = String(p.osm_key || "").toLowerCase();
+            const name = (p.name && String(p.name).trim()) || cat.label;
+
+            if (key === "boundary" || key === "place" || val === "residential" || val === "unclassified" || val === "bus_stop") {
+              continue;
+            }
+            const valMatch = cat.matchValues.indexOf(val) !== -1;
+            const nameMatch = q.length >= 3 && name.toLowerCase().indexOf(q.toLowerCase()) !== -1;
+            if (!valMatch && !nameMatch) continue;
+
+            const itemId = `ph_${p.osm_id || i}_${Math.round(c.lat * 10000)}`;
+            if (seenIds.has(itemId)) continue;
+            seenIds.add(itemId);
+
+            const stLine = p.street ? (p.housenumber ? `${p.street} ${p.housenumber}` : p.street) : "";
+            const sub = [stLine, p.city || p.town || p.village || p.county].filter(Boolean).join(", ");
+            const item = {
+              id: itemId,
+              lat: c.lat, lon: c.lon, name, sub,
+              catId: cat.id, color: cat.color, code: cat.code, distM: d,
+              source: "photon", sources: ["photon"]
+            };
+            batch.push(item);
+            results.push(item);
+          }
+          if (batch.length > 0 && typeof onBatch === "function") {
+            onBatch(batch);
+          }
+        }, shouldCancel);
+
+        // 1. ring: 1 kompaktne osm_tag päring kategooria kohta (ei koorma Photonit 503-ni)
+        await runQuery(queries[0]);
+        // 2.–3. ring ainult siis, kui tulemusi jäi väheks (nt väikelinn / maakoht)
+        for (let qi = 1; qi < queries.length; qi++) {
+          if (typeof shouldCancel === "function" && shouldCancel()) break;
+          if (results.length >= 18) break;
+          await runQuery(queries[qi]);
+        }
         return results;
       }
 
@@ -5145,11 +5186,8 @@
         const parts = [];
         for (let i = 0; i < cat.overpass.length; i++) {
           const f = cat.overpass[i];
-          parts.push(
-            `node${f}(${bb.s},${bb.w},${bb.n},${bb.e});` +
-            `way${f}(${bb.s},${bb.w},${bb.n},${bb.e});` +
-            `relation${f}(${bb.s},${bb.w},${bb.n},${bb.e});`
-          );
+          // Kasuta kiiret nw (node+way) päringut ilma aeglaste relation-skannideta
+          parts.push(`nw${f}(${bb.s},${bb.w},${bb.n},${bb.e});`);
         }
 
         const query = `[out:json][timeout:12];(${parts.join("")});out center qt ${limitCount};`;
@@ -5322,10 +5360,10 @@
           state.needsRedraw = true;
         };
 
-        // 1. Photon (kiire globaalne OSM otsing)
+        // 1. Photon (kiire globaalne OSM otsing, osm_tag-põhine)
         const photonPromise = fetchPoisFromPhoton(cat, center, reqRadius, (batch) => {
           applyBatch(batch, inEstonia ? "merging sources (Photon + OSM + In-ADS)..." : "merging sources (Photon + OSM)...");
-        });
+        }, isCancelled);
 
         // 2. Overpass OSM (node + way + relation, globaalne)
         const overpassPromise = fetchPoisFromOverpass(cat, center, reqRadius, isCancelled).then((ovItems) => {
