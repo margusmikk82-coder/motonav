@@ -2015,7 +2015,7 @@
             <button id="themeBtn" class="map-chip" type="button">NIGHT</button>
             <button id="baseMapBtn" class="map-chip" type="button">MAP: GRAPHIC</button>
             <button id="wakeBtn" class="map-chip" type="button" aria-pressed="false" title="Keep screen awake">AWAKE</button>
-            <button id="speedWarnBtn" class="map-chip active" type="button" aria-pressed="true" title="Visual +15 km/h speed warning when speed panel is hidden">WARN: ON</button>
+            <button id="speedWarnBtn" class="map-chip active" type="button" aria-pressed="true" title="Visual +15 km/h speed warning">WARN: ON</button>
             <button id="statsPanelBtn" class="map-chip active" type="button" aria-expanded="true" title="Show or hide speed/info panel">STATS: ON</button>
             <div class="menu-section-lbl menu-section-sep">Tools</div>
             <button id="gpxMenuBtn" class="map-chip span-2" type="button">GPX · REC · OFFLINE</button>
@@ -14350,7 +14350,7 @@
         if (el.curveWarnBanner) {
           el.curveWarnBanner.classList.remove("show", "hairpin");
         }
-        if (wasActive && state.speedWarnEnabled && state.statsPanelHidden && hasValidGps()) {
+        if (wasActive && state.speedWarnEnabled && hasValidGps()) {
           checkSpeedLimitWarning(
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
@@ -14451,7 +14451,7 @@
         }
       }
 
-      /* ===================== KIIRUSEÜLETUSE VISUAALNE HOIATUS (+15 KM/H, HELITU, AINULT PEIDETUD PANEELIGA) ===================== */
+      /* ===================== KIIRUSEÜLETUSE VISUAALNE HOIATUS (+15 KM/H, HELITU, STATS ON JA OFF) ===================== */
 
       const routeSpeedLimitFetched = new WeakSet();
 
@@ -14581,7 +14581,7 @@
           route.speedLimitSegments = merged;
           saveActiveRouteOffline();
           addLog(`Route speed limits: ${merged.length} segments`);
-          if (hasValidGps() && state.speedWarnEnabled && state.statsPanelHidden) {
+          if (hasValidGps() && state.speedWarnEnabled) {
             checkSpeedLimitWarning(
               { lat: state.gps.lat, lon: state.gps.lon },
               state.gps.smoothSpeedKmh || 0,
@@ -14747,7 +14747,7 @@
           addLog(`Speed limits: ${ways.length} roads (±${halfSpanM} m)`);
         }
 
-        if (hasValidGps() && state.speedWarnEnabled && state.statsPanelHidden) {
+        if (hasValidGps() && state.speedWarnEnabled) {
           checkSpeedLimitWarning(
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
@@ -14818,11 +14818,12 @@
       }
 
       function checkSpeedLimitWarning(pos, speedKmh, headingDeg, proj) {
-        // Hoia kiiruspiirangute puhver taustal soojana, et paneeli peitmisel töötaks hoiatus kohe
-        if (state.speedWarnEnabled && pos) {
-          fetchSpeedLimitRoads(false);
+        if (!state.speedWarnEnabled || !pos) {
+          hideSpeedWarnBanner();
+          return;
         }
-        if (!state.speedWarnEnabled || !state.statsPanelHidden || !pos || state.activeCurveWarn) {
+        fetchSpeedLimitRoads(false);
+        if (state.activeCurveWarn) {
           hideSpeedWarnBanner();
           return;
         }
@@ -14868,14 +14869,12 @@
           if (state.route && (!Array.isArray(state.route.speedLimitSegments) || state.route.speedLimitSegments.length === 0)) {
             fetchRouteSpeedLimits(state.route);
           }
-          if (state.statsPanelHidden) {
-            checkSpeedLimitWarning(
-              { lat: state.gps.lat, lon: state.gps.lon },
-              state.gps.smoothSpeedKmh || 0,
-              getActiveHeading().deg,
-              state.riderProj
-            );
-          }
+          checkSpeedLimitWarning(
+            { lat: state.gps.lat, lon: state.gps.lon },
+            state.gps.smoothSpeedKmh || 0,
+            getActiveHeading().deg,
+            state.riderProj
+          );
         }
       }
 
@@ -15915,20 +15914,6 @@
         if (saveToStorage) {
           try { localStorage.setItem("motonav_stats_panel_hidden", isHidden ? "1" : "0"); } catch (_) {}
         }
-        if (!isHidden) {
-          hideSpeedWarnBanner();
-        } else if (state.speedWarnEnabled && hasValidGps()) {
-          if (state.speedLimits.ways.length === 0) fetchSpeedLimitRoads(true);
-          if (state.route && (!Array.isArray(state.route.speedLimitSegments) || state.route.speedLimitSegments.length === 0)) {
-            fetchRouteSpeedLimits(state.route);
-          }
-          checkSpeedLimitWarning(
-            { lat: state.gps.lat, lon: state.gps.lon },
-            state.gps.smoothSpeedKmh || 0,
-            getActiveHeading().deg,
-            state.riderProj
-          );
-        }
         scheduleResizeCanvas();
       }
 
@@ -15995,7 +15980,7 @@
         el.speedWarnBtn.addEventListener("click", () => {
           applySpeedWarnEnabled(!state.speedWarnEnabled, true);
           const msg = state.speedWarnEnabled
-            ? "Speed warning: ON (+15 km/h when panel hidden)"
+            ? "Speed warning: ON (+15 km/h)"
             : "Speed warning: OFF";
           showToast(msg, 2200);
           addLog(msg);
