@@ -2891,6 +2891,7 @@
         statsPanelHidden: false,
         speedWarnEnabled: true,
         speedWarnActive: false,
+        lastSpeedWarnCheckMs: 0,
         speedLimits: {
           ways: [],
           center: null,
@@ -4558,44 +4559,54 @@
           syncPoiFetchingFlag();
           return;
         }
+        const hasBothFoodCafe = activeIds.includes("food") && activeIds.includes("cafe");
         const out = [];
-        for (let ci = 0; ci < activeIds.length; ci++) {
-          const cid = activeIds[ci];
+        const cafeIndices = [];
+
+        // Kui nii Food kui Cafés on aktiivsed, lisa Cafés enne Foodi, et kohvikutel säiliks täpsem Cafés märk
+        const orderedIds = hasBothFoodCafe
+          ? ["cafe"].concat(activeIds.filter((id) => id !== "cafe"))
+          : activeIds;
+
+        for (let ci = 0; ci < orderedIds.length; ci++) {
+          const cid = orderedIds[ci];
           const cat = getPoiCat(cid);
           const list = state.pois.itemsByCat[cid];
           if (!cat || !Array.isArray(list)) continue;
+          const checkFoodVsCafe = hasBothFoodCafe && cid === "food" && cafeIndices.length > 0;
           for (let i = 0; i < list.length; i++) {
             const raw = list[i];
             if (!raw || !Number.isFinite(raw.lat) || !Number.isFinite(raw.lon)) continue;
             const item = raw.catId ? raw : Object.assign({}, raw, { catId: cid, color: raw.color || cat.color, code: raw.code || cat.code });
-            // Eemalda dubleerimine sama kategooria või Food + Cafés kattuvuse korral (nt kohvik mõlemas)
-            let mergedIdx = -1;
-            for (let j = 0; j < out.length; j++) {
-              const ex = out[j];
-              const sameOrFoodCafe = ex.catId === item.catId ||
-                (ex.catId === "food" && item.catId === "cafe") ||
-                (ex.catId === "cafe" && item.catId === "food");
-              if (sameOrFoodCafe && isSamePoi(ex, item, true)) {
-                mergedIdx = j;
-                break;
+            if (checkFoodVsCafe) {
+              let mergedIdx = -1;
+              for (let k = 0; k < cafeIndices.length; k++) {
+                const idx = cafeIndices[k];
+                const ex = out[idx];
+                // Kiire koordinaatfilter (~260 m) enne kauguse ja nime võrdlust
+                if (Math.abs(ex.lat - item.lat) > 0.0025 || Math.abs(ex.lon - item.lon) > 0.0055) continue;
+                if (isSamePoi(ex, item, true)) {
+                  mergedIdx = idx;
+                  break;
+                }
+              }
+              if (mergedIdx >= 0) {
+                const ex = out[mergedIdx];
+                const better = pickBetterPoi(ex, item);
+                out[mergedIdx] = Object.assign({}, better, {
+                  catId: ex.catId,
+                  color: ex.color,
+                  code: ex.code,
+                  distM: center ? distanceMeters(center, better) : (better.distM || 0)
+                });
+                continue;
               }
             }
-            if (mergedIdx >= 0) {
-              const ex = out[mergedIdx];
-              const better = pickBetterPoi(ex, item);
-              // Kui mõlemad Food ja Cafés on aktiivsed, eelista kohvikul täpsemat Cafés märgistust
-              const preferCafe = ex.catId === "cafe" ? ex : (item.catId === "cafe" ? item : better);
-              out[mergedIdx] = Object.assign({}, better, {
-                catId: preferCafe.catId,
-                color: preferCafe.color,
-                code: preferCafe.code,
-                distM: center ? distanceMeters(center, better) : (better.distM || 0)
-              });
-            } else {
-              out.push(Object.assign({}, item, {
-                distM: center ? distanceMeters(center, item) : (item.distM || 0)
-              }));
-            }
+            const nextIdx = out.length;
+            out.push(Object.assign({}, item, {
+              distM: center ? distanceMeters(center, item) : (item.distM || 0)
+            }));
+            if (cid === "cafe") cafeIndices.push(nextIdx);
           }
         }
         out.sort((a, b) => (a.distM || 0) - (b.distM || 0));
@@ -4650,6 +4661,8 @@
       }
 
       function renderPoiModalContent() {
+        // Ära ehita 160-realist POI-loendit DOM-is ümber, kui aken on parasjagu suletud
+        if (!el.poiModal || !el.poiModal.classList.contains("open")) return;
         const btns = el.poiCatGrid.querySelectorAll(".poi-cat-btn[data-cat]");
         btns.forEach((b) => {
           const isOn = isPoiCatActive(b.getAttribute("data-cat"));
@@ -14535,7 +14548,8 @@
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
             getActiveHeading().deg,
-            state.riderProj
+            state.riderProj,
+            true
           );
         }
       }
@@ -14766,7 +14780,8 @@
               { lat: state.gps.lat, lon: state.gps.lon },
               state.gps.smoothSpeedKmh || 0,
               getActiveHeading().deg,
-              state.riderProj
+              state.riderProj,
+              true
             );
           }
         }
@@ -14835,6 +14850,16 @@
 
       async function fetchSpeedLimitRoads(force) {
         if (!state.speedWarnEnabled || !hasValidGps()) return;
+        // Aktiivsel marsruudil, kus Valhalla piirangud on juba laetud, väldi raskeid Overpassi päringuid
+        if (
+          !force &&
+          state.route &&
+          !state.offRoute &&
+          Array.isArray(state.route.speedLimitSegments) &&
+          state.route.speedLimitSegments.length > 0
+        ) {
+          return;
+        }
         const sl = state.speedLimits;
         if (sl.fetching) return;
 
@@ -14842,7 +14867,7 @@
         const now = Date.now();
         if (!force && sl.center) {
           const moved = distanceMeters(sl.center, pos);
-          if (moved < 1800) return;
+          if (moved < 1000) return;
           if (now - sl.lastFetchMs < 12000) return;
         } else if (!force && (now - sl.lastFetchMs < 10000)) {
           return;
@@ -14850,7 +14875,7 @@
 
         sl.fetching = true;
         sl.lastFetchMs = now;
-        const halfSpanM = 4000;
+        const halfSpanM = 2200;
         const dLat = halfSpanM / 111320;
         const dLon = halfSpanM / (111320 * Math.max(0.2, Math.cos(toRad(pos.lat))));
         const s = (pos.lat - dLat).toFixed(4);
@@ -14932,7 +14957,8 @@
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
             getActiveHeading().deg,
-            state.riderProj
+            state.riderProj,
+            true
           );
         }
       }
@@ -14997,16 +15023,20 @@
         if (el.speedWarnBanner) el.speedWarnBanner.classList.remove("show");
       }
 
-      function checkSpeedLimitWarning(pos, speedKmh, headingDeg, proj) {
+      function checkSpeedLimitWarning(pos, speedKmh, headingDeg, proj, forceNow) {
         if (!state.speedWarnEnabled || !pos) {
           hideSpeedWarnBanner();
           return;
         }
-        fetchSpeedLimitRoads(false);
         if (state.activeCurveWarn) {
           hideSpeedWarnBanner();
           return;
         }
+        const nowMs = Date.now();
+        if (!forceNow && (nowMs - state.lastSpeedWarnCheckMs) < 750) return;
+        state.lastSpeedWarnCheckMs = nowMs;
+
+        fetchSpeedLimitRoads(false);
         const curKmh = Number.isFinite(speedKmh) ? speedKmh : 0;
         const limitKmh = lookupCurrentSpeedLimitKmh(pos, headingDeg, proj);
         if (!Number.isFinite(limitKmh) || limitKmh <= 0) {
@@ -15045,7 +15075,11 @@
         if (!state.speedWarnEnabled) {
           hideSpeedWarnBanner();
         } else if (hasValidGps()) {
-          if (state.speedLimits.ways.length === 0) fetchSpeedLimitRoads(true);
+          const hasRouteLimits = Boolean(
+            state.route && !state.offRoute &&
+            Array.isArray(state.route.speedLimitSegments) && state.route.speedLimitSegments.length > 0
+          );
+          if (!hasRouteLimits && state.speedLimits.ways.length === 0) fetchSpeedLimitRoads(true);
           if (state.route && (!Array.isArray(state.route.speedLimitSegments) || state.route.speedLimitSegments.length === 0)) {
             fetchRouteSpeedLimits(state.route);
           }
@@ -15053,7 +15087,8 @@
             { lat: state.gps.lat, lon: state.gps.lon },
             state.gps.smoothSpeedKmh || 0,
             getActiveHeading().deg,
-            state.riderProj
+            state.riderProj,
+            true
           );
         }
       }
@@ -15650,8 +15685,8 @@
       });
 
       el.poiMenuBtn.addEventListener("click", () => {
-        renderPoiModalContent();
         el.poiModal.classList.add("open");
+        renderPoiModalContent();
       });
       el.poiShowMapBtn.addEventListener("click", () => {
         el.poiModal.classList.remove("open");
