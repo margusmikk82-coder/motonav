@@ -2362,7 +2362,9 @@
           overpass: ['["amenity"="fuel"]'],
           photonTags: ["amenity:fuel"],
           photonQueries: ["tankla", "Olerex", "Circle K", "Alexela", "Neste", "Terminal", "Jetoil", "Krooning", "Hepa"],
+          globalPhotonQueries: ["fuel", "gas station", "petrol", "Shell", "Circle K", "BP", "Neste", "Total", "OMV", "Aral", "Orlen", "Viada"],
           nominatimTerms: ["tankla", "Olerex", "Circle K", "Alexela", "Neste", "Terminal"],
+          globalNominatimTerms: ["fuel", "gas station", "petrol station", "Shell", "Circle K", "BP"],
           matchValues: ["fuel"]
         },
         {
@@ -2374,7 +2376,9 @@
           ],
           photonTags: ["amenity:restaurant", "amenity:cafe", "amenity:fast_food", "amenity:pub", "amenity:bar"],
           photonQueries: ["restoran", "kohvik", "cafe", "pubi", "bistroo", "pizza", "burger", "sushi", "pagar", "kondiiter", "trahter", "Hesburger", "Reval Cafe", "Gustav"],
+          globalPhotonQueries: ["restaurant", "cafe", "bistro", "pub", "pizza", "burger", "bakery", "grill", "diner", "sushi"],
           nominatimTerms: ["restoran", "kohvik", "pubi", "pizza", "bistroo", "pagarikoda"],
+          globalNominatimTerms: ["restaurant", "cafe", "bistro", "pub", "pizza", "bakery"],
           matchValues: ["restaurant", "cafe", "fast_food", "pub", "bar", "biergarten", "food_court", "bistro", "ice_cream", "bakery", "pastry", "coffee", "confectionery", "tea"]
         },
         {
@@ -2386,7 +2390,9 @@
           ],
           photonTags: ["amenity:cafe", "shop:bakery", "shop:pastry", "shop:coffee", "shop:confectionery"],
           photonQueries: ["kohvik", "cafe", "pagar", "pagarikoda", "kondiiter", "coffee", "kohvituba", "teemaja", "Reval Cafe", "Caffeine", "Gustav", "Ristikheina", "Pihlaka"],
+          globalPhotonQueries: ["cafe", "coffee", "bakery", "pastry", "espresso", "tea", "ice cream"],
           nominatimTerms: ["kohvik", "cafe", "pagarikoda", "kondiiter", "kohvipood"],
+          globalNominatimTerms: ["cafe", "coffee", "bakery", "pastry"],
           matchValues: ["cafe", "bakery", "pastry", "coffee", "confectionery", "tea", "ice_cream"]
         },
         {
@@ -2397,7 +2403,9 @@
           ],
           photonTags: ["tourism:hotel", "tourism:guest_house", "tourism:motel", "tourism:camp_site", "tourism:hostel", "tourism:chalet", "tourism:apartment"],
           photonQueries: ["hotell", "külalistemaja", "puhkemaja", "hostel", "motell", "kämping", "puhkekeskus", "külaliskorter", "spaa"],
+          globalPhotonQueries: ["hotel", "motel", "hostel", "guest house", "camping", "campground", "resort", "inn", "lodge"],
           nominatimTerms: ["hotell", "külalistemaja", "hostel", "puhkemaja", "kämping"],
+          globalNominatimTerms: ["hotel", "motel", "hostel", "guest house", "camping"],
           matchValues: ["hotel", "motel", "guest_house", "camp_site", "hostel", "chalet", "apartment", "caravan_site", "wilderness_hut", "alpine_hut", "resort"]
         }
       ];
@@ -4874,7 +4882,8 @@
 
       async function fetchPoisFromPhoton(cat, center, reqRadius, onBatch) {
         const results = [];
-        const queries = cat.photonQueries || [];
+        const inEstonia = isCoordInEstonia(center.lat, center.lon);
+        const queries = (inEstonia ? cat.photonQueries : (cat.globalPhotonQueries || cat.photonQueries)) || [];
         const bb = getSearchBbox(center, reqRadius, false);
         if (!bb) return results;
         const tagParam = (cat.photonTags && cat.photonTags.length === 1)
@@ -4992,7 +5001,8 @@
       }
 
       async function fetchPoisFromNominatim(cat, center, reqRadius, shouldCancel, maxTerms) {
-        const allTerms = cat.nominatimTerms || [];
+        const inEstonia = isCoordInEstonia(center.lat, center.lon);
+        const allTerms = (inEstonia ? cat.nominatimTerms : (cat.globalNominatimTerms || cat.nominatimTerms)) || [];
         const terms = Number.isFinite(maxTerms) ? allTerms.slice(0, maxTerms) : allTerms;
         const bb = getSearchBbox(center, reqRadius, false);
         if (!bb) return [];
@@ -5150,7 +5160,8 @@
         if (isCancelled()) return;
 
         // Kui tulemusi veel vähe, küsi Nominatimist ka ülejäänud märksõnad
-        if (state.pois.items.length < 3 && (cat.nominatimTerms || []).length > 3) {
+        const activeNmTerms = (inEstonia ? cat.nominatimTerms : (cat.globalNominatimTerms || cat.nominatimTerms)) || [];
+        if (state.pois.items.length < 3 && activeNmTerms.length > 3) {
           const extraNm = await fetchPoisFromNominatim(cat, center, reqRadius, isCancelled);
           if (isCancelled()) return;
           if (extraNm.length > 0) {
