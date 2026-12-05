@@ -2847,7 +2847,7 @@
       const tileCache = new Map();
       const MAX_TILES = 450;
       const vectorTileCache = new Map();
-      const MAX_VECTOR_TILES = 240;
+      const MAX_VECTOR_TILES = 320;
       let tileRetryRedrawTimer = null;
       let lastOverviewPrefetchMs = 0;
       let openFreeMapTileTemplate = "https://tiles.openfreemap.org/planet/latest/{z}/{x}/{y}.pbf";
@@ -6144,19 +6144,24 @@
         };
       }
 
-      const MAX_VECTOR_INFLIGHT = 6;
+      const MAX_VECTOR_INFLIGHT = 8;
       let vectorInflightCount = 0;
       const vectorPendingQueue = [];
       const vectorInflightSet = new Set();
       let vectorFocusZ = -1;
+      let vectorFrameSeq = 0;
 
       function syncVectorFetchFocus(z) {
-        if (z === vectorFocusZ) return;
+        vectorFrameSeq++;
+        const zChanged = z !== vectorFocusZ;
         vectorFocusZ = z;
-        // Tühista ootel olevad vanema suumitaseme plaadid, et uue vaate plaadid pääseksid kohe ette
+        // Tühista ootel olevad vanema suumitaseme või ekraanilt kadunud plaadid,
+        // et hetkel nähtava ekraani plaadid pääseksid alati kohe ette
         for (let i = vectorPendingQueue.length - 1; i >= 0; i--) {
           const e = vectorPendingQueue[i];
-          if (!e.keepAlive && e.z !== z) {
+          const stalePan = !e.keepAlive && (vectorFrameSeq - (e.lastSeenFrame || 0)) > 4;
+          const wrongZ = !e.keepAlive && e.z !== z;
+          if (wrongZ || stalePan) {
             vectorPendingQueue.splice(i, 1);
             e.queued = false;
             if (!e.ready && !e.loading) {
@@ -6166,14 +6171,16 @@
           }
         }
         // Katkesta käimasolevad vanema suumi võrgupäringud (v.a raudtee/ristmiku taustaplaadid)
-        vectorInflightSet.forEach((e) => {
-          if (!e.keepAlive && e.z !== z) {
-            e.aborted = true;
-            if (e.ctrl) {
-              try { e.ctrl.abort(); } catch (_) {}
+        if (zChanged) {
+          vectorInflightSet.forEach((e) => {
+            if (!e.keepAlive && e.z !== z) {
+              e.aborted = true;
+              if (e.ctrl) {
+                try { e.ctrl.abort(); } catch (_) {}
+              }
             }
-          }
-        });
+          });
+        }
       }
 
       async function fetchRawVectorTileBytes(z, wrapX, ty, signal) {
@@ -6217,17 +6224,25 @@
       function drainVectorQueue() {
         while (vectorInflightCount < MAX_VECTOR_INFLIGHT && vectorPendingQueue.length > 0) {
           let bestIdx = 0;
-          let bestPrio = vectorPendingQueue[0].priority;
+          let bestEntry = vectorPendingQueue[0];
           for (let i = 1; i < vectorPendingQueue.length; i++) {
-            const p = vectorPendingQueue[i].priority;
-            if (p < bestPrio) {
-              bestPrio = p;
+            const cand = vectorPendingQueue[i];
+            const candFrame = cand.lastSeenFrame || 0;
+            const bestFrame = bestEntry.lastSeenFrame || 0;
+            // Eelistame alati värskeima ekraanikaadri plaate ja nende sees keskpunktile lähimaid
+            if (candFrame > bestFrame || (candFrame === bestFrame && cand.priority < bestEntry.priority)) {
+              bestEntry = cand;
               bestIdx = i;
             }
           }
           const entry = vectorPendingQueue.splice(bestIdx, 1)[0];
           entry.queued = false;
-          if (entry.ready || entry.loading || entry.aborted) continue;
+          if (entry.ready || entry.loading) continue;
+          if (!entry.keepAlive && vectorFocusZ >= 0 && (entry.z !== vectorFocusZ || (vectorFrameSeq - (entry.lastSeenFrame || 0)) > 4)) {
+            const staleKey = `${entry.z}/${entry.tx}/${entry.ty}`;
+            if (vectorTileCache.get(staleKey) === entry) vectorTileCache.delete(staleKey);
+            continue;
+          }
 
           const { z, tx: wrapX, ty } = entry;
           const key = `${z}/${wrapX}/${ty}`;
@@ -6240,23 +6255,17 @@
 
           fetchRawVectorTileBytes(z, wrapX, ty, entry.ctrl ? entry.ctrl.signal : undefined)
             .then(async (rawAb) => {
-              if (entry.aborted) return;
+              // Kui võrgupakk jõudis juba alla tulla, salvesta ja parsi see alati ära (ära raiska liikluskulu)
               if (rawAb && rawAb.byteLength > 0) {
                 offlineTilePut(key, rawAb, false);
               }
               const parsed = (!rawAb || rawAb.byteLength === 0)
                 ? makeEmptyVectorTileData()
                 : parseMvtTile(await maybeGunzipBuffer(rawAb));
-              if (entry.aborted) return;
               finishVectorTileEntry(entry, parsed);
             })
             .catch(() => {
-              entry.loading = false;
-              if (entry.aborted) {
-                const cur = vectorTileCache.get(key);
-                if (cur === entry && !entry.ready) vectorTileCache.delete(key);
-                return;
-              }
+              if (entry.aborted) return;
               entry.failed = true;
               entry.failedAt = Date.now();
               if (entry.retryCount < 5) {
@@ -6266,6 +6275,12 @@
             })
             .finally(() => {
               entry.ctrl = null;
+              if (!entry.ready) {
+                entry.loading = false;
+                if (entry.aborted && vectorTileCache.get(key) === entry) {
+                  vectorTileCache.delete(key);
+                }
+              }
               vectorInflightSet.delete(entry);
               vectorInflightCount = Math.max(0, vectorInflightCount - 1);
               drainVectorQueue();
@@ -6283,7 +6298,7 @@
 
         offlineTileGet(key)
           .then(async (cachedAb) => {
-            if (entry.aborted || entry.ready) {
+            if (entry.ready) {
               entry.queued = false;
               return;
             }
@@ -6297,7 +6312,7 @@
               return;
             }
             // Pole kohalikus puhvris — pane prioriteetsesse võrgujärjekorda
-            if (!entry.keepAlive && vectorFocusZ >= 0 && entry.z !== vectorFocusZ) {
+            if (!entry.keepAlive && vectorFocusZ >= 0 && (entry.z !== vectorFocusZ || (vectorFrameSeq - (entry.lastSeenFrame || 0)) > 4)) {
               entry.queued = false;
               if (vectorTileCache.get(key) === entry) vectorTileCache.delete(key);
               return;
@@ -6306,11 +6321,13 @@
             drainVectorQueue();
           })
           .catch(() => {
+            entry.loading = false;
             if (!entry.aborted && !entry.ready) {
               vectorPendingQueue.push(entry);
               drainVectorQueue();
             } else {
               entry.queued = false;
+              if (entry.aborted && vectorTileCache.get(key) === entry) vectorTileCache.delete(key);
             }
           });
       }
@@ -6328,7 +6345,8 @@
         if (existing) {
           vectorTileCache.delete(key);
           vectorTileCache.set(key, existing);
-          if (prio < existing.priority) existing.priority = prio;
+          existing.priority = prio;
+          existing.lastSeenFrame = vectorFrameSeq;
           if (pin) existing.keepAlive = true;
           if (existing.failed && !existing.loading && !existing.queued && existing.retryCount < 5) {
             const retryDelay = Math.min(20000, 3500 * Math.pow(2, existing.retryCount));
@@ -6349,6 +6367,7 @@
           tx: wrapX,
           ty,
           priority: prio,
+          lastSeenFrame: vectorFrameSeq,
           keepAlive: pin,
           ready: false,
           failed: false,
@@ -10502,7 +10521,8 @@
           const bm = getActiveBaseMap();
           const dprBoost = bm.isVectorGraphic ? 0 : Math.min(0.65, Math.log2(Math.max(1, window.devicePixelRatio || 1)) * 0.5);
           const exactZ = Math.log2(156543.03392 * cosLat * pxPerM) + dprBoost + (bm.isVectorGraphic ? 0 : 0.25);
-          if (state.currentTileZ === null || Math.abs(exactZ - state.currentTileZ) > 0.65 || state.currentTileZ > bm.maxZoom) {
+          const zHyst = bm.isVectorGraphic ? 0.45 : 0.65;
+          if (state.currentTileZ === null || Math.abs(exactZ - state.currentTileZ) > zHyst || state.currentTileZ > bm.maxZoom) {
             state.currentTileZ = Math.max(2, Math.min(bm.maxZoom, Math.round(exactZ)));
           }
           const z = state.currentTileZ;
@@ -10627,7 +10647,7 @@
               const fwdShiftPx = Math.min(fwdLimit * 0.42, tileSizePx * 1.6);
               const focusTx = Math.floor(centerTile.x + (fwdShiftPx * sinH) / tileSizePx);
               const focusTy = Math.floor(centerTile.y + (-fwdShiftPx * cosH) / tileSizePx);
-              const spanTiles = Math.min(5, Math.ceil((fwdLimit * 0.65) / tileSizePx) + 1);
+              const spanTiles = Math.min(7, Math.ceil((fwdLimit * 0.65) / tileSizePx) + 1);
               const sideHalfBase = w * 0.55;
 
               for (let dxT = -spanTiles; dxT <= spanTiles; dxT++) {
