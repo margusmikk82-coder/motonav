@@ -4100,15 +4100,20 @@
         const w = state.canvasW, h = state.canvasH;
         const p = state.pitchFactor || 0;
         const isLandscape = w > h * 1.05;
-        const isHeadingUp = state.orientMode === "heading";
-        const baseCyRatio = isHeadingUp
-          ? (isLandscape ? 0.68 : 0.70)
+        const isForwardUp = state.orientMode !== "north";
+        const isCompassMode = state.mode === "compass";
+        const baseCyRatio = isForwardUp
+          ? (isCompassMode
+              ? (isLandscape ? 0.65 : 0.66)
+              : (isLandscape ? 0.74 : 0.78))
           : (isLandscape ? 0.52 : 0.54);
-        const tiltCyRatio = isHeadingUp
-          ? (isLandscape ? 0.75 : 0.76)
+        const tiltCyRatio = isForwardUp
+          ? (isCompassMode
+              ? (isLandscape ? 0.72 : 0.73)
+              : (isLandscape ? 0.79 : 0.82))
           : (isLandscape ? 0.66 : 0.68);
         const cx = w / 2;
-        const bottomGuard = (isLandscape && h <= 480) ? 64 : 76;
+        const bottomGuard = (isLandscape && h <= 480) ? 68 : 84;
         const rawCy = h * (baseCyRatio + (tiltCyRatio - baseCyRatio) * p);
         const cy = Math.max(h * 0.45, Math.min(h - bottomGuard, rawCy));
         const refCyRatio = isLandscape ? 0.54 : 0.58;
