@@ -2703,7 +2703,7 @@
         ["ee_iviru_m2", "sleep", "Noorus Spa Hotel", "L. Koidula tn 19d, Narva-Jõesuu linn", "L. Koidula tn 19d, Narva-Jõesuu", 59.4572, 28.0372]
       ].map(([id, catId, name, addr, sub, lat, lon]) => ({ id, catId, name, addr, sub, lat, lon }));
 
-      const BASE_MAP_ORDER = ["graphic", "maaamet", "osm", "topo"];
+      const BASE_MAP_ORDER = ["graphic", "maaamet", "topo"];
 
       const BASE_MAPS = {
         graphic: {
@@ -2740,30 +2740,6 @@
               fallbackUrls: [
                 (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
                 (z, x, y) => `https://tile.memomaps.de/tilegen/${z}/${x}/${y}.png`
-              ]
-            }
-          ]
-        },
-        osm: {
-          id: "osm",
-          label: "MAP: OSM",
-          shortStatus: "Map: OpenStreetMap",
-          credit: "© OpenStreetMap contributors",
-          isVectorGraphic: false,
-          maxZoom: 19,
-          invertNight: true,
-          useVectorOverlay: false,
-          layers: [
-            {
-              id: "osm_standard",
-              maxZoom: 19,
-              url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
-              fallbackUrls: [
-                (z, x, y) => (z <= 18 ? `https://tile.memomaps.de/tilegen/${z}/${x}/${y}.png` : null),
-                (z, x, y) => {
-                  const sub = ["a", "b", "c"][(x + y) % 3];
-                  return `https://${sub}.tile-cyclosm.openstreetmap.fr/cyclosm/${z}/${x}/${y}.png`;
-                }
               ]
             }
           ]
@@ -4703,7 +4679,7 @@
         const keepRadius = Math.max(maxRadius * 1.15, 15000);
         const out = [];
         const addOne = (item, limitR) => {
-          if (!item || !isCoordInEstonia(item.lat, item.lon)) return;
+          if (!item || !Number.isFinite(item.lat) || !Number.isFinite(item.lon)) return;
           const d = distanceMeters(center, item);
           if (d > limitR) return;
           for (let i = 0; i < out.length; i++) {
@@ -4728,7 +4704,7 @@
         let n = Math.min(85, center.lat + dLat);
         let w = Math.max(-180, center.lon - dLon);
         let e = Math.min(180, center.lon + dLon);
-        if (estoniaOnly !== false) {
+        if (estoniaOnly === true) {
           s = Math.max(ESTONIA_BOUNDS.minLat, s);
           n = Math.min(ESTONIA_BOUNDS.maxLat, n);
           w = Math.max(ESTONIA_BOUNDS.minLon, w);
@@ -4899,7 +4875,7 @@
       async function fetchPoisFromPhoton(cat, center, reqRadius, onBatch) {
         const results = [];
         const queries = cat.photonQueries || [];
-        const bb = getSearchBbox(center, reqRadius, true);
+        const bb = getSearchBbox(center, reqRadius, false);
         if (!bb) return results;
         const tagParam = (cat.photonTags && cat.photonTags.length === 1)
           ? `&osm_tag=${encodeURIComponent(cat.photonTags[0])}`
@@ -4918,12 +4894,11 @@
               const coords = f.geometry && f.geometry.coordinates;
               if (!coords || coords.length < 2) continue;
               const c = toValidCoord(coords[1], coords[0]);
-              if (!c || !isCoordInEstonia(c.lat, c.lon)) continue;
+              if (!c) continue;
               const d = distanceMeters(center, c);
               if (d > reqRadius) continue;
 
               const p = f.properties || {};
-              if (p.countrycode && String(p.countrycode).toUpperCase() !== "EE") continue;
               const val = String(p.osm_value || "").toLowerCase();
               const key = String(p.osm_key || "").toLowerCase();
               const name = p.name || q;
@@ -4957,7 +4932,7 @@
       }
 
       async function queryOverpassPoiRing(cat, center, ringRadius, limitCount, shouldCancel) {
-        const bb = getSearchBbox(center, ringRadius, true);
+        const bb = getSearchBbox(center, ringRadius, false);
         if (!bb) return [];
         const parts = [];
         for (let i = 0; i < cat.overpass.length; i++) {
@@ -4979,12 +4954,11 @@
           const rawLat = elem.lat !== undefined ? elem.lat : (elem.center && elem.center.lat);
           const rawLon = elem.lon !== undefined ? elem.lon : (elem.center && elem.center.lon);
           const c = toValidCoord(rawLat, rawLon);
-          if (!c || !isCoordInEstonia(c.lat, c.lon)) continue;
+          if (!c) continue;
           const d = distanceMeters(center, c);
           if (d > ringRadius) continue;
 
           const tags = elem.tags || {};
-          if (tags["addr:country"] && String(tags["addr:country"]).toUpperCase() !== "EE") continue;
           const name = tags.name || tags.brand || tags.operator || cat.label;
           const ovStreet = tags["addr:street"]
             ? (tags["addr:housenumber"] ? `${tags["addr:street"]} ${tags["addr:housenumber"]}` : tags["addr:street"])
@@ -5020,13 +4994,13 @@
       async function fetchPoisFromNominatim(cat, center, reqRadius, shouldCancel, maxTerms) {
         const allTerms = cat.nominatimTerms || [];
         const terms = Number.isFinite(maxTerms) ? allTerms.slice(0, maxTerms) : allTerms;
-        const bb = getSearchBbox(center, reqRadius, true);
+        const bb = getSearchBbox(center, reqRadius, false);
         if (!bb) return [];
         const out = [];
         for (let t = 0; t < terms.length; t++) {
           if (typeof shouldCancel === "function" && shouldCancel()) break;
           try {
-            const url = `https://nominatim.openstreetmap.org/search?format=json&bounded=1&countrycodes=ee&viewbox=${bb.w},${bb.n},${bb.e},${bb.s}&limit=25&accept-language=et&q=${encodeURIComponent(terms[t])}`;
+            const url = `https://nominatim.openstreetmap.org/search?format=json&bounded=1&viewbox=${bb.w},${bb.n},${bb.e},${bb.s}&limit=25&accept-language=en,et&q=${encodeURIComponent(terms[t])}`;
             const res = await fetchWithTimeout(url, { method: "GET" }, 5000);
             if (!res.ok) continue;
             const arr = await res.json();
@@ -5034,7 +5008,7 @@
             for (let i = 0; i < arr.length; i++) {
               const it = arr[i];
               const c = toValidCoord(it.lat, it.lon);
-              if (!c || !isCoordInEstonia(c.lat, c.lon)) continue;
+              if (!c) continue;
               const d = distanceMeters(center, c);
               if (d > reqRadius) continue;
               const name = (it.name && it.name.trim()) || (it.display_name ? it.display_name.split(",")[0] : cat.label);
@@ -5065,22 +5039,7 @@
         }
 
         const reqRadius = getEffectivePoiRadiusM();
-
-        // Piirdume hetkel ainult Eesti piirkonnaga
-        const eeBbox = getSearchBbox(center, reqRadius, true);
-        if (!eeBbox) {
-          state.pois.reqSeq += 1;
-          state.pois.items = [];
-          state.pois.center = center;
-          state.pois.radiusM = reqRadius;
-          state.pois.fetching = false;
-          state.pois.sourceNote = "POI coverage is currently Estonia only";
-          updatePoiButtonLabel();
-          renderPoiModalContent();
-          state.needsRedraw = true;
-          if (force) showToast("POI coverage is currently limited to Estonia", 2800);
-          return;
-        }
+        const inEstonia = isCoordInEstonia(center.lat, center.lon);
 
         // Ära katkesta pooleliolevat POI-päringut iga 1 s GPS-i uuendusega!
         if (!force && state.pois.fetching) {
@@ -5104,7 +5063,7 @@
             state.pois.radiusM = cached.radiusM;
             state.pois.fetching = false;
             const cnt = countPoisInCircle();
-            state.pois.sourceNote = cnt > 0 ? `${cnt} found (Estonia · cached)` : "no results";
+            state.pois.sourceNote = cnt > 0 ? `${cnt} found (cached)` : "no results";
             updatePoiButtonLabel();
             renderPoiModalContent();
             state.needsRedraw = true;
@@ -5128,21 +5087,23 @@
         const isCancelled = () => mySeq !== state.pois.reqSeq;
         state.pois.fetching = true;
         state.pois.lastAttemptMs = Date.now();
-        state.pois.sourceNote = "searching (Estonia sources)...";
+        state.pois.sourceNote = "searching...";
 
-        // 0 ms kohene kuva Eesti võrdlusmeetodil kontrollitud baasnimistust (nt Võru linn)
-        const verifiedSeed = getVerifiedEstoniaPois(cat, center, reqRadius);
-        if (verifiedSeed.length > 0) {
-          state.pois.items = mergePoiItems(state.pois.items, verifiedSeed, center, reqRadius);
-          state.pois.center = center;
-          state.pois.radiusM = reqRadius;
-          state.pois.sourceNote = `${verifiedSeed.length} verified, checking open data...`;
-          state.needsRedraw = true;
+        // 0 ms kohene kuva Eesti võrdlusmeetodil kontrollitud baasnimistust (kui asutakse Eestis)
+        if (inEstonia) {
+          const verifiedSeed = getVerifiedEstoniaPois(cat, center, reqRadius);
+          if (verifiedSeed.length > 0) {
+            state.pois.items = mergePoiItems(state.pois.items, verifiedSeed, center, reqRadius);
+            state.pois.center = center;
+            state.pois.radiusM = reqRadius;
+            state.pois.sourceNote = `${verifiedSeed.length} verified, checking open data...`;
+            state.needsRedraw = true;
+          }
         }
 
         updatePoiButtonLabel();
         renderPoiModalContent();
-        addLog(`POI search (EE): ${cat.label} (${formatDistance(reqRadius)})`);
+        addLog(`POI search: ${cat.label} (${formatDistance(reqRadius)})`);
 
         const applyBatch = (incoming, noteLabel) => {
           if (isCancelled() || !incoming || incoming.length === 0) return;
@@ -5155,12 +5116,12 @@
           state.needsRedraw = true;
         };
 
-        // 1. Photon (kiire OSM otsing, Eesti filter)
+        // 1. Photon (kiire globaalne OSM otsing)
         const photonPromise = fetchPoisFromPhoton(cat, center, reqRadius, (batch) => {
-          applyBatch(batch, "merging sources (Photon + OSM + In-ADS)...");
+          applyBatch(batch, inEstonia ? "merging sources (Photon + OSM + In-ADS)..." : "merging sources (Photon + OSM)...");
         });
 
-        // 2. Overpass OSM (node + way + relation, Eesti filter)
+        // 2. Overpass OSM (node + way + relation, globaalne)
         const overpassPromise = fetchPoisFromOverpass(cat, center, reqRadius, isCancelled).then((ovItems) => {
           if (isCancelled()) return;
           if (ovItems && ovItems.length > 0) {
@@ -5169,7 +5130,7 @@
           }
         });
 
-        // 3. Nominatim (paralleelne täiendus, countrycodes=ee, 3 põhimärksõna)
+        // 3. Nominatim (globaalne paralleelne täiendus, 3 põhimärksõna)
         const nominatimPromise = fetchPoisFromNominatim(cat, center, reqRadius, isCancelled, 3).then((nmItems) => {
           if (isCancelled()) return;
           if (nmItems && nmItems.length > 0) {
@@ -5178,10 +5139,12 @@
           }
         });
 
-        // 4. Maa- ja Ruumiamet In-ADS ametliku hoonepunkti täpsustus kontrollitud punktidele
-        const inAdsPromise = refineVerifiedPoisWithInAds(cat, center, reqRadius, (refinedItems) => {
-          applyBatch(refinedItems, null);
-        }, isCancelled);
+        // 4. Maa- ja Ruumiamet In-ADS ametliku hoonepunkti täpsustus (ainult Eestis)
+        const inAdsPromise = inEstonia
+          ? refineVerifiedPoisWithInAds(cat, center, reqRadius, (refinedItems) => {
+              applyBatch(refinedItems, null);
+            }, isCancelled)
+          : Promise.resolve();
 
         await Promise.all([photonPromise, overpassPromise, nominatimPromise, inAdsPromise]);
         if (isCancelled()) return;
@@ -5909,7 +5872,7 @@
       }
 
       function applyBaseMapMode(modeId, saveToStorage) {
-        const normalizedId = modeId === "hybrid" ? "osm" : modeId;
+        const normalizedId = (modeId === "hybrid" || modeId === "osm") ? "graphic" : modeId;
         const validId = BASE_MAPS[normalizedId] ? normalizedId : "graphic";
         const cfg = BASE_MAPS[validId];
         state.baseMapMode = validId;
@@ -16050,7 +16013,7 @@
       let savedGroupActive = false;
       try {
         const stored = localStorage.getItem("motonav_basemap_v2");
-        if (stored === "hybrid") savedBaseMap = "osm";
+        if (stored === "hybrid" || stored === "osm") savedBaseMap = "graphic";
         else if (stored && BASE_MAPS[stored]) savedBaseMap = stored;
         savedView3d = localStorage.getItem("motonav_view3d") === "1";
         const storedProf = localStorage.getItem("motonav_route_profile");
