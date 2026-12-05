@@ -1983,6 +1983,7 @@
             <span>Moderate</span>
             <span>Heavy</span>
           </div>
+          <div style="font-size:8px;color:var(--muted);text-align:right;margin-top:2px;letter-spacing:0.2px;">Radar: LibreWXR (CC BY 4.0)</div>
         </div>
 
         <div id="poiToast" class="poi-toast"></div>
@@ -2271,6 +2272,9 @@
         <button id="reloadRoadsBtn" type="button">RELOAD ROADS</button>
         <button id="compassPermBtn" type="button">COMPASS</button>
         <button id="closeDiagBtn" type="button">CLOSE</button>
+      </div>
+      <div style="margin-top:10px;text-align:center;font-size:11px;">
+        <a href="/privacy.html" target="_blank" rel="noopener" style="color:var(--muted);text-decoration:underline;">Privacy Policy &amp; Open Data Licenses</a>
       </div>
     </div>
   </div>
@@ -2792,14 +2796,14 @@
               maxZoom: 18,
               url: (z, x, y) => {
                 if (z < 9 || !isTileInEstonia(z, x, y)) {
-                  return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+                  return `https://tile.memomaps.de/tilegen/${z}/${x}/${y}.png`;
                 }
                 const tmsY = (Math.pow(2, z) - 1) - y;
                 return `https://tiles.maaamet.ee/tm/tms/1.0.0/kaart@GMC/${z}/${x}/${tmsY}.png`;
               },
               fallbackUrls: [
-                (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
-                (z, x, y) => `https://tile.memomaps.de/tilegen/${z}/${x}/${y}.png`
+                (z, x, y) => `https://tile.memomaps.de/tilegen/${z}/${x}/${y}.png`,
+                (z, x, y) => `https://tile.openmaps.fr/opentopomap/${z}/${x}/${y}.png`
               ]
             }
           ]
@@ -2827,8 +2831,7 @@
                   if (z > 17) return null;
                   const sub = ["a", "b", "c"][(x + y) % 3];
                   return `https://${sub}.tile.opentopomap.org/${z}/${x}/${y}.png`;
-                },
-                (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
+                }
               ]
             }
           ]
@@ -5333,42 +5336,18 @@
           }
         });
 
-        // 3. Nominatim (globaalne paralleelne täiendus, 3 põhimärksõna)
-        const nominatimPromise = fetchPoisFromNominatim(cat, center, reqRadius, isCancelled, 3).then((nmItems) => {
-          if (isCancelled()) return;
-          if (nmItems && nmItems.length > 0) {
-            applyBatch(nmItems, null);
-            addLog(`Nominatim POI: +${nmItems.length} (${cat.label})`);
-          }
-        });
-
-        // 4. Maa- ja Ruumiamet In-ADS ametliku hoonepunkti täpsustus (ainult Eestis)
+        // 3. Maa- ja Ruumiamet In-ADS ametliku hoonepunkti täpsustus (ainult Eestis)
         const inAdsPromise = inEstonia
           ? refineVerifiedPoisWithInAds(cat, center, reqRadius, (refinedItems) => {
               applyBatch(refinedItems, null);
             }, isCancelled)
           : Promise.resolve();
 
-        await Promise.all([photonPromise, overpassPromise, nominatimPromise, inAdsPromise]);
+        await Promise.all([photonPromise, overpassPromise, inAdsPromise]);
         if (isCancelled()) {
           meta.fetching = false;
           syncPoiFetchingFlag();
           return;
-        }
-
-        // Kui tulemusi veel vähe, küsi Nominatimist ka ülejäänud märksõnad
-        const activeNmTerms = (inEstonia ? cat.nominatimTerms : (cat.globalNominatimTerms || cat.nominatimTerms)) || [];
-        if ((state.pois.itemsByCat[cat.id] || []).length < 3 && activeNmTerms.length > 3) {
-          const extraNm = await fetchPoisFromNominatim(cat, center, reqRadius, isCancelled);
-          if (isCancelled()) {
-            meta.fetching = false;
-            syncPoiFetchingFlag();
-            return;
-          }
-          if (extraNm.length > 0) {
-            state.pois.itemsByCat[cat.id] = mergePoiItems(state.pois.itemsByCat[cat.id] || [], extraNm, center, reqRadius);
-            addLog(`Nominatim POI (extended): +${extraNm.length} (${cat.label})`);
-          }
         }
 
         meta.center = center;
@@ -6413,8 +6392,7 @@
       const PRECIP_CORRIDOR_M = 500000;
       const PRECIP_META_TTL_MS = 5 * 60 * 1000;
       const PRECIP_PROVIDERS = [
-        { id: "librewxr", name: "LibreWXR", url: "https://api.librewxr.net/public/weather-maps.json", maxZoom: 10 },
-        { id: "rainviewer", name: "RainViewer", url: "https://api.rainviewer.com/public/weather-maps.json", maxZoom: 7 }
+        { id: "librewxr", name: "LibreWXR", url: "https://api.librewxr.net/public/weather-maps.json", maxZoom: 10 }
       ];
       const precipTileCache = new Map();
       const MAX_PRECIP_TILES = 160;

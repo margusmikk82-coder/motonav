@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MotoNav — Privacy Policy &amp; Open Data Licenses</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #0b0e14;
+      --card: #141923;
+      --border: #263042;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #ffaa00;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #d97706;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 24px;
+    }
+    h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.3px; }
+    .updated { margin: 0 0 22px; font-size: 13px; color: var(--muted); }
+    h2 { margin: 24px 0 8px; font-size: 17px; color: var(--accent); }
+    p, li { font-size: 14px; margin: 0 0 10px; }
+    ul { padding-left: 20px; margin: 0 0 12px; }
+    a { color: var(--accent); }
+    .back-link {
+      display: inline-block;
+      margin-top: 18px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>MotoNav Privacy Policy</h1>
+    <p class="updated">Effective date: December 2026</p>
+
+    <p>
+      MotoNav is a motorcycle navigation application designed to work without user accounts,
+      advertising SDKs, or behavioral tracking. This policy explains what data the app accesses
+      and how it is processed.
+    </p>
+
+    <h2>1. Location Data (GPS &amp; Compass)</h2>
+    <p>
+      MotoNav requests access to your device's precise location (GPS / network location) and
+      orientation sensor strictly while you use the app in order to:
+    </p>
+    <ul>
+      <li>Show your live position, heading, and speed on the map;</li>
+      <li>Calculate routes, turn-by-turn voice prompts, lane guidance, sharp curve alerts, railway crossing alerts, and overspeed warnings;</li>
+      <li>Search nearby places and Points of Interest (POIs) around your location;</li>
+      <li>Record optional GPX ride tracks saved locally on your device.</li>
+    </ul>
+    <p>
+      MotoNav does <strong>not</strong> collect, store, or sell your location history on any developer-owned server.
+    </p>
+
+    <h2>2. Optional Group Ride Sharing</h2>
+    <p>
+      If you explicitly join or create a Group Ride room, your live coordinates, speed, heading,
+      and chosen display nickname are encrypted client-side on your device (AES-GCM with a key
+      derived from the shared room code) and transmitted over WebSocket (MQTT) so only other
+      riders with the same room code can decrypt and display your position. Leaving the room
+      stops transmission immediately.
+    </p>
+
+    <h2>3. Local Storage on Your Device</h2>
+    <p>
+      Preferences (map style, voice toggle, warning settings, active offline route, cached map
+      tiles, and recorded GPX tracks) are stored locally in your browser/app storage
+      (<code>localStorage</code> and <code>Cache Storage</code>). You can delete all locally stored
+      data at any time by clearing the app's storage in your device settings.
+    </p>
+
+    <h2>4. Third-Party Map, Routing &amp; Weather Services</h2>
+    <p>
+      To render maps, calculate routes, look up addresses/POIs, and display rain radar, MotoNav
+      sends your query coordinates or map tile requests directly from your device to open
+      third-party services. Those providers receive standard network request metadata (such as
+      IP address and requested coordinates):
+    </p>
+    <ul>
+      <li><strong>OpenFreeMap / OpenStreetMap</strong> — Vector map tiles (© OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors, ODbL).</li>
+      <li><strong>Estonian Land and Spatial Development Board (Maa- ja Ruumiamet)</strong> — Estonia ETAK map tiles and In-ADS address geocoding (CC BY 4.0).</li>
+      <li><strong>OpenMaps.fr / OpenTopoMap / CyclOSM / MemoMaps</strong> — Topographic and fallback raster map tiles (CC-BY-SA / ODbL).</li>
+      <li><strong>Valhalla &amp; OSRM</strong> — Route calculation and route speed-limit attributes based on OpenStreetMap data.</li>
+      <li><strong>Photon, Overpass &amp; Nominatim</strong> — Address search, reverse geocoding, and POI lookup based on OpenStreetMap data.</li>
+      <li><strong>LibreWXR</strong> — Live precipitation radar tiles (CC BY 4.0).</li>
+      <li><strong>Public MQTT WSS Brokers (EMQX / HiveMQ)</strong> — Relay for optional end-to-end encrypted Group Ride messages only when Group Ride is turned on.</li>
+    </ul>
+
+    <h2>5. Analytics, Ads &amp; Children's Privacy</h2>
+    <p>
+      MotoNav contains no third-party advertising networks, no analytics trackers, and no user
+      profiling. The app is a general-audience motorcycle navigation utility and is not directed
+      at children under 13.
+    </p>
+
+    <h2>6. Changes &amp; Contact</h2>
+    <p>
+      Updates to this policy will be published on this page with an updated effective date.
+      For privacy questions or requests, please open an issue or contact the maintainer via the
+      MotoNav project repository on GitHub.
+    </p>
+
+    <a class="back-link" href="/index.html">&larr; Back to MotoNav</a>
+  </main>
+</body>
+</html>
