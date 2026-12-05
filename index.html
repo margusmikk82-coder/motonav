@@ -722,6 +722,23 @@
       font-size: 22px;
     }
     .fab.recenter.show { display: block; }
+    .fab.view3d-fab {
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.25px;
+      padding: 0 2px;
+    }
+    .fab.view3d-fab.active {
+      border-color: var(--ok);
+      color: var(--ok);
+      background: rgba(0, 230, 118, 0.14);
+      box-shadow: 0 0 0 1px rgba(0, 230, 118, 0.30);
+    }
+    body.day .fab.view3d-fab.active {
+      border-color: var(--ok);
+      color: var(--ok);
+      background: rgba(0, 138, 62, 0.12);
+    }
     .fab.precip-fab {
       font-size: 11px;
       font-weight: 800;
@@ -843,7 +860,7 @@
       position: absolute;
       right: 8px;
       top: 42px;
-      bottom: 170px;
+      bottom: 224px;
       width: 50px;
       display: none;
       flex-direction: column;
@@ -953,9 +970,9 @@
 
     .mode-btn {
       flex: 1; min-width: 0;
-      min-height: 30px; padding: 0 5px; border-radius: 9px;
+      min-height: 54px; padding: 0 6px; border-radius: 11px;
       border: 2px solid var(--accent); background: var(--surface-2);
-      color: var(--text); font-size: clamp(11px, 3vw, 15px); font-weight: 900; cursor: pointer;
+      color: var(--text); font-size: clamp(12px, 3.4vw, 17px); font-weight: 900; cursor: pointer;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .mode-btn.view3d-btn {
@@ -1756,6 +1773,7 @@
       body.landscape-panel-hidden.show-mgrs-bar .mgrs-bar { bottom: 54px; }
       body.landscape-panel-hidden .poi-toast { bottom: 56px; }
       .fab { width: 42px; min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
+      .fab.view3d-fab { font-size: 12.5px; }
       .fab.precip-fab { font-size: 10px; }
       .precip-legend { top: 44px; width: 142px; padding: 4px 6px; }
       body.landscape-panel-hidden .precip-legend { top: 52px; right: 6px; left: auto; width: 142px; padding: 4px 6px; }
@@ -1813,7 +1831,7 @@
       .route-progress-wrap {
         right: 6px;
         top: 44px;
-        bottom: 136px;
+        bottom: 180px;
         width: 42px;
         padding: 5px 3px;
         gap: 4px;
@@ -2031,6 +2049,7 @@
 
         <div class="canvas-controls-right">
           <button id="recenterBtn" class="fab recenter" type="button" title="Recenter to my location">◎</button>
+          <button id="view3dBtn" class="fab view3d-fab" type="button" title="Toggle 2D / 3D view">2D</button>
           <button id="precipBtn" class="fab precip-fab" type="button" aria-pressed="false" title="Precipitation radar layer (500 km around route)">RAIN</button>
           <button id="zoomInBtn" class="fab" type="button">+</button>
           <button id="zoomOutBtn" class="fab" type="button">−</button>
@@ -2044,7 +2063,6 @@
       <div class="stat stat-rem"><span id="remDistVal" class="stat-val">--</span><span class="stat-lbl">Left</span></div>
       <div class="mode-btn-group">
         <button id="modeBtn" class="mode-btn" type="button">ROUTE</button>
-        <button id="view3dBtn" class="mode-btn view3d-btn" type="button" title="Toggle 2D / 3D view">2D</button>
       </div>
     </div>
   </div>
