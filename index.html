@@ -543,7 +543,7 @@
             <li>Open <span class="m-key">MENU → GPX · REC · OFFLINE</span>:</li>
             <li><strong>Import .GPX:</strong> load a trail (or drag-and-drop a <code>.gpx</code> file onto the map), inspect elevation gain/loss, tap <span class="m-key">FOLLOW GPX (OFFLINE)</span> to navigate directly along the exact GPX track with offline turn-by-turn alerts (replaces any previous route), <span class="m-key">ROUTE TO START</span>, or <span class="m-key">CONVERT TO ROUTE</span> (road-snapped online, auto-falls back to offline GPX without internet).</li>
             <li><strong>Trip Recorder:</strong> tap <span class="m-key">START REC</span> / <span class="m-key">STOP REC</span> / <span class="m-key">RESUME REC</span> to track distance, duration, and speed, then <span class="m-key">EXPORT .GPX</span>. Pauses automatically create separate track segments.</li>
-            <li><strong>Offline Maps &amp; Smart Cache:</strong> save the Graphic vector map corridor along your active route/GPX or around your current area (10 km) into device storage for riding without mobile coverage. Recent POI, address, and speed-limit lookups are also cached automatically on your device (clearing offline cache resets both).</li>
+            <li><strong>Offline Maps, Compass Bearing &amp; Smart Cache:</strong> save the Graphic vector map corridor along your active route/GPX or around your current area (<span class="m-key">SAVE AREA</span>) for riding without mobile coverage. Selecting any destination offline automatically activates a live <strong>yellow compass arrow</strong> on the compass ring (plus a subtle dashed sightline and live distance/bearing readout) that rotates dynamically as you move. Recent POI, address, and speed-limit lookups are also cached on-device (clearing offline cache resets both).</li>
           </ul>
         </details>
 
@@ -7485,6 +7485,24 @@
         const end = { lat: state.destination.lat, lon: state.destination.lon };
         const points = [start, ...activeWps, end];
 
+        // Offline kiirtee: ära oota 9 s serveri timeout'i — lülitu kohe kollasele kompassinool-orienteerumisele
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          if (!isAutoReroute && state.destination.fromGpx && state.gpxTrack) {
+            activateOfflineGpxRoute(state.gpxTrack, true);
+            return;
+          }
+          if (!isAutoReroute && !state.route) {
+            state.routingInFlight = false;
+            const dOff = distanceMeters(start, end);
+            const bOff = Math.round(bearingDegrees(start, end)) % 360;
+            updateNavigation();
+            state.needsRedraw = true;
+            addLog(`Offline compass bearing -> ${state.destination.name} (${bOff}°, ${formatDistance(dOff)})`);
+            showToast(`Offline compass: ${bOff}° · ${formatDistance(dOff)}`, 2800);
+          }
+          return;
+        }
+
         let startHeading = null;
         const speedKmh = state.gps.smoothSpeedKmh || 0;
         if (preferHeading || speedKmh >= 10) {
@@ -7619,10 +7637,15 @@
             return;
           }
           if (!isAutoReroute || !state.route) {
-            el.turnDist.textContent = "!";
-            el.turnDesc.textContent = "Could not calculate route";
-            el.turnStreet.textContent = "Try again or switch to COMPASS mode";
-            renderLaneGuidance(null);
+            if (state.destination && hasValidGps()) {
+              updateNavigation();
+              showToast("No network — switched to compass bearing", 2600);
+            } else {
+              el.turnDist.textContent = "!";
+              el.turnDesc.textContent = "Could not calculate route";
+              el.turnStreet.textContent = "Try again or switch to COMPASS mode";
+              renderLaneGuidance(null);
+            }
           } else {
             el.turnDesc.textContent = "Off route";
             el.turnStreet.textContent = "Reroute failed — tap Recalculate";
@@ -7842,48 +7865,59 @@
           }
         }
 
-        if (state.mode === "compass" && !state.route) {
-          state.distToNextTurnM = null;
-          state.lastRemSec = null;
-          hideCurveWarnBanner();
-          updateRouteProgressBar(0, 0);
-          el.offrouteBanner.classList.remove("show");
-          if (!state.destination) {
-            el.turnDist.textContent = "--";
-            el.turnDesc.textContent = "Compass mode";
-            el.turnStreet.textContent = "Enter a destination in ROUTE mode";
-            el.remDistVal.textContent = "--";
-            el.etaVal.textContent = "--";
-            updateClockUI();
-            renderManeuverIcon("compass");
-            renderLaneGuidance(null);
-            checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
-            return;
-          }
-          const d = distanceMeters(pos, state.destination);
-          const brg = bearingDegrees(pos, state.destination);
-          el.turnDist.textContent = formatDistance(d);
-          el.turnDist.className = "turn-dist" + (d < 150 ? " soon" : "");
-          el.turnDesc.textContent = `Direct bearing ${Math.round(brg) % 360}°`;
-          el.turnStreet.textContent = state.destination.isMgrs
-            ? `MGRS ${state.destination.name}`
-            : state.destination.name;
-          el.remDistVal.textContent = formatDistance(d);
-          el.etaVal.textContent = "DIRECT";
-          updateClockUI();
-          renderManeuverIcon("compass");
-          renderLaneGuidance(null);
-          checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
-          return;
-        }
-
         if (!state.route) {
           state.distToNextTurnM = null;
           state.lastRemSec = null;
           hideCurveWarnBanner();
           updateRouteProgressBar(0, 0);
+          el.offrouteBanner.classList.remove("show");
+
+          if (!state.destination) {
+            if (state.mode === "compass") {
+              el.turnDist.textContent = "--";
+              el.turnDesc.textContent = "Compass mode";
+              el.turnStreet.textContent = "Enter a destination in ROUTE mode";
+              el.remDistVal.textContent = "--";
+              el.etaVal.textContent = "--";
+              renderManeuverIcon("compass");
+            } else {
+              renderManeuverIcon("straight");
+            }
+            updateClockUI();
+            renderLaneGuidance(null);
+            checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
+            return;
+          }
+
+          if (state.routingInFlight && state.mode !== "compass") {
+            updateClockUI();
+            renderLaneGuidance(null);
+            checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
+            return;
+          }
+
+          const d = distanceMeters(pos, state.destination);
+          const brg = Math.round(bearingDegrees(pos, state.destination)) % 360;
+          const isDirectArrived = d < 40;
+          if (isDirectArrived) {
+            el.turnDist.textContent = "ARRIVED";
+            el.turnDist.className = "turn-dist soon";
+            el.turnDesc.textContent = "You have arrived";
+            renderManeuverIcon("arrive");
+          } else {
+            el.turnDist.textContent = formatDistance(d);
+            el.turnDist.className = "turn-dist" + (d < 150 ? " soon" : "");
+            el.turnDesc.textContent = state.mode === "compass"
+              ? `Direct bearing ${brg}°`
+              : `Offline bearing ${brg}°`;
+            renderManeuverIcon("compass");
+          }
+          el.turnStreet.textContent = state.destination.isMgrs
+            ? `MGRS ${state.destination.name}`
+            : state.destination.name;
+          el.remDistVal.textContent = formatDistance(d);
+          el.etaVal.textContent = state.mode === "compass" ? "DIRECT" : "COMPASS";
           updateClockUI();
-          renderManeuverIcon("straight");
           renderLaneGuidance(null);
           checkRailwayCrossingAlert(pos, null, getEffectiveSpeedMps());
           return;
@@ -8920,6 +8954,61 @@
           ctx.stroke();
           ctx.restore();
         }
+      }
+
+      function drawOfflineCompassBearing(ctx, cam, radiusPx, relRad, pal, curGps, dest, toRotXY) {
+        const yellowFill = state.dayMode ? "#facc15" : "#ffd600";
+        const yellowOutline = state.dayMode ? "#1f2937" : "#000000";
+        const sightCol = state.dayMode ? "rgba(217, 119, 6, 0.62)" : "rgba(255, 214, 0, 0.56)";
+
+        // 1) Õrn kollane punktiir-sihijoon sõitjast sihtkoha suunas (2D ja 3D)
+        if (curGps && dest && typeof toRotXY === "function") {
+          const rStart = toRotXY(curGps);
+          const rEnd = toRotXY(dest);
+          const dx = rEnd.rx - rStart.rx;
+          const dy = rEnd.ry - rStart.ry;
+          const distPx = Math.hypot(dx, dy);
+          if (distPx > 30) {
+            const startFrac = Math.min(0.4, 26 / distPx);
+            const maxSpan = state.followGps ? Math.max(30, radiusPx - 28) : distPx;
+            const endFrac = Math.min(1, maxSpan / distPx);
+            if (endFrac > startFrac) {
+              const p0 = { rx: rStart.rx + dx * startFrac, ry: rStart.ry + dy * startFrac };
+              const p1 = { rx: rStart.rx + dx * endFrac, ry: rStart.ry + dy * endFrac };
+              drawRoutePolyline(ctx, [p0, p1], sightCol, 2.8, [7, 7], cam, 2.2, 4.0);
+            }
+          }
+        }
+
+        // 2) Selge kollane suunanool kompassiringil ümber asukoha (pöördub reaalajas)
+        const ptrR = Math.max(30, radiusPx - 14);
+        const rx = Math.sin(relRad) * ptrR;
+        const ry = -Math.cos(relRad) * ptrR;
+        const pBase = cam.projectRot(rx, Math.min(cam.maxRy, ry));
+        const pTip = cam.projectRot(
+          Math.sin(relRad) * (ptrR + 16),
+          Math.min(cam.maxRy, -Math.cos(relRad) * (ptrR + 16))
+        );
+        const dxP = pTip.sx - pBase.sx;
+        const dyP = pTip.sy - pBase.sy;
+        const ang = Math.hypot(dxP, dyP) >= 1 ? (Math.atan2(dyP, dxP) + Math.PI / 2) : relRad;
+
+        ctx.save();
+        ctx.translate(pBase.sx, pBase.sy);
+        ctx.rotate(ang);
+        ctx.fillStyle = yellowFill;
+        ctx.strokeStyle = yellowOutline;
+        ctx.lineWidth = 2.6;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.lineTo(9.5, 8);
+        ctx.lineTo(0, 3.5);
+        ctx.lineTo(-9.5, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
 
       function drawLongPressRing(ctx, pal) {
@@ -10972,12 +11061,16 @@
 
         drawCompassRing(ctx, cam, radiusPx, hdgRad, pal, 15);
 
-        // G2) KOMPASSIVAATE KOMPAKTNE SUUNANOOL (OLULISELT VÄIKSEM — EI KATA TEEKONDA)
-        if (isMinimalCompass && hasValidGps() && state.destination) {
+        // G2) SIHTKOHA SUUNANOOL KOMPASSIRINGIL (OFFLINE / MARSRUUDITA: SELGE KOLLANE NOOL + SIHIJOON MÕLEMAS VAATES)
+        if (hasValidGps() && state.destination) {
           const curGps = state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon };
           const brg = bearingDegrees(curGps, state.destination);
           const hasMainRoute = Boolean(state.route && state.route.coords.length > 1);
-          drawCompactCompassPointer(ctx, cam, radiusPx, toRad(brg - hdgDeg), pal, hasMainRoute);
+          if (!hasMainRoute) {
+            drawOfflineCompassBearing(ctx, cam, radiusPx, toRad(brg - hdgDeg), pal, curGps, state.destination, toRotXY);
+          } else if (isMinimalCompass) {
+            drawCompactCompassPointer(ctx, cam, radiusPx, toRad(brg - hdgDeg), pal, true);
+          }
         }
 
         // H) AKTIIVSED HUVIPUNKTID KAARDIL (NII TEEKONNA KUI KOMPASSIVAATES)
