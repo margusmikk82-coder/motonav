@@ -12,2080 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <title>MotoNav MGRS</title>
-  <style>
-    :root {
-      --bg: #000000;
-      --surface: #121212;
-      --surface-2: #1f1f1f;
-      --text: #ffffff;
-      --muted: #a0a0a0;
-      --border: #333333;
-      --accent: #ffaa00;
-      --ok: #00e676;
-      --warn: #ffb300;
-      --err: #ff3d57;
-      --lane-active-bg: rgba(0, 230, 118, 0.14);
-      --lane-active-border: rgba(0, 230, 118, 0.55);
-      --lane-divider: rgba(255, 255, 255, 0.18);
-      --lane-dim: rgba(255, 255, 255, 0.24);
-    }
-
-    body.day {
-      --bg: #ffffff;
-      --surface: #f2f2f2;
-      --surface-2: #e2e2e2;
-      --text: #000000;
-      --muted: #4a4a4a;
-      --border: #bdbdbd;
-      --accent: #d96b00;
-      --ok: #008a3e;
-      --warn: #b36b00;
-      --err: #c62828;
-      --lane-active-bg: rgba(0, 138, 62, 0.13);
-      --lane-active-border: rgba(0, 138, 62, 0.55);
-      --lane-divider: rgba(0, 0, 0, 0.18);
-      --lane-dim: rgba(0, 0, 0, 0.22);
-    }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      overflow: hidden;
-      overscroll-behavior: none;
-    }
-
-    button { user-select: none; touch-action: manipulation; }
-    button:active { transform: scale(0.96); opacity: 0.78; }
-
-    .err-bar {
-      display: none; background: #c62828; color: #ffffff;
-      padding: 8px 10px; font-size: 13px; font-weight: 700; word-break: break-word;
-    }
-    .err-bar.show { display: block; }
-
-    .app {
-      display: flex; flex-direction: column;
-      height: 100vh; height: 100dvh;
-      max-width: 680px; margin: 0 auto;
-    }
-
-    .topbar {
-      display: flex; align-items: center; gap: 5px; padding: 6px 8px;
-      background: var(--surface); border-bottom: 2px solid var(--border); flex-shrink: 0;
-    }
-
-    .gps-pill {
-      display: flex; align-items: center; gap: 6px; min-height: 42px; min-width: 0; padding: 0 8px;
-      border-radius: 10px; border: 2px solid var(--border);
-      background: var(--surface-2); color: var(--text);
-      font-weight: 700; font-size: 12px; cursor: pointer; flex: 1; text-align: left;
-      overflow: hidden;
-    }
-    .gps-pill span:last-child {
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--err); flex-shrink: 0; }
-    .dot.ok { background: var(--ok); }
-    .dot.warn { background: var(--warn); }
-
-    .icon-btn {
-      min-width: 40px; min-height: 42px; padding: 0 7px;
-      border-radius: 10px; border: 2px solid var(--border);
-      background: var(--surface-2); color: var(--text);
-      font-weight: 800; font-size: 12px; cursor: pointer; flex-shrink: 0;
-    }
-    .icon-btn.active { border-color: var(--ok); color: var(--ok); }
-    .icon-btn.accent-active,
-    .icon-btn.accent { border-color: var(--accent); color: var(--accent); }
-
-    .search-wrap {
-      position: relative; padding: 8px;
-      background: var(--surface); border-bottom: 2px solid var(--border); flex-shrink: 0;
-    }
-    .search-wrap.collapsed { display: none; }
-
-    .search-row { display: flex; gap: 6px; align-items: stretch; }
-
-    .search-input {
-      flex: 1; min-width: 0; min-height: 42px; padding: 0 10px;
-      border-radius: 10px; border: 2px solid var(--border);
-      background: var(--bg); color: var(--text);
-      font-size: 15px; font-weight: 600; outline: none;
-    }
-    .search-input:focus { border-color: var(--accent); }
-
-    .btn-primary {
-      min-height: 42px; min-width: 62px; padding: 0 14px;
-      border-radius: 10px; border: none; background: var(--accent);
-      color: #000000; font-size: 14px; font-weight: 900; cursor: pointer; flex-shrink: 0;
-    }
-    .btn-primary:disabled { opacity: 0.4; }
-
-    .results {
-      position: absolute; left: 8px; right: 8px; top: 56px;
-      background: var(--surface); border: 2px solid var(--accent);
-      border-radius: 10px; z-index: 40; max-height: 52vh; overflow-y: auto; display: none;
-    }
-    .results.open { display: block; }
-
-    .result-item {
-      width: 100%; padding: 12px; text-align: left;
-      background: transparent; color: var(--text); border: none;
-      border-bottom: 1px solid var(--border); font-size: 15px; cursor: pointer;
-    }
-    .result-item:last-child { border-bottom: none; }
-    .result-item small {
-      display: block; color: var(--muted); margin-top: 3px; font-size: 12px;
-      line-height: 1.3; font-family: inherit;
-    }
-
-    .wp-btn {
-      width: 94px; min-width: 94px; padding: 0 6px; font-size: 12px;
-      white-space: nowrap; text-align: center;
-    }
-    .wp-btn.has-wp {
-      border-color: var(--accent); color: var(--accent);
-    }
-    .search-wrap .clear-btn {
-      min-width: 36px; width: 36px; padding: 0;
-    }
-
-    .coord-row {
-      display: flex; gap: 6px; margin-top: 6px; align-items: stretch;
-    }
-    .coord-row.collapsed { display: none; }
-    .coord-input {
-      flex: 1; min-width: 0; min-height: 42px; padding: 0 10px;
-      border-radius: 10px; border: 2px solid var(--border);
-      background: var(--bg); color: var(--text);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 13px; font-weight: 700; outline: none;
-    }
-    .coord-input:focus { border-color: var(--accent); }
-    .coord-input::placeholder { color: var(--muted); font-weight: 500; opacity: 0.78; }
-    .coord-select {
-      width: 94px; min-width: 94px; min-height: 42px; padding: 0 6px;
-      border-radius: 10px; border: 2px solid var(--border);
-      background: var(--surface-2); color: var(--text);
-      font-size: 12px; font-weight: 800; outline: none; cursor: pointer;
-      flex-shrink: 0;
-    }
-    .coord-select:focus { border-color: var(--accent); }
-    .coord-go-btn {
-      min-height: 42px; width: 62px; min-width: 62px; padding: 0 10px; font-size: 14px;
-    }
-    .search-wrap .search-row .btn-primary {
-      width: 62px; min-width: 62px; padding: 0 10px;
-    }
-
-    .route-profile-row {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
-      margin-top: 6px;
-    }
-    .profile-btn {
-      min-height: 32px; padding: 0 6px; border-radius: 8px;
-      border: 2px solid var(--border); background: var(--bg);
-      color: var(--muted); font-size: 12px; font-weight: 800; cursor: pointer;
-      letter-spacing: 0.3px; white-space: nowrap;
-    }
-    .profile-btn.active {
-      border-color: var(--ok); color: var(--ok); background: rgba(0, 230, 118, 0.12);
-    }
-    .profile-btn.active[data-profile="curvy"] {
-      border-color: var(--accent); color: var(--accent); background: rgba(255, 170, 0, 0.14);
-    }
-    .profile-btn.active[data-profile="gravel"] {
-      border-color: #d4a359; color: #f0c27b; background: rgba(212, 163, 89, 0.16);
-    }
-    body.day .profile-btn.active[data-profile="gravel"] {
-      border-color: #9c6615; color: #7a4d08; background: rgba(156, 102, 21, 0.14);
-    }
-
-    .wp-pick-banner {
-      position: absolute; left: 50%; top: 44px; transform: translateX(-50%);
-      display: none; align-items: center; gap: 8px; padding: 6px 10px;
-      background: rgba(18, 18, 18, 0.96); border: 2px solid var(--accent);
-      border-radius: 10px; color: #ffffff; font-size: 12px; font-weight: 800;
-      z-index: 16; max-width: 94%;
-    }
-    .wp-pick-banner.show { display: flex; }
-    body.day .wp-pick-banner { background: rgba(255, 255, 255, 0.96); color: #000000; }
-    .wp-pick-banner button {
-      min-height: 28px; padding: 0 8px; border-radius: 7px;
-      border: 1px solid var(--accent); background: var(--accent); color: #000000;
-      font-size: 11px; font-weight: 900; cursor: pointer;
-    }
-
-    .wp-search-box { position: relative; margin-bottom: 10px; }
-    .wp-results {
-      background: var(--bg); border: 2px solid var(--accent); border-radius: 10px;
-      max-height: 180px; overflow-y: auto; margin-top: 6px; display: none;
-    }
-    .wp-results.open { display: block; }
-    .wp-list {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-      max-height: 220px; overflow-y: auto; margin-bottom: 10px;
-    }
-    .wp-item {
-      display: flex; align-items: center; gap: 8px; padding: 9px 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    .wp-item:last-child { border-bottom: none; }
-    .wp-num {
-      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
-      background: var(--accent); color: #000000; font-size: 12px; font-weight: 900;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .wp-item.passed .wp-num { background: var(--muted); }
-    .wp-item-name {
-      flex: 1; min-width: 0; font-size: 13px; font-weight: 700;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .wp-item.passed .wp-item-name { text-decoration: line-through; color: var(--muted); }
-    .wp-item-btns { display: flex; gap: 4px; flex-shrink: 0; }
-    .wp-mini-btn {
-      min-width: 30px; min-height: 30px; border-radius: 7px;
-      border: 1px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer;
-    }
-
-    .main { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
-
-    .maneuver-box {
-      display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 8px 12px;
-      background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0;
-    }
-
-    .maneuver-main {
-      display: flex; align-items: center; gap: 12px; min-width: 0; width: 100%;
-    }
-
-    .maneuver-icon {
-      width: 58px; height: 58px; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center;
-      background: var(--bg); border: 2px solid var(--border); border-radius: 12px;
-    }
-    .maneuver-icon svg { width: 78%; height: 78%; display: block; }
-
-    .maneuver-text { flex: 1; min-width: 0; }
-    .turn-dist { font-size: 32px; font-weight: 900; line-height: 1; }
-    .turn-dist.soon { color: var(--ok); }
-    .turn-dist.offroute { color: var(--err); }
-    .turn-desc { font-size: 17px; font-weight: 800; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .turn-street { font-size: 13px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .lane-guidance-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-      min-width: 0;
-    }
-    .lane-guidance-bar.show {
-      display: flex;
-    }
-    .lanes-track {
-      display: flex;
-      align-items: stretch;
-      background: var(--bg);
-      border: 1.5px solid var(--border);
-      border-radius: 10px;
-      padding: 3px;
-      min-width: 0;
-      overflow: hidden;
-    }
-    .lane-cell {
-      width: 36px;
-      height: 34px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      border-radius: 7px;
-      flex-shrink: 0;
-    }
-    .lanes-track.dense .lane-cell {
-      width: 28px;
-      height: 30px;
-    }
-    .lane-cell + .lane-cell::before {
-      content: "";
-      position: absolute;
-      left: -0.5px;
-      top: 5px;
-      bottom: 5px;
-      border-left: 1.5px dashed var(--lane-divider);
-    }
-    .lane-cell.valid {
-      background: var(--lane-active-bg);
-      box-shadow: inset 0 0 0 1.5px var(--lane-active-border);
-    }
-    .lane-cell svg {
-      width: 26px;
-      height: 26px;
-      display: block;
-    }
-    .lanes-track.dense .lane-cell svg {
-      width: 22px;
-      height: 22px;
-    }
-    .lane-badge {
-      font-size: 12px;
-      font-weight: 900;
-      letter-spacing: 0.4px;
-      color: var(--ok);
-      background: var(--lane-active-bg);
-      border: 1.5px solid var(--lane-active-border);
-      border-radius: 8px;
-      padding: 4px 8px;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .mgrs-bar {
-      display: none; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 6px 12px; background: var(--surface-2);
-      border-bottom: 2px solid var(--border); flex-shrink: 0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    body.show-mgrs-bar .mgrs-bar {
-      display: flex;
-    }
-    .mgrs-val {
-      font-size: 14px; font-weight: 900; letter-spacing: 0.4px; color: var(--accent);
-      background: transparent; border: none; padding: 0; cursor: pointer; text-align: left;
-      font-family: inherit;
-    }
-    .roads-status {
-      font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap;
-    }
-
-    .canvas-wrap { flex: 1; position: relative; min-height: 0; background: var(--bg); }
-    canvas {
-      display: block; width: 100%; height: 100%;
-      cursor: grab; touch-action: none;
-      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-    }
-    canvas.dragging { cursor: grabbing; }
-
-    .canvas-overlay-top {
-      position: absolute; top: 8px; left: 8px; right: 8px;
-      display: flex; flex-direction: row; flex-wrap: nowrap;
-      justify-content: space-between; align-items: center;
-      pointer-events: none; gap: 6px; z-index: 15;
-    }
-    .overlay-top-left,
-    .overlay-top-right {
-      display: inline-flex; align-items: center; gap: 5px;
-      min-width: 0; flex-shrink: 1;
-    }
-    .overlay-top-right { flex-shrink: 0; }
-
-    .badge {
-      min-height: 38px;
-      display: inline-flex; align-items: center; justify-content: center;
-      padding: 0 10px; border-radius: 10px;
-      background: rgba(18, 18, 18, 0.88); border: 1.5px solid var(--border);
-      color: #ffffff; font-size: 13.5px; font-weight: 800; line-height: 1.1;
-      white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-    }
-    .badge-btn {
-      pointer-events: auto; cursor: pointer;
-      font-family: inherit; flex-shrink: 0;
-    }
-    .badge-btn.auto-on {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px rgba(255, 193, 7, 0.25);
-    }
-    .badge-btn:active { transform: scale(0.96); }
-    body.day .badge { background: rgba(242, 242, 242, 0.94); color: #000000; }
-
-    .gps-mini-badge {
-      display: none;
-      align-items: center;
-      gap: 5px;
-      padding: 0 9px;
-    }
-    .gps-mini-badge .dot { width: 9px; height: 9px; }
-    body.landscape-panel-hidden .gps-mini-badge {
-      display: inline-flex;
-    }
-    .clock-badge {
-      font-variant-numeric: tabular-nums;
-      font-weight: 900;
-      letter-spacing: 0.2px;
-      flex-shrink: 0;
-    }
-
-    .compass-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 0 10px 0 6px;
-    }
-    .compass-dial {
-      width: 26px;
-      height: 26px;
-      flex-shrink: 0;
-      display: block;
-    }
-    .compass-dial-ring {
-      fill: rgba(0, 0, 0, 0.45);
-      stroke: rgba(255, 255, 255, 0.28);
-      stroke-width: 1.5;
-    }
-    body.day .compass-dial-ring {
-      fill: rgba(15, 23, 42, 0.08);
-      stroke: rgba(15, 23, 42, 0.28);
-    }
-    .compass-dial-tick {
-      stroke: rgba(255, 255, 255, 0.45);
-      stroke-width: 1.3;
-      stroke-linecap: round;
-    }
-    body.day .compass-dial-tick {
-      stroke: rgba(15, 23, 42, 0.42);
-    }
-    .compass-readout {
-      display: inline-flex;
-      align-items: baseline;
-      gap: 4px;
-      min-width: 0;
-    }
-    .compass-card {
-      color: var(--accent);
-      font-weight: 900;
-      letter-spacing: 0.3px;
-      min-width: 1.4em;
-      text-align: center;
-    }
-    .compass-deg {
-      font-variant-numeric: tabular-nums;
-      font-weight: 900;
-    }
-    .compass-src {
-      font-size: 0.68em;
-      font-weight: 800;
-      color: var(--muted);
-      padding: 1px 4px;
-      border-radius: 5px;
-      background: rgba(255, 255, 255, 0.08);
-      letter-spacing: 0.3px;
-      align-self: center;
-    }
-    body.day .compass-src {
-      background: rgba(15, 23, 42, 0.09);
-    }
-    body.landscape-panel-hidden .compass-badge {
-      padding: 3px 10px 3px 6px;
-      gap: 7px;
-    }
-    body.landscape-panel-hidden .compass-dial {
-      width: 28px;
-      height: 28px;
-    }
-    @media (orientation: landscape) and (max-height: 480px) {
-      .compass-badge,
-      body.landscape-panel-hidden .compass-badge {
-        padding: 2px 8px 2px 4px;
-        gap: 5px;
-      }
-      .compass-dial,
-      body.landscape-panel-hidden .compass-dial {
-        width: 22px;
-        height: 22px;
-      }
-    }
-
-    .poi-toast {
-      position: absolute; top: 42px; left: 50%; transform: translateX(-50%);
-      padding: 6px 12px; border-radius: 10px;
-      background: rgba(18, 18, 18, 0.94); border: 2px solid var(--accent);
-      color: #ffffff; font-size: 12px; font-weight: 800;
-      white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis;
-      pointer-events: none; display: none; z-index: 14;
-    }
-    .poi-toast.show { display: block; }
-    body.day .poi-toast { background: rgba(255, 255, 255, 0.95); color: #000000; }
-
-    .gps-cta {
-      position: absolute; left: 12px; right: 12px; top: 50%; transform: translateY(-50%);
-      background: var(--surface); border: 2px solid var(--accent);
-      border-radius: 14px; padding: 14px; text-align: center; z-index: 15;
-    }
-    .gps-cta.hidden { display: none; }
-    .gps-cta p { margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
-    .cta-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-
-    .canvas-controls-left {
-      position: absolute; left: 8px; bottom: 8px;
-      display: flex; flex-direction: column; align-items: stretch; gap: 6px; z-index: 10;
-      max-width: calc(100% - 72px);
-    }
-    .map-controls-list {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(118px, 146px));
-      gap: 6px;
-      padding: 8px;
-      border-radius: 14px;
-      border: 2px solid var(--border);
-      background: rgba(14, 14, 14, 0.94);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-    }
-    body.day .map-controls-list {
-      background: rgba(244, 244, 246, 0.96);
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16);
-    }
-    .map-controls-list.collapsed { display: none; }
-    .menu-section-lbl {
-      grid-column: 1 / -1;
-      font-size: 10px;
-      font-weight: 900;
-      letter-spacing: 0.7px;
-      text-transform: uppercase;
-      color: var(--muted);
-      padding: 2px 2px 0;
-    }
-    .menu-section-lbl + .menu-section-lbl { margin-top: 2px; }
-    .menu-section-sep {
-      margin-top: 3px;
-      padding-top: 5px;
-      border-top: 1px solid var(--border);
-    }
-    .controls-toggle-row {
-      display: grid;
-      grid-template-columns: minmax(92px, 118px) minmax(74px, 96px) minmax(84px, 108px);
-      gap: 6px;
-    }
-    .controls-toggle,
-    .landscape-panel-btn,
-    .poi-toggle-btn {
-      min-height: 50px; padding: 0 8px; border-radius: 12px;
-      font-size: 14px; font-weight: 900;
-      display: inline-flex; align-items: center; justify-content: center;
-      text-align: center; white-space: nowrap;
-    }
-    body.stats-panel-hidden .bottombar {
-      display: none;
-    }
-
-    /* PEIDETUD ÜLEMINE MENÜÜ/OTSING PÜSTVAATES: MAKSIMAALNE KAARDIRUUM + SUUR PÖÖRDE INFO ÜLAL VASAKUS NURGAS */
-    body.landscape-panel-hidden .topbar,
-    body.landscape-panel-hidden .search-wrap,
-    body.landscape-panel-hidden .mgrs-bar {
-      display: none;
-    }
-    body.landscape-panel-hidden.show-mgrs-bar .mgrs-bar {
-      display: flex;
-      position: absolute;
-      left: calc(env(safe-area-inset-left, 0px) + 8px);
-      bottom: 66px;
-      z-index: 9;
-      padding: 4px 10px;
-      gap: 10px;
-      border: 1.5px solid var(--border);
-      border-radius: 10px;
-      background: rgba(18, 18, 18, 0.90);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
-    }
-    body.day.landscape-panel-hidden.show-mgrs-bar .mgrs-bar {
-      background: rgba(242, 242, 242, 0.94);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
-    }
-    body.landscape-panel-hidden .maneuver-box {
-      position: absolute;
-      top: calc(env(safe-area-inset-top, 0px) + 56px);
-      left: calc(env(safe-area-inset-left, 0px) + 8px);
-      right: auto;
-      width: auto;
-      max-width: min(360px, calc(100vw - 16px));
-      min-height: 0;
-      gap: 0;
-      padding: 8px 12px;
-      border: 2px solid var(--border);
-      border-radius: 14px;
-      background: rgba(18, 18, 18, 0.88);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-      pointer-events: none;
-      z-index: 20;
-    }
-    body.day.landscape-panel-hidden .maneuver-box {
-      background: rgba(242, 242, 242, 0.93);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
-    }
-    body.landscape-panel-hidden .maneuver-icon {
-      width: 88px; height: 88px; border-radius: 14px;
-    }
-    body.landscape-panel-hidden .maneuver-icon svg {
-      width: 84%; height: 84%;
-    }
-    body.landscape-panel-hidden .turn-dist {
-      font-size: 36px;
-    }
-    body.landscape-panel-hidden .turn-desc {
-      font-size: 17px; line-height: 1.2;
-    }
-    body.landscape-panel-hidden .turn-street {
-      font-size: 13px; line-height: 1.2;
-    }
-    body.landscape-panel-hidden .canvas-overlay-top {
-      top: calc(env(safe-area-inset-top, 0px) + 6px);
-      left: calc(env(safe-area-inset-left, 0px) + 6px);
-      right: calc(env(safe-area-inset-right, 0px) + 6px);
-      max-width: none;
-      flex-direction: row;
-      flex-wrap: nowrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 4px;
-      z-index: 21;
-    }
-    body.landscape-panel-hidden .badge {
-      min-height: 42px;
-      padding: 0 8px;
-      border-radius: 11px;
-      border-width: 2px;
-      font-size: clamp(12.5px, 3.2vw, 16px);
-      font-weight: 900;
-      line-height: 1.1;
-    }
-    body.landscape-panel-hidden .compass-badge {
-      padding: 0 8px 0 5px;
-      gap: 5px;
-    }
-    body.landscape-panel-hidden .compass-dial {
-      width: 26px;
-      height: 26px;
-    }
-    body.landscape-panel-hidden .precip-legend {
-      top: calc(env(safe-area-inset-top, 0px) + 56px);
-      right: calc(env(safe-area-inset-right, 0px) + 8px);
-      left: auto;
-    }
-    @media (orientation: portrait) and (min-width: 620px) {
-      body.landscape-panel-hidden .maneuver-box {
-        max-width: min(360px, 54vw);
-      }
-      body.landscape-panel-hidden .badge {
-        min-height: 46px;
-        font-size: clamp(15px, 2.3vw, 19px);
-        padding: 0 12px;
-      }
-    }
-    body.landscape-panel-hidden .poi-toast {
-      top: auto;
-      bottom: 68px;
-    }
-    body.landscape-panel-hidden .wp-pick-banner {
-      top: auto;
-      bottom: 70px;
-    }
-
-    .canvas-controls-right {
-      position: absolute; right: 8px; bottom: 8px;
-      display: flex; flex-direction: column; gap: 8px; z-index: 10;
-    }
-
-    .map-chip {
-      min-height: 48px; padding: 0 10px; border-radius: 12px;
-      border: 2px solid var(--border); background: rgba(18, 18, 18, 0.92);
-      color: #ffffff; font-size: 13px; font-weight: 800; cursor: pointer;
-      text-align: center;
-      display: inline-flex; align-items: center; justify-content: center;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .map-controls-list .map-chip {
-      min-height: 48px; padding: 0 8px; font-size: 13px;
-    }
-    .map-chip.active { border-color: var(--ok); color: var(--ok); }
-    .map-chip.accent { border-color: var(--accent); color: var(--accent); }
-    body.day .map-chip { background: rgba(242, 242, 242, 0.94); color: #000000; }
-    body.day .map-chip.active { border-color: var(--ok); color: var(--ok); }
-    body.day .map-chip.accent { border-color: var(--accent); color: var(--accent); }
-
-    .fab {
-      width: 50px; min-width: 50px; min-height: 46px; border-radius: 12px;
-      border: 2px solid var(--border); background: var(--surface);
-      color: var(--text); font-size: 20px; font-weight: 900; cursor: pointer;
-    }
-    .fab.recenter {
-      display: none;
-      border-color: var(--accent);
-      color: var(--accent);
-      font-size: 22px;
-    }
-    .fab.recenter.show { display: block; }
-    .fab.view3d-fab {
-      font-size: 14px;
-      font-weight: 900;
-      letter-spacing: 0.25px;
-      padding: 0 2px;
-    }
-    .fab.view3d-fab.active {
-      border-color: var(--ok);
-      color: var(--ok);
-      background: rgba(0, 230, 118, 0.14);
-      box-shadow: 0 0 0 1px rgba(0, 230, 118, 0.30);
-    }
-    body.day .fab.view3d-fab.active {
-      border-color: var(--ok);
-      color: var(--ok);
-      background: rgba(0, 138, 62, 0.12);
-    }
-    .fab.precip-fab {
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.25px;
-      line-height: 1.1;
-      padding: 0 4px;
-    }
-    .fab.precip-fab.active {
-      border-color: #8b5cf6;
-      color: #c4b5fd;
-      background: rgba(59, 130, 246, 0.24);
-      box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35);
-    }
-    .fab.precip-fab.waiting {
-      border-style: dashed;
-      border-color: #60a5fa;
-      color: #93c5fd;
-    }
-    body.day .fab.precip-fab.active {
-      border-color: #6d28d9;
-      color: #5b21b6;
-      background: rgba(124, 58, 237, 0.14);
-    }
-    body.day .fab.precip-fab.waiting {
-      border-color: #2563eb;
-      color: #1d4ed8;
-    }
-
-    .precip-legend {
-      position: absolute; top: 50px; right: 8px;
-      width: 162px; padding: 6px 8px; border-radius: 9px;
-      background: rgba(18, 18, 18, 0.88);
-      border: 1px solid rgba(139, 92, 246, 0.55);
-      color: #ffffff; pointer-events: none;
-      display: none; z-index: 8;
-    }
-    .precip-legend.show { display: block; }
-    body.day .precip-legend {
-      background: rgba(248, 250, 252, 0.94);
-      border-color: rgba(109, 40, 217, 0.45);
-      color: #0f172a;
-    }
-    .precip-legend-head {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 10px; font-weight: 800; margin-bottom: 4px;
-      letter-spacing: 0.2px;
-    }
-    .precip-legend-time {
-      font-weight: 700; color: #c4b5fd; font-variant-numeric: tabular-nums;
-    }
-    body.day .precip-legend-time { color: #5b21b6; }
-    .precip-legend-bar {
-      height: 7px; border-radius: 4px;
-      background: linear-gradient(90deg, #7dd3fc 0%, #3b82f6 30%, #4f46e5 58%, #7c3aed 80%, #c026d3 100%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-    }
-    body.day .precip-legend-bar { border-color: rgba(15, 23, 42, 0.16); }
-    .precip-legend-labels {
-      display: flex; justify-content: space-between;
-      font-size: 9px; font-weight: 700; color: var(--muted);
-      margin-top: 3px;
-    }
-
-    .offroute-banner {
-      position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
-      display: none; z-index: 12;
-    }
-    .offroute-banner.show { display: block; }
-
-    .osm-credit {
-      position: absolute; right: 64px; bottom: 4px;
-      font-size: 10px; color: var(--muted); pointer-events: none;
-      background: rgba(0, 0, 0, 0.45); padding: 1px 5px; border-radius: 4px;
-    }
-    body.day .osm-credit { background: rgba(255, 255, 255, 0.7); }
-    @media (orientation: portrait) {
-      .osm-credit { bottom: 64px; right: 64px; }
-    }
-
-    .bottombar {
-      display: grid;
-      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(76px, 0.92fr);
-      gap: 6px;
-      padding: 6px 8px; background: var(--surface);
-      border-top: 2px solid var(--border); flex-shrink: 0; align-items: stretch;
-    }
-    .stat {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; min-width: 0;
-      background: var(--bg); border: 1.5px solid var(--border); border-radius: 11px;
-      padding: 6px 4px;
-    }
-    .stat-val {
-      font-size: clamp(23px, 6.2vw, 36px); font-weight: 900; line-height: 1.02;
-      letter-spacing: -0.5px; font-variant-numeric: tabular-nums;
-      white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
-    }
-    .bottombar .stat.stat-speed {
-      border: 2px solid var(--err);
-      box-shadow: inset 0 0 0 1px rgba(255, 61, 87, 0.18);
-    }
-    body.day .bottombar .stat.stat-speed {
-      border-color: var(--err);
-      box-shadow: inset 0 0 0 1px rgba(198, 40, 40, 0.14);
-    }
-    .stat-speed .stat-val { font-size: clamp(30px, 8.2vw, 42px); }
-    .stat-lbl {
-      font-size: clamp(11px, 2.7vw, 14px); font-weight: 800; color: var(--muted);
-      text-transform: uppercase; margin-top: 2px; line-height: 1;
-    }
-    .stat-sub {
-      font-size: clamp(11px, 2.8vw, 14px); font-weight: 900; color: var(--muted);
-      text-transform: uppercase; margin-top: 3px; line-height: 1;
-      font-variant-numeric: tabular-nums; white-space: nowrap;
-      max-width: 100%; overflow: hidden; text-overflow: ellipsis;
-    }
-    .stat-sub.has-eta { color: var(--accent); }
-    .route-progress-wrap {
-      position: absolute;
-      right: 8px;
-      top: 50px;
-      bottom: 224px;
-      width: 50px;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 4px;
-      border-radius: 12px;
-      border: 2px solid var(--border);
-      background: rgba(18, 18, 18, 0.86);
-      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42);
-      pointer-events: auto;
-      cursor: pointer;
-      touch-action: manipulation;
-      user-select: none;
-      z-index: 9;
-    }
-    .canvas-wrap:has(#recenterBtn.show) .route-progress-wrap {
-      bottom: 274px;
-    }
-    .route-progress-wrap.show { display: flex; }
-    .route-progress-wrap:active { transform: scale(0.96); }
-    .route-progress-wrap.overview-on {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(255, 170, 0, 0.32), 0 3px 12px rgba(0, 0, 0, 0.48);
-    }
-    body.day .route-progress-wrap {
-      background: rgba(255, 255, 255, 0.90);
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
-    }
-    body.landscape-panel-hidden .route-progress-wrap {
-      top: calc(env(safe-area-inset-top, 0px) + 56px);
-      right: calc(env(safe-area-inset-right, 0px) + 8px);
-    }
-    body.has-route-progress .curve-warn-banner,
-    body.has-route-progress .speed-warn-banner {
-      right: calc(env(safe-area-inset-right, 0px) + 64px);
-    }
-    body.has-route-progress .precip-legend {
-      right: calc(env(safe-area-inset-right, 0px) + 64px);
-    }
-    .route-progress-pct {
-      font-size: 12px; font-weight: 900; color: var(--ok);
-      font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0;
-      line-height: 1; text-align: center;
-    }
-    .route-progress-track {
-      position: relative;
-      flex: 1;
-      width: 14px;
-      min-height: 24px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16);
-      overflow: visible;
-    }
-    body.day .route-progress-track { background: rgba(15, 23, 42, 0.16); }
-    .route-progress-fill {
-      position: absolute;
-      left: 0; right: 0; bottom: 0;
-      height: 0%;
-      border-radius: 999px;
-      background: linear-gradient(0deg, #00c853 0%, #00e676 68%, #ffaa00 100%);
-      transition: height 0.25s linear;
-    }
-    body.day .route-progress-fill {
-      background: linear-gradient(0deg, #008a3e 0%, #00b248 68%, #d96b00 100%);
-    }
-    .route-progress-stops {
-      position: absolute; inset: 0; pointer-events: none;
-    }
-    .route-progress-stop {
-      position: absolute; left: 50%;
-      width: 12px; height: 12px; border-radius: 50%;
-      transform: translate(-50%, 50%);
-      background: var(--accent);
-      border: 2px solid var(--bg);
-      z-index: 2;
-    }
-    .route-progress-stop.passed { background: var(--ok); }
-    .route-progress-end {
-      position: absolute; top: -1px; left: 50%;
-      width: 12px; height: 12px; border-radius: 50%;
-      transform: translateX(-50%);
-      background: var(--text);
-      border: 2px solid var(--bg);
-      opacity: 0.82;
-      z-index: 1;
-    }
-    .route-progress-marker {
-      position: absolute; left: 50%; bottom: 0%;
-      width: 20px; height: 20px; border-radius: 50%;
-      transform: translate(-50%, 50%);
-      background: #ffffff;
-      border: 3px solid var(--ok);
-      box-shadow: 0 0 8px rgba(0, 230, 118, 0.8);
-      transition: bottom 0.25s linear;
-      z-index: 3;
-    }
-    body.day .route-progress-marker {
-      background: #ffffff;
-      border-color: #008a3e;
-      box-shadow: 0 0 6px rgba(0, 138, 62, 0.45);
-    }
-    .route-progress-start {
-      width: 9px; height: 9px; border-radius: 50%;
-      background: var(--ok); opacity: 0.78; flex-shrink: 0;
-    }
-    .bottombar .mode-btn-group {
-      display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: stretch;
-    }
-
-    .mode-btn {
-      flex: 1; min-width: 0;
-      min-height: 54px; padding: 0 6px; border-radius: 11px;
-      border: 2px solid var(--accent); background: var(--surface-2);
-      color: var(--text); font-size: clamp(12px, 3.4vw, 17px); font-weight: 900; cursor: pointer;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .mode-btn.view3d-btn {
-      border-color: var(--border);
-      color: var(--text);
-      font-size: clamp(12px, 3.2vw, 16px);
-      padding: 0 4px;
-    }
-    .mode-btn.view3d-btn.active {
-      border-color: var(--ok);
-      color: var(--ok);
-    }
-
-    @media (min-width: 680px) and (orientation: portrait) {
-      .bottombar { gap: 8px; padding: 8px 10px; }
-      .route-progress-wrap { width: 50px; padding: 8px 4px; }
-      .route-progress-track { width: 14px; }
-      .route-progress-pct { font-size: 12px; }
-      .stat { padding: 8px 6px; border-radius: 12px; }
-      .stat-val { font-size: 38px; }
-      .stat-speed .stat-val { font-size: 46px; }
-      .stat-lbl,
-      .stat-sub { font-size: 14px; }
-      .bottombar .mode-btn-group { gap: 5px; }
-      .mode-btn { min-height: 36px; padding: 0 10px; font-size: 16px; }
-      .mode-btn.view3d-btn { font-size: 17px; padding: 0 10px; }
-      .map-controls-list {
-        grid-template-columns: repeat(2, minmax(136px, 160px));
-        gap: 8px;
-      }
-      .controls-toggle-row {
-        grid-template-columns: minmax(118px, 144px) minmax(94px, 118px) minmax(110px, 134px);
-        gap: 8px;
-      }
-      .controls-toggle,
-      .landscape-panel-btn,
-      .poi-toggle-btn { min-height: 54px; font-size: 16px; }
-      .map-controls-list .map-chip { min-height: 50px; font-size: 14px; }
-    }
-
-    @media (min-width: 980px) and (orientation: portrait) {
-      .bottombar {
-        grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(180px, auto);
-      }
-      .bottombar .mode-btn-group { flex-direction: row; gap: 6px; }
-      .stat-val { font-size: 40px; }
-      .stat-speed .stat-val { font-size: 46px; }
-      .mode-btn { min-height: 68px; padding: 0 14px; font-size: 18px; }
-    }
-
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85);
-      display: none; align-items: center; justify-content: center; padding: 12px; z-index: 50;
-    }
-    .modal-backdrop.open { display: flex; }
-
-    .modal {
-      width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
-      background: var(--surface); border: 2px solid var(--border);
-      border-radius: 14px; padding: 14px;
-    }
-    .modal h2 { margin: 0 0 10px; font-size: 18px; }
-    .modal-sub { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
-
-    .diag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .diag-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
-    .diag-card.span2 { grid-column: 1 / -1; }
-    .diag-card .k { font-size: 10px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
-    .diag-card .v {
-      font-size: 14px; font-weight: 800; margin-top: 3px; word-break: break-all;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-
-    .diag-log {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-      padding: 10px; font-size: 12px; line-height: 1.45; margin-bottom: 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      white-space: pre-wrap; max-height: 160px; overflow-y: auto;
-    }
-
-    .manual-list {
-      display: flex; flex-direction: column; gap: 8px;
-      margin-bottom: 12px;
-    }
-    .manual-sec {
-      background: var(--bg); border: 1px solid var(--border);
-      border-radius: 10px; overflow: hidden;
-    }
-    .manual-sec[open] { border-color: var(--accent); }
-    .manual-sec summary {
-      padding: 10px 12px; font-size: 13px; font-weight: 900;
-      color: var(--text); cursor: pointer; list-style: none;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    }
-    .manual-sec summary::-webkit-details-marker { display: none; }
-    .manual-sec summary::after {
-      content: "▾"; font-size: 13px; color: var(--muted); flex-shrink: 0;
-    }
-    .manual-sec[open] summary::after { content: "▴"; color: var(--accent); }
-    .manual-sec ul {
-      margin: 0; padding: 0 12px 10px 26px;
-      font-size: 12.5px; line-height: 1.48; color: var(--text);
-    }
-    .manual-sec li { margin-bottom: 6px; }
-    .manual-sec li:last-child { margin-bottom: 0; }
-    .manual-sec code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11.5px; color: var(--accent);
-    }
-    .m-key {
-      display: inline-block; padding: 1px 5px; border-radius: 4px;
-      background: var(--surface-2); border: 1px solid var(--border);
-      font-size: 10.5px; font-weight: 900; color: var(--accent);
-      letter-spacing: 0.2px; white-space: nowrap;
-    }
-
-    .crash-disclaimer {
-      padding: 8px 10px; border-radius: 8px; margin-bottom: 10px;
-      background: rgba(255, 170, 0, 0.14); border: 1px solid rgba(255, 170, 0, 0.45);
-      font-size: 11.5px; line-height: 1.4; color: var(--text);
-    }
-    .crash-toggle-main {
-      width: 100%; min-height: 46px; border-radius: 10px; margin-bottom: 8px;
-      border: 2px solid var(--border); background: var(--surface-2); color: var(--text);
-      font-size: 14px; font-weight: 900; letter-spacing: 0.4px; cursor: pointer;
-    }
-    .crash-toggle-main.active {
-      border-color: var(--ok); background: rgba(0, 230, 118, 0.16); color: var(--ok);
-    }
-    .crash-sens-row { display: flex; gap: 6px; margin-bottom: 8px; }
-    .crash-sens-btn {
-      flex: 1; min-height: 38px; border-radius: 8px;
-      border: 2px solid var(--border); background: var(--bg); color: var(--text);
-      font-size: 11.5px; font-weight: 800; cursor: pointer;
-    }
-    .crash-sens-btn.active { border-color: var(--accent); color: var(--accent); }
-    .crash-status-note {
-      font-size: 11.5px; color: var(--muted); margin-bottom: 10px;
-      padding: 6px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border);
-    }
-    .crash-section { margin-bottom: 10px; }
-    .crash-sec-lbl {
-      font-size: 11px; font-weight: 900; color: var(--muted);
-      text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 6px;
-    }
-    .crash-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
-    .crash-input {
-      width: 100%; min-height: 38px; padding: 6px 9px; border-radius: 8px;
-      border: 1.5px solid var(--border); background: var(--bg); color: var(--text);
-      font-size: 13px; font-weight: 700;
-    }
-    .crash-ntfy-row { display: flex; gap: 6px; margin-bottom: 4px; }
-    .crash-ntfy-row .crash-input { flex: 1; min-width: 0; }
-    .crash-mini-btn {
-      min-width: 52px; min-height: 38px; padding: 0 8px; border-radius: 8px;
-      border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text);
-      font-size: 11px; font-weight: 900; cursor: pointer;
-    }
-    .crash-help-txt { display: block; font-size: 11px; color: var(--muted); line-height: 1.35; }
-
-    .crash-overlay {
-      position: fixed; inset: 0; z-index: 95;
-      background: rgba(15, 0, 0, 0.96);
-      display: none; align-items: center; justify-content: center; padding: 14px;
-    }
-    .crash-overlay.open { display: flex; }
-    .crash-overlay-inner {
-      width: 100%; max-width: 460px; max-height: 94vh; overflow-y: auto;
-      background: #140808; border: 3px solid #ff3d57; border-radius: 18px;
-      padding: 16px; color: #ffffff;
-      box-shadow: 0 0 42px rgba(255, 61, 87, 0.55);
-      display: flex; flex-direction: column; gap: 14px;
-    }
-    .crash-overlay-head { text-align: center; }
-    .crash-overlay-title {
-      font-size: 24px; font-weight: 900; color: #ff3d57; letter-spacing: 0.6px;
-      animation: crashPulse 1s infinite alternate;
-    }
-    @keyframes crashPulse {
-      from { opacity: 1; transform: scale(1); }
-      to { opacity: 0.72; transform: scale(1.03); }
-    }
-    .crash-overlay-sub { font-size: 13px; color: #ffd1d8; margin-top: 4px; font-weight: 700; }
-    .crash-countdown-box { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-    .crash-overlay.sos-sent .crash-countdown-box { display: none; }
-    .crash-countdown-num {
-      font-size: 72px; font-weight: 900; line-height: 1; color: #ffffff;
-      font-variant-numeric: tabular-nums;
-    }
-    .crash-countdown-lbl { font-size: 13px; color: #ffb4be; font-weight: 700; }
-    .crash-cancel-btn {
-      width: 100%; min-height: 68px; border-radius: 14px;
-      background: #00e676; color: #000000; border: 3px solid #ffffff;
-      font-size: 20px; font-weight: 900; letter-spacing: 0.5px; cursor: pointer;
-    }
-    .crash-sendnow-btn {
-      width: 100%; min-height: 44px; border-radius: 10px;
-      background: rgba(255, 61, 87, 0.22); color: #ff8a99; border: 2px solid #ff3d57;
-      font-size: 13px; font-weight: 900; letter-spacing: 0.4px; cursor: pointer;
-    }
-    .crash-ice-box { display: none; flex-direction: column; gap: 10px; }
-    .crash-overlay.sos-sent .crash-ice-box { display: flex; }
-    .crash-ice-card {
-      background: #0b0b0d; border: 1.5px solid #444; border-radius: 12px; padding: 10px 12px;
-      display: flex; flex-direction: column; gap: 8px;
-    }
-    .crash-ice-row span {
-      display: block; font-size: 10px; font-weight: 800; color: #a8a8b3; letter-spacing: 0.4px;
-    }
-    .crash-ice-row strong {
-      display: block; font-size: 14px; font-weight: 800; color: #ffffff;
-      white-space: pre-line; word-break: break-word; margin-top: 2px;
-    }
-    .crash-ice-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .crash-call-112, .crash-sms-btn {
-      flex: 1; min-width: 110px; min-height: 54px; border-radius: 12px;
-      display: inline-flex; align-items: center; justify-content: center;
-      text-decoration: none; font-size: 15px; font-weight: 900; letter-spacing: 0.4px;
-    }
-    .crash-call-112 { background: #ff3d57; color: #ffffff; border: 2px solid #ffffff; }
-    .crash-sms-btn { background: #ffaa00; color: #000000; border: 2px solid #ffaa00; }
-    .crash-ice-footer { display: flex; gap: 8px; }
-    .crash-ice-footer button {
-      flex: 1; min-height: 46px; border-radius: 10px;
-      border: 2px solid #555; background: #1e1e24; color: #ffffff;
-      font-size: 13px; font-weight: 900; cursor: pointer;
-    }
-    .crash-ice-footer button.ok {
-      border-color: #00e676; background: rgba(0, 230, 118, 0.18); color: #00e676;
-    }
-
-    .poi-cat-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
-    }
-    .poi-cat-btn {
-      min-height: 50px; padding: 8px 10px; border-radius: 10px;
-      border: 2px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-size: 13px; font-weight: 800;
-      cursor: pointer; text-align: left; display: flex; align-items: center; gap: 8px;
-    }
-    .poi-cat-btn.selected {
-      border-color: var(--accent); background: rgba(255, 170, 0, 0.16);
-    }
-    .poi-cat-btn.poi-cat-all {
-      grid-column: span 2; min-height: 42px; justify-content: center;
-      font-size: 12px; letter-spacing: 0.4px; text-transform: uppercase;
-    }
-    .poi-cat-state {
-      margin-left: auto; font-size: 10px; font-weight: 900;
-      letter-spacing: 0.3px; color: var(--muted);
-    }
-    .poi-cat-btn.selected .poi-cat-state { color: var(--accent); }
-    .poi-dot {
-      width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
-      border: 2px solid #ffffff;
-    }
-    .poi-dot.sm { width: 10px; height: 10px; border-width: 1.5px; }
-
-    .radius-row {
-      display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap;
-    }
-    .radius-btn {
-      flex: 1; min-width: 56px; min-height: 38px; border-radius: 8px;
-      border: 2px solid var(--border); background: var(--bg);
-      color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer;
-    }
-    .radius-btn.active { border-color: var(--ok); color: var(--ok); }
-
-    .poi-list {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-      max-height: 220px; overflow-y: auto; margin-bottom: 10px;
-    }
-    .poi-list-empty {
-      padding: 12px; font-size: 13px; color: var(--muted); text-align: center;
-    }
-    .poi-item-row {
-      display: flex; align-items: stretch; border-bottom: 1px solid var(--border);
-    }
-    .poi-item-row:last-child { border-bottom: none; }
-    .poi-item {
-      flex: 1; min-width: 0; padding: 10px 10px 10px 12px; text-align: left;
-      background: transparent; color: var(--text); border: none;
-      cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    }
-    .poi-item-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .poi-item-text { min-width: 0; }
-    .poi-item strong { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 14px; }
-    .poi-item small {
-      display: block; font-size: 11px; color: var(--muted); margin-top: 2px;
-      font-family: inherit;
-    }
-    .poi-item-dist {
-      font-size: 14px; font-weight: 900; color: var(--accent); white-space: nowrap;
-    }
-    .poi-item-stop {
-      flex-shrink: 0; padding: 0 10px; min-width: 58px;
-      background: var(--surface-2); color: var(--text);
-      border: none; border-left: 1px solid var(--border);
-      font-size: 11px; font-weight: 900; letter-spacing: 0.2px; cursor: pointer;
-    }
-    .poi-item-stop:active { background: var(--accent); color: #000000; }
-    .poi-route-badge {
-      display: inline-block; padding: 1px 5px; border-radius: 4px;
-      background: rgba(0, 230, 118, 0.18); color: var(--ok);
-      border: 1px solid rgba(0, 230, 118, 0.45);
-      font-size: 9px; font-weight: 900; letter-spacing: 0.3px; vertical-align: middle;
-    }
-    .poi-onroute-btn {
-      width: 100%; min-height: 36px; margin-bottom: 10px; padding: 6px 10px;
-      border-radius: 8px; border: 2px solid var(--border);
-      background: var(--surface-2); color: var(--text);
-      font-size: 12px; font-weight: 900; letter-spacing: 0.3px;
-      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-    }
-    .poi-onroute-btn.active {
-      border-color: var(--ok); background: rgba(0, 230, 118, 0.16); color: var(--ok);
-    }
-    .poi-quick-card {
-      position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%);
-      z-index: 16; width: min(336px, calc(100% - 20px));
-      padding: 10px 12px; border-radius: 14px;
-      background: var(--surface); border: 2px solid var(--accent);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
-      display: none; flex-direction: column; gap: 8px;
-    }
-    .poi-quick-card.show { display: flex; }
-    .poi-quick-top { display: flex; align-items: center; gap: 9px; }
-    .poi-quick-info { flex: 1; min-width: 0; }
-    .poi-quick-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .poi-quick-info strong {
-      font-size: 14px; font-weight: 900; color: var(--text);
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px;
-    }
-    .poi-quick-info small {
-      display: block; font-size: 11px; color: var(--muted); margin-top: 2px;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .poi-quick-close {
-      width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
-      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
-      font-size: 14px; font-weight: 900; cursor: pointer;
-    }
-    .poi-quick-actions { display: flex; gap: 8px; }
-    .poi-quick-go, .poi-quick-stop {
-      flex: 1; min-height: 40px; border-radius: 10px;
-      font-size: 13px; font-weight: 900; letter-spacing: 0.3px; cursor: pointer;
-    }
-    .poi-quick-go { background: var(--accent); color: #000000; border: 2px solid var(--accent); }
-    .poi-quick-stop { background: var(--surface-2); color: var(--text); border: 2px solid var(--border); }
-
-    .modal-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .modal-actions button {
-      flex: 1; min-height: 44px; border-radius: 10px;
-      border: 2px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-weight: 800; font-size: 13px; cursor: pointer;
-    }
-    .modal-actions button.primary { background: var(--accent); color: #000000; border-color: var(--accent); }
-    .modal-actions button.danger { background: rgba(255, 61, 87, 0.16); color: var(--err); border-color: var(--err); }
-
-    .group-status-bar {
-      display: flex; align-items: center; gap: 8px;
-      padding: 8px 10px; border-radius: 10px; margin-bottom: 10px;
-      background: var(--bg); border: 1px solid var(--border);
-      font-size: 12px; font-weight: 800;
-    }
-    .group-status-bar .dot {
-      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
-      background: var(--muted);
-    }
-    .group-status-bar .dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(0, 230, 118, 0.65); }
-    .group-status-bar .dot.wait { background: var(--accent); }
-    .group-status-bar .dot.err { background: var(--err); }
-
-    .group-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-    .group-label {
-      display: block; font-size: 11px; font-weight: 800;
-      color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px;
-    }
-    .group-row { display: flex; gap: 6px; align-items: stretch; }
-    .group-input {
-      width: 100%; min-width: 0; min-height: 42px; padding: 0 11px;
-      border-radius: 10px; border: 2px solid var(--border);
-      background: var(--bg); color: var(--text); font-size: 15px; font-weight: 700;
-    }
-    .group-input:focus { outline: none; border-color: var(--accent); }
-    .group-code-input {
-      flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 16px; font-weight: 900; letter-spacing: 1.4px; text-transform: uppercase;
-    }
-    .group-small-btn {
-      min-height: 42px; min-width: 52px; padding: 0 10px; border-radius: 10px;
-      border: 2px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
-    }
-    .group-small-btn:active { transform: scale(0.96); }
-    .group-peer-list {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-      max-height: 210px; overflow-y: auto; margin-bottom: 8px;
-    }
-    .group-peer-row {
-      display: flex; align-items: center; gap: 8px;
-      padding: 9px 10px; border-bottom: 1px solid var(--border);
-    }
-    .group-peer-row:last-child { border-bottom: none; }
-    .group-peer-main {
-      flex: 1; min-width: 0; background: transparent; border: none; padding: 0;
-      color: var(--text); text-align: left; cursor: pointer;
-      display: flex; align-items: center; gap: 9px;
-    }
-    .group-peer-dot {
-      width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0;
-      border: 2px solid #ffffff;
-    }
-    body.day .group-peer-dot { border-color: #111827; }
-    .group-peer-info { flex: 1; min-width: 0; }
-    .group-peer-name {
-      display: block; font-size: 14px; font-weight: 800;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .group-peer-meta {
-      display: block; font-size: 11px; color: var(--muted); margin-top: 2px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .group-peer-dist {
-      font-size: 13px; font-weight: 900; color: var(--accent); white-space: nowrap;
-    }
-    .group-peer-nav-btn {
-      min-height: 32px; padding: 0 9px; border-radius: 8px;
-      border: 2px solid var(--ok); background: transparent;
-      color: var(--ok); font-size: 11px; font-weight: 900; cursor: pointer; flex-shrink: 0;
-    }
-    .group-note {
-      margin: 0; font-size: 11px; color: var(--muted); line-height: 1.35;
-    }
-
-    .group-signals-box {
-      display: none; flex-direction: column; gap: 7px;
-      margin-bottom: 10px; padding: 9px;
-      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-    }
-    .group-signals-box.show { display: flex; }
-    .group-sig-grid {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-    }
-    .group-sig-btn {
-      min-height: 44px; padding: 4px 2px; border-radius: 10px;
-      border: 2px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-size: 12px; font-weight: 900; cursor: pointer;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      line-height: 1.15; gap: 1px;
-    }
-    .group-sig-btn:active { transform: scale(0.95); }
-    .group-sig-btn.sig-help { border-color: var(--err); color: var(--err); background: rgba(255, 61, 87, 0.14); }
-    .group-sig-btn.sig-ok { border-color: var(--ok); color: var(--ok); background: rgba(0, 230, 118, 0.12); }
-    .group-sig-btn.sig-fuel { border-color: var(--accent); color: var(--accent); }
-    .group-share-route-btn {
-      width: 100%; min-height: 42px; padding: 0 10px; border-radius: 10px;
-      border: 2px solid var(--ok); background: rgba(0, 230, 118, 0.12);
-      color: var(--ok); font-size: 13px; font-weight: 900; cursor: pointer;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .group-share-route-btn:disabled {
-      opacity: 0.42; border-color: var(--border); color: var(--muted); background: var(--surface-2); cursor: default;
-    }
-
-    .group-alert-banner {
-      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      display: none; flex-direction: column; gap: 8px;
-      width: min(350px, calc(100% - 24px)); padding: 11px 13px;
-      border-radius: 14px; border: 2px solid var(--accent);
-      background: rgba(14, 16, 20, 0.96); color: #ffffff;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55); z-index: 26;
-    }
-    .group-alert-banner.show { display: flex; }
-    .group-alert-banner.alert-help { border-color: var(--err); }
-    .group-alert-banner.alert-route { border-color: var(--ok); }
-    body.day .group-alert-banner {
-      background: rgba(255, 255, 255, 0.97); color: #0f172a;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
-    }
-    .group-alert-text {
-      font-size: 15px; font-weight: 900; line-height: 1.28;
-    }
-    .group-alert-sub {
-      font-size: 12px; color: var(--muted); font-weight: 700; margin-top: 2px;
-    }
-    .group-alert-actions {
-      display: flex; gap: 8px;
-    }
-    .group-alert-actions button {
-      flex: 1; min-height: 40px; border-radius: 10px;
-      border: 2px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-size: 13px; font-weight: 900; cursor: pointer;
-    }
-    .group-alert-actions button.primary {
-      background: var(--ok); color: #000000; border-color: var(--ok);
-    }
-    .group-alert-actions button.nav-btn {
-      background: var(--accent); color: #000000; border-color: var(--accent);
-    }
-
-    .curve-warn-banner {
-      position: absolute;
-      right: calc(env(safe-area-inset-right, 0px) + 10px);
-      top: 46%;
-      transform: translateY(-50%);
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-      min-width: 84px;
-      padding: 8px 10px 7px;
-      border-radius: 14px;
-      border: 2.5px solid #f59e0b;
-      background: rgba(14, 16, 20, 0.94);
-      color: #ffffff;
-      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
-      pointer-events: none;
-      z-index: 16;
-      text-align: center;
-    }
-    .curve-warn-banner.show { display: flex; }
-    .curve-warn-banner.hairpin {
-      border-color: #ef4444;
-      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25), 0 6px 22px rgba(0, 0, 0, 0.6);
-    }
-    body.day .curve-warn-banner {
-      background: rgba(255, 255, 255, 0.96);
-      color: #0f172a;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-    }
-    .curve-warn-icon {
-      width: 52px; height: 48px;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .curve-warn-icon svg { width: 52px; height: 48px; display: block; }
-    .curve-warn-dist {
-      font-size: 16px; font-weight: 900; line-height: 1.05;
-      color: #fbbf24; font-variant-numeric: tabular-nums;
-    }
-    .curve-warn-banner.hairpin .curve-warn-dist { color: #f87171; }
-    body.day .curve-warn-dist { color: #b45309; }
-    body.day .curve-warn-banner.hairpin .curve-warn-dist { color: #dc2626; }
-    .curve-warn-label {
-      font-size: 10px; font-weight: 900; letter-spacing: 0.4px;
-      text-transform: uppercase; color: var(--muted); line-height: 1.1;
-    }
-
-    .speed-warn-banner {
-      position: absolute;
-      right: calc(env(safe-area-inset-right, 0px) + 10px);
-      top: 46%;
-      transform: translateY(-50%);
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      min-width: 84px;
-      padding: 8px 10px 7px;
-      border-radius: 14px;
-      border: 2.5px solid #ef4444;
-      background: rgba(14, 16, 20, 0.95);
-      color: #ffffff;
-      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.28), 0 6px 22px rgba(0, 0, 0, 0.6);
-      pointer-events: none;
-      z-index: 16;
-      text-align: center;
-    }
-    .speed-warn-banner.show { display: flex; }
-    body.day .speed-warn-banner {
-      background: rgba(255, 255, 255, 0.97);
-      color: #0f172a;
-      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.22), 0 6px 20px rgba(0, 0, 0, 0.22);
-    }
-    .speed-warn-sign {
-      width: 54px;
-      height: 54px;
-      border-radius: 50%;
-      background: #ffffff;
-      border: 6px solid #dc2626;
-      color: #0f172a;
-      font-size: 20px;
-      font-weight: 900;
-      line-height: 1;
-      letter-spacing: -0.6px;
-      font-variant-numeric: tabular-nums;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-    }
-    .speed-warn-cur {
-      font-size: 16px;
-      font-weight: 900;
-      line-height: 1.05;
-      color: #ff4d67;
-      font-variant-numeric: tabular-nums;
-    }
-    body.day .speed-warn-cur { color: #dc2626; }
-    .speed-warn-over {
-      font-size: 10px;
-      font-weight: 900;
-      letter-spacing: 0.35px;
-      text-transform: uppercase;
-      color: #fca5a5;
-      line-height: 1.1;
-      font-variant-numeric: tabular-nums;
-    }
-    body.day .speed-warn-over { color: #b91c1c; }
-
-    .skip-stop-btn {
-      display: none;
-      width: 100%;
-      min-height: 44px;
-      padding: 0 10px;
-      border-radius: 11px;
-      border: 2px solid var(--accent);
-      background: rgba(18, 18, 18, 0.94);
-      color: var(--accent);
-      font-size: 13px;
-      font-weight: 900;
-      cursor: pointer;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-align: center;
-    }
-    .skip-stop-btn.show {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    body.day .skip-stop-btn {
-      background: rgba(255, 255, 255, 0.95);
-      color: #b45309;
-      border-color: #d97706;
-    }
-
-    .map-chip.span-2 { grid-column: 1 / -1; }
-    .map-chip.rec-on {
-      border-color: var(--err); color: var(--err);
-      box-shadow: 0 0 0 1px rgba(255, 61, 87, 0.28);
-    }
-    .gpx-section {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-      padding: 10px; margin-bottom: 10px;
-    }
-    .gpx-section-title {
-      font-size: 11px; font-weight: 900; color: var(--muted);
-      text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 8px;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    }
-    .gpx-track-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
-      padding: 8px 10px; margin-bottom: 8px; font-size: 12px; line-height: 1.4;
-    }
-    .gpx-track-name {
-      font-size: 14px; font-weight: 900; color: var(--text);
-      margin-bottom: 3px; word-break: break-word;
-    }
-    .gpx-track-meta {
-      color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
-    }
-    .gpx-stats-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px;
-    }
-    .gpx-stat-box {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
-      padding: 7px 8px; text-align: center;
-    }
-    .gpx-stat-val {
-      font-size: 18px; font-weight: 900; line-height: 1.05;
-      font-variant-numeric: tabular-nums; color: var(--text);
-    }
-    .gpx-stat-lbl {
-      font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-top: 2px;
-    }
-    .gpx-btn-row {
-      display: flex; gap: 6px; flex-wrap: wrap;
-    }
-    .gpx-btn-row button {
-      flex: 1; min-width: 84px; min-height: 40px; padding: 0 8px; border-radius: 9px;
-      border: 2px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer;
-    }
-    .gpx-btn-row button.primary { background: var(--accent); color: #000000; border-color: var(--accent); }
-    .gpx-btn-row button.ok-btn { border-color: var(--ok); color: var(--ok); background: rgba(0, 230, 118, 0.10); }
-    .gpx-btn-row button.danger { background: rgba(255, 61, 87, 0.16); color: var(--err); border-color: var(--err); }
-    .gpx-btn-row button:disabled { opacity: 0.4; cursor: default; }
-    .rec-dot {
-      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
-      background: var(--muted); margin-right: 5px; vertical-align: middle;
-    }
-    .rec-dot.live {
-      background: var(--err); box-shadow: 0 0 8px rgba(255, 61, 87, 0.8);
-      animation: recPulse 1.1s infinite ease-in-out;
-    }
-    @keyframes recPulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
-    }
-    .offline-progress-wrap {
-      display: none; margin-bottom: 8px;
-    }
-    .offline-progress-wrap.show { display: block; }
-    .offline-progress-bar {
-      height: 8px; border-radius: 999px; overflow: hidden;
-      background: var(--surface-2); border: 1px solid var(--border);
-    }
-    .offline-progress-fill {
-      height: 100%; width: 0%; background: var(--ok);
-      transition: width 0.18s linear;
-    }
-    .offline-progress-txt {
-      font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 4px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .pwa-status-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
-      font-size: 11px; color: var(--muted);
-    }
-    .pwa-install-btn {
-      min-height: 34px; padding: 0 10px; border-radius: 8px;
-      border: 2px solid var(--accent); background: var(--accent); color: #000000;
-      font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap;
-      display: none;
-    }
-    .pwa-install-btn.show { display: inline-flex; align-items: center; }
-
-    /* ===================== LANDSCAPE (RÕHTPAIGUTUS: KAART KESKEL) ===================== */
-    @media (orientation: landscape) and (min-width: 560px) {
-      .app {
-        position: relative;
-        max-width: none;
-        width: 100%;
-        padding-left: env(safe-area-inset-left, 0px);
-        padding-right: env(safe-area-inset-right, 0px);
-        display: grid;
-        grid-template-columns: clamp(205px, 27vw, 310px) minmax(0, 1fr) clamp(132px, 18vw, 198px);
-        grid-template-rows: auto auto minmax(0, 1fr) auto;
-      }
-
-      .main { display: contents; }
-      .landscape-panel-btn { display: inline-flex; align-items: center; justify-content: center; }
-
-      /* Vasak paneel: GPS/seaded, aadressiotsing, manöövri info, MGRS */
-      .topbar {
-        grid-column: 1; grid-row: 1;
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 4px;
-        padding: 6px;
-        border-right: 2px solid var(--border);
-        border-bottom: 1px solid var(--border);
-      }
-      .gps-pill {
-        grid-column: 1 / -1;
-        min-height: 36px; padding: 0 8px; font-size: 12px;
-      }
-      .topbar .icon-btn {
-        min-width: 0; min-height: 34px; padding: 0 3px; font-size: 10px;
-      }
-
-      .search-wrap {
-        grid-column: 1; grid-row: 2;
-        padding: 6px;
-        border-right: 2px solid var(--border);
-        border-bottom: 1px solid var(--border);
-      }
-      .search-row { gap: 4px; }
-      .search-input {
-        min-width: 0; min-height: 36px; padding: 0 7px; font-size: 13px;
-      }
-      .search-wrap .btn-primary,
-      .search-wrap .search-row .btn-primary,
-      .search-wrap .coord-go-btn {
-        min-height: 36px; width: 44px; min-width: 44px; padding: 0 6px; font-size: 12px;
-      }
-      .search-wrap .icon-btn {
-        min-width: 30px; min-height: 36px; padding: 0 4px; font-size: 11px;
-      }
-      .search-wrap .wp-btn {
-        width: 74px; min-width: 74px; padding: 0 4px; font-size: 10px;
-      }
-      .search-wrap .clear-btn {
-        width: 28px; min-width: 28px; padding: 0;
-      }
-      .coord-row { margin-top: 5px; gap: 4px; }
-      .coord-input { min-height: 36px; padding: 0 6px; font-size: 11px; }
-      .coord-select { width: 74px; min-width: 74px; max-width: 74px; min-height: 36px; padding: 0 3px; font-size: 10px; }
-      .route-profile-row { margin-top: 5px; gap: 4px; }
-      .profile-btn { min-height: 28px; padding: 0 3px; font-size: 10px; }
-      .results {
-        left: 6px; right: auto; top: 46px;
-        width: min(380px, 54vw);
-        max-height: calc(100dvh - 110px);
-        z-index: 45;
-      }
-
-      .maneuver-box {
-        grid-column: 1; grid-row: 3;
-        align-self: stretch;
-        display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 0;
-        padding: 8px;
-        border-right: 2px solid var(--border);
-        border-bottom: 1px solid var(--border);
-        overflow: hidden;
-      }
-      .maneuver-main { gap: 8px; }
-      .maneuver-icon { width: 46px; height: 46px; }
-      .turn-dist { font-size: 26px; }
-      .turn-desc {
-        font-size: 14px; line-height: 1.2;
-        white-space: normal;
-        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      }
-      .turn-street {
-        font-size: 12px; line-height: 1.2;
-        white-space: normal;
-        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      }
-      .lane-guidance-bar {
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-top: 6px;
-        padding-top: 6px;
-      }
-      .lane-cell { width: 28px; height: 28px; }
-      .lane-cell svg { width: 22px; height: 22px; }
-      .lanes-track.dense .lane-cell { width: 24px; height: 26px; }
-      .lanes-track.dense .lane-cell svg { width: 19px; height: 19px; }
-      .lane-badge { font-size: 11px; padding: 3px 6px; }
-
-      .mgrs-bar {
-        grid-column: 1; grid-row: 4;
-        flex-direction: column; align-items: flex-start; gap: 2px;
-        padding: 6px 8px;
-        border-right: 2px solid var(--border);
-        border-bottom: none;
-      }
-      .mgrs-val { font-size: 12px; }
-      .roads-status { font-size: 11px; }
-
-      /* KESKMINE VEERG: NAVIGATSIOONI KAART TÄISKÕRGUSES JA KESKSEL KOHAL */
-      .canvas-wrap {
-        grid-column: 2;
-        grid-row: 1 / -1;
-        min-width: 0;
-        min-height: 0;
-      }
-
-      /* PEIDETUD VASAK / PAREM PANEEL RÕHTVAATES: MAKSIMAALNE KAARDIRUUM */
-      body.landscape-panel-hidden .app {
-        grid-template-columns: 0px minmax(0, 1fr) clamp(138px, 19vw, 210px);
-      }
-      body.stats-panel-hidden .app {
-        grid-template-columns: clamp(205px, 27vw, 310px) minmax(0, 1fr) 0px;
-      }
-      body.landscape-panel-hidden.stats-panel-hidden .app {
-        grid-template-columns: 0px minmax(0, 1fr) 0px;
-      }
-      body.landscape-panel-hidden .topbar,
-      body.landscape-panel-hidden .search-wrap,
-      body.landscape-panel-hidden .mgrs-bar {
-        display: none;
-      }
-      body.landscape-panel-hidden .maneuver-box {
-        position: absolute;
-        top: 56px;
-        left: calc(env(safe-area-inset-left, 0px) + 8px);
-        right: auto;
-        width: auto;
-        max-width: min(370px, 50vw);
-        min-height: 0;
-        padding: 8px 12px;
-        gap: 0;
-        border: 2px solid var(--border);
-        border-radius: 14px;
-        background: rgba(18, 18, 18, 0.88);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-        pointer-events: none;
-        z-index: 20;
-      }
-      body.landscape-panel-hidden .maneuver-main { gap: 10px; }
-      body.day.landscape-panel-hidden .maneuver-box {
-        background: rgba(242, 242, 242, 0.93);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
-      }
-      body.landscape-panel-hidden .maneuver-icon { width: 92px; height: 92px; border-radius: 14px; }
-      body.landscape-panel-hidden .turn-dist { font-size: 38px; }
-      body.landscape-panel-hidden .turn-desc { font-size: 17px; }
-      body.landscape-panel-hidden .turn-street { font-size: 13px; }
-      body.landscape-panel-hidden .lane-guidance-bar { flex-wrap: nowrap; gap: 8px; margin-top: 7px; padding-top: 7px; }
-      body.landscape-panel-hidden .lane-cell { width: 32px; height: 32px; }
-      body.landscape-panel-hidden .lane-cell svg { width: 24px; height: 24px; }
-      body.landscape-panel-hidden .lane-badge { font-size: 11.5px; padding: 3px 7px; }
-      body.landscape-panel-hidden .canvas-overlay-top {
-        top: 6px;
-        left: calc(env(safe-area-inset-left, 0px) + 8px);
-        right: 8px;
-        max-width: none;
-        flex-direction: row;
-        flex-wrap: nowrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        z-index: 21;
-      }
-      body.landscape-panel-hidden .badge {
-        min-height: 44px;
-        padding: 0 12px;
-        border-radius: 11px;
-        border-width: 2px;
-        font-size: clamp(14.5px, 1.9vw, 19px);
-        font-weight: 900;
-        line-height: 1.1;
-      }
-      body.landscape-panel-hidden .compass-badge {
-        padding: 0 12px 0 7px;
-        gap: 7px;
-      }
-      body.landscape-panel-hidden .compass-dial {
-        width: 28px;
-        height: 28px;
-      }
-      body.landscape-panel-hidden .precip-legend {
-        top: 56px;
-        right: 8px;
-        left: auto;
-      }
-      body.landscape-panel-hidden .poi-toast {
-        top: auto;
-        bottom: 68px;
-      }
-
-      .map-controls-list {
-        grid-template-columns: repeat(2, minmax(128px, 152px));
-        gap: 6px;
-        padding: 8px;
-      }
-      .controls-toggle-row {
-        grid-template-columns: minmax(106px, 132px) minmax(82px, 108px) minmax(96px, 124px);
-        gap: 7px;
-      }
-      .controls-toggle,
-      .landscape-panel-btn,
-      .poi-toggle-btn { min-height: 50px; font-size: 15px; }
-      .map-controls-list .map-chip { min-height: 44px; font-size: 13px; }
-
-      /* Parem paneel: kiirus, aeg+ETA, jäänud vahemaa ja TEEKOND/KOMPASS + 2D/3D lülitid */
-      .bottombar {
-        grid-column: 3;
-        grid-row: 1 / -1;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        align-items: stretch;
-        gap: 6px;
-        padding: 6px;
-        border-top: none;
-        border-left: 2px solid var(--border);
-      }
-      body.landscape-panel-hidden .route-progress-wrap {
-        top: 56px;
-        right: 8px;
-      }
-      body.has-route-progress .precip-legend {
-        right: 64px;
-      }
-      body.has-route-progress .curve-warn-banner,
-      body.has-route-progress .speed-warn-banner {
-        right: 64px;
-      }
-      .stat {
-        flex: 1;
-        background: var(--bg);
-        border: 1.5px solid var(--border);
-        border-radius: 11px;
-        padding: 6px;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-      }
-      .stat-val { font-size: clamp(28px, 3.8vw, 40px); letter-spacing: -0.5px; }
-      .stat-speed .stat-val { font-size: clamp(34px, 4.5vw, 48px); }
-      .stat-lbl,
-      .stat-sub { font-size: clamp(12px, 1.45vw, 15px); margin-top: 3px; }
-      .bottombar .mode-btn-group {
-        width: 100%; display: flex; flex-direction: row; gap: 4px; flex-shrink: 0;
-      }
-      .mode-btn {
-        flex: 1.6; min-width: 0;
-        min-height: 54px; padding: 0 5px; font-size: clamp(12px, 1.6vw, 17px);
-      }
-    }
-
-    @media (orientation: landscape) and (max-height: 480px) {
-      .canvas-controls-left { bottom: 6px; left: 6px; gap: 5px; max-width: calc(100% - 62px); }
-      .map-controls-list {
-        grid-template-columns: repeat(2, minmax(112px, 136px));
-        gap: 5px;
-        padding: 6px;
-      }
-      .controls-toggle-row {
-        grid-template-columns: minmax(90px, 114px) minmax(72px, 94px) minmax(84px, 108px);
-        gap: 5px;
-      }
-      .canvas-controls-right { gap: 5px; bottom: 6px; right: 6px; }
-      .map-chip { min-height: 38px; padding: 0 6px; font-size: 12px; border-radius: 10px; }
-      .map-controls-list .map-chip { min-height: 36px; padding: 0 6px; font-size: 11.5px; }
-      .controls-toggle,
-      .landscape-panel-btn,
-      .poi-toggle-btn { min-height: 42px; padding: 0 6px; border-radius: 10px; font-size: 13px; }
-      body.landscape-panel-hidden.show-mgrs-bar .mgrs-bar { bottom: 54px; }
-      body.landscape-panel-hidden .poi-toast { bottom: 56px; }
-      .fab { width: 42px; min-width: 42px; min-height: 38px; font-size: 18px; border-radius: 10px; }
-      .fab.view3d-fab { font-size: 12.5px; }
-      .fab.precip-fab { font-size: 10px; }
-      .precip-legend { top: 48px; width: 142px; padding: 4px 6px; }
-      body.landscape-panel-hidden .precip-legend { top: 52px; right: 6px; left: auto; width: 142px; padding: 4px 6px; }
-      .osm-credit { right: 54px; font-size: 9px; }
-      .badge { min-height: 36px; padding: 0 9px; font-size: 13px; }
-      body.landscape-panel-hidden .canvas-overlay-top {
-        top: 6px;
-        left: calc(env(safe-area-inset-left, 0px) + 6px);
-        right: 6px;
-        max-width: none;
-        flex-direction: row;
-        flex-wrap: nowrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 5px;
-        z-index: 21;
-      }
-      body.landscape-panel-hidden .badge {
-        min-height: 40px;
-        padding: 0 10px;
-        border-radius: 10px;
-        border-width: 2px;
-        font-size: clamp(13.5px, 1.85vw, 17px);
-        font-weight: 900;
-        line-height: 1.1;
-      }
-      body.landscape-panel-hidden .compass-badge {
-        padding: 0 10px 0 6px;
-        gap: 6px;
-      }
-      body.landscape-panel-hidden .compass-dial {
-        width: 24px;
-        height: 24px;
-      }
-      .maneuver-icon { width: 40px; height: 40px; }
-      .turn-dist { font-size: 23px; }
-      body.landscape-panel-hidden .maneuver-icon { width: 80px; height: 80px; border-radius: 13px; }
-      body.landscape-panel-hidden .turn-dist { font-size: 32px; }
-      body.landscape-panel-hidden .maneuver-box {
-        top: 52px;
-        left: calc(env(safe-area-inset-left, 0px) + 6px);
-        right: auto;
-        max-width: min(310px, 46vw);
-        padding: 6px 10px;
-        gap: 0;
-      }
-      body.landscape-panel-hidden .maneuver-main { gap: 8px; }
-      body.landscape-panel-hidden .turn-desc { font-size: 15px; }
-      body.landscape-panel-hidden .turn-street { font-size: 12px; }
-      body.landscape-panel-hidden .lane-guidance-bar { gap: 6px; margin-top: 5px; padding-top: 5px; }
-      body.landscape-panel-hidden .lane-cell { width: 26px; height: 26px; }
-      body.landscape-panel-hidden .lane-cell svg { width: 20px; height: 20px; }
-      body.landscape-panel-hidden .lane-badge { font-size: 10.5px; padding: 2px 6px; }
-      .bottombar { gap: 3px; padding: 4px 5px; }
-      .route-progress-wrap {
-        right: 6px;
-        top: 48px;
-        bottom: 180px;
-        width: 42px;
-        padding: 5px 3px;
-        gap: 4px;
-        border-radius: 10px;
-      }
-      .canvas-wrap:has(#recenterBtn.show) .route-progress-wrap {
-        bottom: 222px;
-      }
-      body.landscape-panel-hidden .route-progress-wrap {
-        top: 52px;
-        right: 6px;
-      }
-      body.has-route-progress .precip-legend,
-      body.has-route-progress .curve-warn-banner,
-      body.has-route-progress .speed-warn-banner {
-        right: 54px;
-      }
-      .speed-warn-banner { min-width: 72px; padding: 6px 8px 5px; gap: 3px; }
-      .speed-warn-sign { width: 44px; height: 44px; border-width: 5px; font-size: 17px; }
-      .speed-warn-cur { font-size: 14px; }
-      .route-progress-track { width: 12px; }
-      .route-progress-stop,
-      .route-progress-end { width: 10px; height: 10px; }
-      .route-progress-marker { width: 17px; height: 17px; border-width: 2.5px; }
-      .route-progress-start { width: 8px; height: 8px; }
-      .route-progress-pct { font-size: 11px; }
-      .stat { flex: 1; padding: 3px 4px; border-radius: 9px; justify-content: center; }
-      .stat-val { font-size: clamp(24px, min(7vh, 3.6vw), 32px); letter-spacing: -0.6px; line-height: 1; }
-      .stat-speed .stat-val { font-size: clamp(28px, min(7.8vh, 4.4vw), 38px); }
-      .stat-lbl { font-size: 11px; margin-top: 1px; line-height: 1; }
-      .bottombar .mode-btn-group { gap: 3px; }
-      .mode-btn { min-height: 42px; padding: 0 4px; font-size: clamp(11px, 3.2vh, 15px); }
-    }
-  </style>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div id="errBar" class="err-bar"></div>
@@ -2122,6 +49,7 @@
         <button class="profile-btn" data-profile="curvy" type="button">CURVY</button>
         <button class="profile-btn" data-profile="gravel" type="button">GRAVEL</button>
       </div>
+      <div id="quickPlacesRow" class="quick-places-row" aria-label="Quick places"></div>
       <div id="results" class="results"></div>
     </div>
 
@@ -2271,11 +199,33 @@
               </div>
               <small id="poiQuickMeta">--</small>
             </div>
+            <button id="poiQuickFavBtn" class="poi-quick-fav" type="button" title="Save to favorites" aria-label="Save to favorites">☆</button>
             <button id="poiQuickCloseBtn" class="poi-quick-close" type="button" aria-label="Close">✕</button>
           </div>
           <div class="poi-quick-actions">
             <button id="poiQuickGoBtn" class="poi-quick-go" type="button">GO</button>
             <button id="poiQuickStopBtn" class="poi-quick-stop" type="button">+ STOP</button>
+          </div>
+        </div>
+
+        <div id="altRoutesBar" class="alt-routes-bar" role="group" aria-label="Alternative routes"></div>
+
+        <div id="arrivalCard" class="arrival-card" role="dialog" aria-label="Arrival summary">
+          <div class="arrival-head">
+            <div class="arrival-title-wrap">
+              <span class="arrival-badge">ARRIVED</span>
+              <strong id="arrivalDestName" class="arrival-dest">Destination</strong>
+            </div>
+          </div>
+          <div class="arrival-stats-grid">
+            <div class="arrival-stat"><strong id="arrivalDistVal">--</strong><span>Distance</span></div>
+            <div class="arrival-stat"><strong id="arrivalTimeVal">--</strong><span>Ride time</span></div>
+            <div class="arrival-stat"><strong id="arrivalAvgVal">--</strong><span>Avg speed</span></div>
+            <div class="arrival-stat"><strong id="arrivalMaxVal">--</strong><span>Max speed</span></div>
+          </div>
+          <div class="arrival-actions">
+            <button id="arrivalClearBtn" class="arrival-clear-btn" type="button">CLEAR ROUTE</button>
+            <button id="arrivalKeepBtn" class="arrival-keep-btn" type="button">KEEP</button>
           </div>
         </div>
 
@@ -2534,14 +484,14 @@
         </details>
 
         <details class="manual-sec">
-          <summary>2. Search, Coordinates &amp; Route Profiles</summary>
+          <summary>2. Search, Saved Places, Alternatives &amp; Route Profiles</summary>
           <ul>
             <li><strong>Address Search (<span class="m-key">SEARCH</span>):</strong> type any street, town, or place name for autocomplete suggestions, or tap <span class="m-key">✕</span> to clear the active route.</li>
-            <li><strong>Exact Coordinates (<span class="m-key">COORDS ▾</span>):</strong> navigate directly to <em>MGRS</em>, <em>Decimal Degrees</em> (e.g. <code>59.437, 24.754</code>), <em>DDM</em>, <em>DMS</em>, or <em>UTM</em>.</li>
-            <li><strong>Route Profiles:</strong>
-              <em>Direct</em> (fastest), <em>Twisty</em> (curvy backroads), <em>Scenic</em> (secondary scenic roads), <em>No Hwy</em> (avoids motorways), and <em>Gravel</em> (allows unpaved roads).</li>
-            <li><strong>Waypoints (<span class="m-key">STOPS</span>):</strong> add stops via search, <span class="m-key">PICK ON MAP</span>, POI quick card/list (<span class="m-key">+ STOP</span>), or long-pressing the map. Reorder or remove stops anytime, or tap <span class="m-key">SKIP STOP</span> while riding.</li>
-            <li><strong>Auto-Reroute:</strong> going off-route recalculates automatically, or tap <span class="m-key">REROUTE</span> manually.</li>
+            <li><strong>Quick Places (<span class="m-key">⌂ HOME</span>, <span class="m-key">★ SAVED</span> &amp; Recents):</strong> 1-tap chips right below the search bar navigate Home, open your Saved Places &amp; Recent Destinations list, or repeat recent rides. Tap <span class="m-key">☆</span> on any map pin or POI quick card to save it as a favorite.</li>
+            <li><strong>Exact Coordinates (<span class="m-key">COORDS ▾</span>):</strong> navigate directly to <em>MGRS</em>, <em>Decimal Degrees</em> (e.g. <code>59.437, 24.754</code>), <em>DDM</em>, <em>DMS</em>, <em>UTM</em>, or <em>L-EST97</em>.</li>
+            <li><strong>Route Profiles &amp; Alternative Routes:</strong> choose <em>DIRECT</em>, <em>CURVY</em>, or <em>GRAVEL</em>. When multiple distinct routes exist, tap the bottom route pills (<span class="m-key">1</span>, <span class="m-key">2</span>, <span class="m-key">3</span>) to compare alternatives (shown as dashed blue lines on the map) and switch instantaneously.</li>
+            <li><strong>Waypoints (<span class="m-key">+ STOP</span>):</strong> add stops via search, <span class="m-key">PICK ON MAP</span>, POI quick card/list (<span class="m-key">+ STOP</span>), or long-pressing the map. Reorder or remove stops anytime, or tap <span class="m-key">SKIP STOP</span> while riding.</li>
+            <li><strong>Auto-Reroute &amp; Arrival Summary:</strong> going off-route recalculates automatically. On arrival, a ride summary card shows total distance, elapsed time, and average/max speed with a 1-tap <span class="m-key">CLEAR ROUTE</span> button.</li>
           </ul>
         </details>
 
@@ -2551,7 +501,7 @@
             <li>Tap <span class="m-key">POIs</span> to toggle <strong>Fuel</strong>, <strong>Food</strong>, <strong>Cafés</strong>, and <strong>Lodging</strong> (multi-select with live per-category counts, or <span class="m-key">ENABLE ALL POIs</span>).</li>
             <li><strong>Radius Rings (<span class="m-key">1 km</span> – <span class="m-key">100 km</span>):</strong> sets both the search and map display radius around you (remembered across restarts) and refreshes automatically as you ride forward.</li>
             <li><strong><span class="m-key">ON ROUTE</span> Filter:</strong> when navigating, filters POIs to places within 1.5 km of your remaining route ahead. Each list row also has a quick <span class="m-key">+ STOP</span> button.</li>
-            <li><strong>Tap any POI pin on the map:</strong> opens a preview card with <span class="m-key">GO</span> and <span class="m-key">+ STOP</span> without overwriting your route. Pins showing <span class="m-key">+N</span> group nearby places — zoom in to reveal each one.</li>
+            <li><strong>Tap any POI pin on the map:</strong> opens a preview card with <span class="m-key">☆</span> (favorite), <span class="m-key">GO</span>, and <span class="m-key">+ STOP</span> without overwriting your route. Pins showing <span class="m-key">+N</span> group nearby places — zoom in to reveal each one.</li>
           </ul>
         </details>
 
@@ -2606,10 +556,10 @@
         <details class="manual-sec">
           <summary>8. Display, Power &amp; Riding Tips</summary>
           <ul>
-            <li><strong><span class="m-key">MENU → AWAKE</span>:</strong> keeps your screen on while riding (Screen Wake Lock).</li>
+            <li><strong>Auto-Awake &amp; <span class="m-key">MENU → AWAKE</span>:</strong> Screen Wake Lock turns on automatically when a route starts so your display never sleeps mid-ride (turn <span class="m-key">AWAKE</span> OFF manually anytime to override).</li>
             <li><strong><span class="m-key">MENU → NIGHT / DAY / AUTO</span>:</strong> switches themes manually or automatically by local sunrise/sunset.</li>
             <li><strong><span class="m-key">MENU → STATS</span>:</strong> hides or shows the bottom speed/ETA strip for extra map space.</li>
-            <li><strong>Keep screen unlocked:</strong> mobile browsers pause GPS, motion sensors, and voice guidance if the screen is locked — keep MotoNav visible on your handlebar mount with <span class="m-key">AWAKE</span> enabled.</li>
+            <li><strong>Keep screen unlocked:</strong> mobile browsers pause GPS, motion sensors, and voice guidance if the screen is locked — keep MotoNav visible on your handlebar mount.</li>
           </ul>
         </details>
       </div>
@@ -2705,6 +655,38 @@
     </div>
   </div>
 
+  <div id="savedPlacesModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>Saved Places &amp; Recents</span>
+        <button id="savedModalCloseBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="saved-section-title">
+        <span>Home</span>
+        <div style="display:flex;gap:5px;">
+          <button id="savedSetHomeGpsBtn" class="saved-inline-btn" type="button">SET FROM GPS</button>
+          <button id="savedSetHomeDestBtn" class="saved-inline-btn" type="button">SET CURRENT DEST</button>
+        </div>
+      </div>
+      <div id="savedHomeBox" class="saved-place-list"></div>
+
+      <div class="saved-section-title">
+        <span>Favorites (★)</span>
+        <button id="savedSaveDestBtn" class="saved-inline-btn" type="button">+ SAVE CURRENT DEST</button>
+      </div>
+      <div id="savedFavList" class="saved-place-list"></div>
+
+      <div class="saved-section-title">
+        <span>Recent Destinations</span>
+        <button id="savedClearRecentsBtn" class="saved-inline-btn" type="button">CLEAR</button>
+      </div>
+      <div id="savedRecentList" class="saved-place-list"></div>
+    </div>
+  </div>
+
+  <script src="/js/ee-pois.js"></script>
+  <script src="/js/mvt-decoder.js"></script>
+  <script src="/js/cache-db.js"></script>
   <script>
     function showTopErr(text) {
       var bar = document.getElementById("errBar");
@@ -2823,7 +805,19 @@
         crashIceContactVal: $("crashIceContactVal"), crashIceMedRow: $("crashIceMedRow"),
         crashIceMedVal: $("crashIceMedVal"), crashDeliveryVal: $("crashDeliveryVal"),
         crashSmsBtn: $("crashSmsBtn"), crashCallIceBtn: $("crashCallIceBtn"),
-        crashMuteBtn: $("crashMuteBtn"), crashDismissBtn: $("crashDismissBtn")
+        crashMuteBtn: $("crashMuteBtn"), crashDismissBtn: $("crashDismissBtn"),
+        quickPlacesRow: $("quickPlacesRow"),
+        poiQuickFavBtn: $("poiQuickFavBtn"),
+        altRoutesBar: $("altRoutesBar"),
+        arrivalCard: $("arrivalCard"), arrivalDestName: $("arrivalDestName"),
+        arrivalDistVal: $("arrivalDistVal"), arrivalTimeVal: $("arrivalTimeVal"),
+        arrivalAvgVal: $("arrivalAvgVal"), arrivalMaxVal: $("arrivalMaxVal"),
+        arrivalClearBtn: $("arrivalClearBtn"), arrivalKeepBtn: $("arrivalKeepBtn"),
+        savedPlacesModal: $("savedPlacesModal"), savedModalCloseBtn: $("savedModalCloseBtn"),
+        savedSetHomeGpsBtn: $("savedSetHomeGpsBtn"), savedSetHomeDestBtn: $("savedSetHomeDestBtn"),
+        savedHomeBox: $("savedHomeBox"), savedSaveDestBtn: $("savedSaveDestBtn"),
+        savedFavList: $("savedFavList"), savedClearRecentsBtn: $("savedClearRecentsBtn"),
+        savedRecentList: $("savedRecentList")
       };
 
       const PALETTES = {
@@ -2918,303 +912,7 @@
       // Võrdlusmeetodil (Google Maps + VisitEstonia / piirkondlikud turismiportaalid + Tanklad.ee + Maa- ja Ruumiamet In-ADS)
       // kontrollitud üleriigiline Eesti huvipunktide baasnimistu (kõik 15 maakonda, sh eraldi kohvikud).
       // Formaat: [id, catId, name, officialAddrForInAds, subLabel, baselineLat, baselineLon]
-      const EE_VERIFIED_POIS = [
-        // ==================== 1. VÕRUMAA (46) ====================
-        ["ee_voru_f1",  "fuel",  "Circle K Võru Kesklinna", "Jüri tn 45, Võru linn", "Jüri tn 45, Võru · 24/7", 57.8390, 27.0063],
-        ["ee_voru_f2",  "fuel",  "Circle K Võru Pikk tn Automaat", "Pikk tn 21a, Võru linn", "Pikk tn 21a, Võru · 24/7 automaat", 57.8390, 27.0225],
-        ["ee_voru_f3",  "fuel",  "Olerex Võru Räpina mnt", "Räpina mnt 18, Võru linn", "Räpina mnt 18, Võru · 95/98/D", 57.8501, 27.0170],
-        ["ee_voru_f4",  "fuel",  "Olerex Võru Tallinna mnt", "Tallinna mnt 38, Võru linn", "Tallinna mnt 38, Võru · 24/7 · LPG", 57.8588, 26.9896],
-        ["ee_voru_f5",  "fuel",  "Terminal Oil Võru", "Räpina mnt 11, Võru linn", "Räpina mnt 11, Võru · 24/7 · pood", 57.8485, 27.0114],
-        ["ee_voru_f6",  "fuel",  "Neste Express Võru (Jüri)", "Jüri tn 83a, Võru linn", "Jüri tn 83a, Võru · 24/7 · 95/98/D", 57.8321, 27.0132],
-        ["ee_voru_f7",  "fuel",  "Neste Express Võru D", "Pikk tn 6, Võru linn", "Pikk tn 6, Võru · 24/7 · Diisel", 57.8435, 27.0145],
-        ["ee_voru_f8",  "fuel",  "Alexela Võru", "Kose tee 6, Võru linn", "Kose tee 6, Võru · 95/98/D/LPG/CNG", 57.8240, 27.0270],
-        ["ee_voru_c1",  "cafe",  "Katariina Kohvik", "Katariina allee 4, Võru linn", "Katariina allee 4, Võru", 57.8468, 26.9958],
-        ["ee_voru_c2",  "cafe",  "Kohvik Mantelahi", "Vabaduse tn 7, Võru linn", "Vabaduse tn 7, Võru", 57.8446, 26.9992],
-        ["ee_voru_c3",  "cafe",  "Spring Cafe", "Petseri tn 20, Võru linn", "Petseri tn 20, Võru", 57.8390, 27.0005],
-        ["ee_voru_c4",  "cafe",  "Kohvik Pannukas", "Jüri tn 32a, Võru linn", "Jüri tn 32a, Võru", 57.8419, 27.0036],
-        ["ee_voru_c5",  "cafe",  "Koidula Kohvik", "F. R. Kreutzwaldi tn 42, Võru linn", "F. R. Kreutzwaldi tn 42, Võru", 57.8407, 27.0015],
-        ["ee_voru_c6",  "cafe",  "Kohvik Soopärl", "F. R. Kreutzwaldi tn 106, Võru linn", "F. R. Kreutzwaldi tn 106, Võru", 57.8295, 27.0110],
-        ["ee_voru_s1",  "food",  "Pubi nr. 17", "Jüri tn 17, Võru linn", "Jüri tn 17, Võru", 57.84567, 26.99986],
-        ["ee_voru_s2",  "food",  "Ränduri Pubi", "Jüri tn 36, Võru linn", "Jüri tn 36, Võru", 57.8410, 27.0044],
-        ["ee_voru_s3",  "food",  "Mõisa Ait Pubi", "Jüri tn 20c, Võru linn", "Jüri tn 20c, Võru", 57.8450, 27.0007],
-        ["ee_voru_s4",  "food",  "Kolm. Restoran", "Jüri tn 26, Võru linn", "Jüri tn 26, Võru", 57.8435, 27.0021],
-        ["ee_voru_s6",  "food",  "Stedingu Maja - Resto & Kohtumispaik", "F. R. Kreutzwaldi tn 15, Võru linn", "F. R. Kreutzwaldi tn 15, Võru", 57.8461, 26.9968],
-        ["ee_voru_s8",  "food",  "Pizza Olive", "Seminari tn 5, Võru linn", "Seminari tn 5, Võru", 57.8482, 26.9968],
-        ["ee_voru_s10", "food",  "Eva Sushi Võru", "Vabaduse tn 12a, Võru linn", "Vabaduse tn 12a, Võru", 57.8453, 27.0020],
-        ["ee_voru_s12", "food",  "TOJ Sushi", "Jüri tn 22a, Võru linn", "Jüri tn 22a, Võru", 57.8442, 27.0014],
-        ["ee_voru_s13", "food",  "Tandoori House", "Seminari tn 3, Võru linn", "Seminari tn 3, Võru", 57.8484, 26.9973],
-        ["ee_voru_s14", "food",  "Indigo Grill & Curry", "F. R. Kreutzwaldi tn 52, Võru linn", "F. R. Kreutzwaldi tn 52, Võru", 57.8391, 27.0032],
-        ["ee_voru_s15", "food",  "Võru Namaste - Aasia restoran", "Kooli tn 6, Võru linn", "Kooli tn 6 (Kagukeskus), Võru", 57.8447, 27.0098],
-        ["ee_voru_s16", "food",  "Kebab Tarõ", "Kooli tn 6, Võru linn", "Kooli tn 6 (Kagukeskus), Võru", 57.8448, 27.0101],
-        ["ee_voru_s17", "food",  "Võru Pizzakiosk", "Kooli tn 6, Võru linn", "Kooli tn 6 (Kagukeskus), Võru", 57.8446, 27.0095],
-        ["ee_voru_s18", "food",  "Hesburger Võru", "Jüri tn 83, Võru linn", "Jüri tn 83, Võru", 57.8324, 27.0126],
-        ["ee_voru_s19", "food",  "Peetri Pizza Võru", "Jüri tn 85, Võru linn", "Jüri tn 85, Võru", 57.8318, 27.0133],
-        ["ee_voru_s20", "food",  "Jaagumäe Toidukeskus", "F. R. Kreutzwaldi tn 27, Võru linn", "F. R. Kreutzwaldi tn 27, Võru", 57.8439, 26.9988],
-        ["ee_voru_s22", "food",  "Kubija Hotell-Loodusspaa Restoran", "Männiku tn 43a, Võru linn", "Männiku tn 43a, Võru", 57.8172, 27.0018],
-        ["ee_voru_s24", "food",  "Hämsa Maheresto", "Andsujärve tee 11, Meegomäe küla", "Andsujärve tee 11, Meegomäe", 57.8075, 27.0265],
-        ["ee_voru_s25", "food",  "Väimela Maitsed", "Põlva tee 9, Väimela alevik", "Põlva tee 9, Väimela", 57.8935, 27.0110],
-        ["ee_voru_m1",  "sleep", "Georgi Hotell", "Jüri tn 38a, Võru linn", "Jüri tn 38a, Võru", 57.8405, 27.0049],
-        ["ee_voru_m2",  "sleep", "Hotell Tamula", "Vee tn 4, Võru linn", "Vee tn 4, Võru", 57.8453, 26.9912],
-        ["ee_voru_m3",  "sleep", "Kubija Hotell-Loodusspaa", "Männiku tn 43a, Võru linn", "Männiku tn 43a, Võru", 57.8172, 27.0018],
-        ["ee_voru_m4",  "sleep", "Ränduri Külalistemaja", "Jüri tn 36, Võru linn", "Jüri tn 36, Võru", 57.8410, 27.0044],
-        ["ee_voru_m5",  "sleep", "Mõisa Ait Külalistemaja", "Jüri tn 20c, Võru linn", "Jüri tn 20c, Võru", 57.8450, 27.0007],
-        ["ee_voru_m6",  "sleep", "Kagu Hostel", "Räpina mnt 7a, Võru linn", "Räpina mnt 7a, Võru", 57.8473, 27.0067],
-        ["ee_voru_m7",  "sleep", "TAEVAS Külalistemaja", "Katariina allee 6b/1, Võru linn", "Katariina allee 6b/1, Võru", 57.8463, 26.9949],
-        ["ee_voru_m8",  "sleep", "Hermes Külalistemaja", "Jüri tn 32a, Võru linn", "Jüri tn 32a, Võru", 57.8419, 27.0036],
-        ["ee_voru_m9",  "sleep", "Uma Kuup Külaliskorterid", "L. Koidula tn 6, Võru linn", "L. Koidula tn 6, Võru", 57.8477, 26.9936],
-        ["ee_voru_m10", "sleep", "Puhkekodu nr. 17", "Jüri tn 17, Võru linn", "Jüri tn 17, Võru", 57.84567, 26.99986],
-        ["ee_voru_m11", "sleep", "Freinholdi Maja Külaliskorterid", "F. R. Kreutzwaldi tn 52, Võru linn", "F. R. Kreutzwaldi tn 52, Võru", 57.8391, 27.0032],
-        ["ee_voru_m12", "sleep", "Hämsaare Puhketalu & Karavanipark", "Andsujärve tee 11, Meegomäe küla", "Andsujärve tee 11, Meegomäe", 57.8075, 27.0265],
-        ["ee_voru_m13", "sleep", "Hämsaare Külalistemaja", "Andsujärve tee 19, Meegomäe küla", "Andsujärve tee 19, Meegomäe", 57.8070, 27.0274],
-
-        // ==================== 2. PÕLVAMAA (8) ====================
-        ["ee_polva_f1", "fuel",  "Circle K Põlva", "Kesk tn 43, Põlva linn", "Kesk tn 43, Põlva · 24/7", 58.0532, 27.0540],
-        ["ee_polva_f2", "fuel",  "Olerex Põlva", "Tartu mnt 1b, Põlva linn", "Tartu mnt 1b, Põlva · 24/7 · LPG", 58.0592, 27.0570],
-        ["ee_polva_c1", "cafe",  "Tillu Kohvik", "Jaama tn 52, Põlva linn", "Jaama tn 52, Põlva · talupood & pagarikoda", 58.0622, 27.0725],
-        ["ee_polva_s1", "food",  "Pesa Hotelli Restoran", "Uus tn 5, Põlva linn", "Uus tn 5, Põlva", 58.0554, 27.0562],
-        ["ee_polva_s2", "food",  "Kiudoski Restoraan", "Tartu mnt 2, Räpina linn", "Tartu mnt 2, Räpina", 58.0982, 27.4622],
-        ["ee_polva_s3", "food",  "Puuriida Pubi", "Kooli tn 16, Räpina linn", "Kooli tn 16, Räpina", 58.0962, 27.4660],
-        ["ee_polva_m1", "sleep", "Pesa Hotell", "Uus tn 5, Põlva linn", "Uus tn 5, Põlva", 58.0554, 27.0562],
-        ["ee_polva_m2", "sleep", "Hotell Räpina", "Tartu mnt 2, Räpina linn", "Tartu mnt 2, Räpina", 58.0982, 27.4622],
-
-        // ==================== 3. VALGAMAA (9) ====================
-        ["ee_valga_f1", "fuel",  "Circle K Valga", "Pikk tn 1, Valga linn", "Pikk tn 1, Valga · 24/7", 57.7792, 26.0405],
-        ["ee_valga_f2", "fuel",  "Olerex Valga Automaat", "Transpordi tn 1, Valga linn", "Transpordi tn 1, Valga · 24/7", 57.7852, 26.0645],
-        ["ee_valga_c1", "cafe",  "Kohvik Läti Saatkond", "Kevade tn 4, Tõrva linn", "Kevade tn 4, Tõrva", 58.0038, 25.9262],
-        ["ee_valga_s1", "food",  "Hotell Metsise Restoran", "J. Kuperjanovi tn 63, Valga linn", "J. Kuperjanovi tn 63, Valga", 57.7812, 26.0502],
-        ["ee_valga_s2", "food",  "GMP Pühajärve Restoran", "Tennisevälja tn 1, Otepää linn", "Tennisevälja tn 1, Otepää", 58.0372, 26.4692],
-        ["ee_valga_s3", "food",  "Hotell Karupesa Restoran", "Tehvandi tn 1, Otepää linn", "Tehvandi tn 1, Otepää", 58.0522, 26.5005],
-        ["ee_valga_m1", "sleep", "Hotell Metsis", "J. Kuperjanovi tn 63, Valga linn", "J. Kuperjanovi tn 63, Valga", 57.7812, 26.0502],
-        ["ee_valga_m2", "sleep", "GMP Clubhotel Apartments", "Tennisevälja tn 1, Otepää linn", "Tennisevälja tn 1, Otepää", 58.0372, 26.4692],
-        ["ee_valga_m3", "sleep", "Hotell Karupesa", "Tehvandi tn 1, Otepää linn", "Tehvandi tn 1, Otepää", 58.0522, 26.5005],
-
-        // ==================== 4. TARTUMAA (30) ====================
-        ["ee_tartu_f1",  "fuel",  "Circle K Tartu Turu", "Turu tn 6, Tartu linn", "Turu tn 6, Tartu · 24/7", 58.3772, 26.7318],
-        ["ee_tartu_f2",  "fuel",  "Circle K Tartu Aardla", "Võru tn 81, Tartu linn", "Võru tn 81, Tartu", 58.3592, 26.7210],
-        ["ee_tartu_f3",  "fuel",  "Circle K Tartu Ravila Automaat", "Ravila tn 63, Tartu linn", "Ravila tn 63, Tartu · 24/7 automaat", 58.3822, 26.6902],
-        ["ee_tartu_c1",  "cafe",  "Kohvik-Restoran Werner", "Ülikooli tn 11, Tartu linn", "Ülikooli tn 11, Tartu · al 1895", 58.3806, 26.7212],
-        ["ee_tartu_c2",  "cafe",  "Gustav Cafe Tartu Kaubamaja", "Riia tn 1, Tartu linn", "Riia tn 1, Tartu", 58.3780, 26.7278],
-        ["ee_tartu_c3",  "cafe",  "Karlova Kohv (Tähe)", "Tähe tn 63, Tartu linn", "Tähe tn 63, Tartu · röstikoda & kohvik", 58.3665, 26.7295],
-        ["ee_tartu_c4",  "cafe",  "Karlova Kohv Raeplatsi", "Raekoja plats 1, Tartu linn", "Raekoja plats 1, Tartu", 58.3801, 26.7222],
-        ["ee_tartu_c5",  "cafe",  "Säde Kohviteek", "Rüütli tn 4, Tartu linn", "Rüütli tn 4, Tartu", 58.3808, 26.7228],
-        ["ee_tartu_c6",  "cafe",  "Tassikoogid Tartu", "Tähe tn 21, Tartu linn", "Tähe tn 21, Tartu", 58.3720, 26.7270],
-        ["ee_tartu_c7",  "cafe",  "Crepp", "Rüütli tn 16, Tartu linn", "Rüütli tn 16, Tartu", 58.3821, 26.7215],
-        ["ee_tartu_c8",  "cafe",  "V Café", "Riia tn 2, Tartu linn", "Riia tn 2 (Kvartal), Tartu", 58.3775, 26.7285],
-        ["ee_tartu_c9",  "cafe",  "Reval Cafe Tartu Riia mnt", "Riia tn 4, Tartu linn", "Riia tn 4, Tartu", 58.3772, 26.7272],
-        ["ee_tartu_c10", "cafe",  "Reval Cafe Tartu Paju", "Paju tn 2, Tartu linn", "Paju tn 2, Tartu", 58.3818, 26.7338],
-        ["ee_tartu_c11", "cafe",  "Kohvik Vaksali", "Vaksali tn 17a, Tartu linn", "Vaksali tn 17a, Tartu", 58.3742, 26.7065],
-        ["ee_tartu_c12", "cafe",  "Toome Kohvik", "K. E. von Baeri tn 6, Tartu linn", "K. E. von Baeri tn 6, Tartu", 58.3814, 26.7155],
-        ["ee_tartu_c13", "cafe",  "Kohvik Rotund", "Lossi tn 40, Tartu linn", "Lossi tn 40 (Toomemägi), Tartu", 58.3792, 26.7160],
-        ["ee_tartu_c14", "cafe",  "Kohvipaus Tartu", "Rüütli tn 8, Tartu linn", "Rüütli tn 8, Tartu", 58.3812, 26.7224],
-        ["ee_tartu_c15", "cafe",  "Tulbi Kohvik", "Tulbi tn 2c, Tartu linn", "Tulbi tn 2c, Tartu", 58.3765, 26.7025],
-        ["ee_tartu_c16", "cafe",  "Urve Kohvik", "Puiestee tn 73a, Tartu linn", "Puiestee tn 73a, Tartu", 58.3895, 26.7365],
-        ["ee_tartu_c17", "cafe",  "Ralf Cafe", "Ülikooli tn 2a, Tartu linn", "Ülikooli tn 2a, Tartu", 58.3788, 26.7235],
-        ["ee_tartu_c18", "cafe",  "METRO Võileivakohvik", "Raatuse tn 18, Tartu linn", "Raatuse tn 18, Tartu", 58.3822, 26.7285],
-        ["ee_tartu_s1",  "food",  "Restoran Joyce", "Riia tn 2, Tartu linn", "Riia tn 2 (V Spa), Tartu", 58.3775, 26.7285],
-        ["ee_tartu_s2",  "food",  "Restoran Antonius", "Ülikooli tn 15, Tartu linn", "Ülikooli tn 15, Tartu", 58.3810, 26.7205],
-        ["ee_tartu_s3",  "food",  "Restoran Dorpat", "Soola tn 6, Tartu linn", "Soola tn 6, Tartu", 58.3774, 26.7335],
-        ["ee_tartu_m1",  "sleep", "V Spa & Conference Hotel", "Riia tn 2, Tartu linn", "Riia tn 2, Tartu", 58.3775, 26.7285],
-        ["ee_tartu_m2",  "sleep", "Hotell Dorpat", "Soola tn 6, Tartu linn", "Soola tn 6, Tartu", 58.3774, 26.7335],
-        ["ee_tartu_m3",  "sleep", "Hotell Tartu", "Soola tn 3, Tartu linn", "Soola tn 3, Tartu", 58.3782, 26.7322],
-        ["ee_tartu_m4",  "sleep", "Art Hotel Pallas", "Riia tn 4, Tartu linn", "Riia tn 4, Tartu", 58.3772, 26.7272],
-        ["ee_tartu_m5",  "sleep", "Hotell Sophia", "Lääneringtee 39, Tartu linn", "Lääneringtee 39 (Lõunakeskus), Tartu", 58.3585, 26.6780],
-        ["ee_tartu_m6",  "sleep", "Antonius Boutique Hotel", "Ülikooli tn 15, Tartu linn", "Ülikooli tn 15, Tartu", 58.3810, 26.7205],
-
-        // ==================== 5. VILJANDIMAA (17) ====================
-        ["ee_vilj_f1",  "fuel",  "Circle K Viljandi Endla", "Endla tn 1, Viljandi linn", "Endla tn 1, Viljandi · 24/7", 58.3672, 25.5902],
-        ["ee_vilj_c1",  "cafe",  "Rohelise Maja Pood ja Kohvik", "Koidu tn 2, Viljandi linn", "Koidu tn 2, Viljandi · röstikoda", 58.3662, 25.6022],
-        ["ee_vilj_c2",  "cafe",  "Kohvik Fellin", "Tasuja pst 1, Viljandi linn", "Tasuja pst 1, Viljandi", 58.3622, 25.5982],
-        ["ee_vilj_c3",  "cafe",  "Kohvik Viljandi", "Lossi tn 31, Viljandi linn", "Lossi tn 31, Viljandi", 58.3652, 25.5992],
-        ["ee_vilj_c4",  "cafe",  "koduKOHVIK", "Tartu tn 1, Viljandi linn", "Tartu tn 1, Viljandi", 58.3645, 25.5998],
-        ["ee_vilj_c5",  "cafe",  "Kohvik Herr Artur", "Väike-Turu tn 8, Viljandi linn", "Väike-Turu tn 8, Viljandi", 58.3638, 25.5990],
-        ["ee_vilj_c6",  "cafe",  "Aida Kohvik", "Tasuja pst 6, Viljandi linn", "Tasuja pst 6 (Pärimusmuusika Ait), Viljandi", 58.3612, 25.5968],
-        ["ee_vilj_c7",  "cafe",  "Caramel Bakery", "Tehnika tn 2, Viljandi linn", "Tehnika tn 2, Viljandi", 58.3712, 25.5920],
-        ["ee_vilj_c8",  "cafe",  "Viljandi Pihlaka Kohvik", "Tallinna tn 41, Viljandi linn", "Tallinna tn 41, Viljandi", 58.3705, 25.5935],
-        ["ee_vilj_c9",  "cafe",  "Ugala Teatrikohvik", "Vaksali tn 7, Viljandi linn", "Vaksali tn 7, Viljandi", 58.3652, 25.5880],
-        ["ee_vilj_c10", "cafe",  "Endla Kohvik", "Endla tn 9, Viljandi linn", "Endla tn 9, Viljandi", 58.3676, 25.5892],
-        ["ee_vilj_s1",  "food",  "Restoran Ormisson", "Johan Laidoneri plats 8, Viljandi linn", "Johan Laidoneri plats 8, Viljandi", 58.3635, 25.5995],
-        ["ee_vilj_s2",  "food",  "Armeenia Köök Soso Juures", "Posti tn 6a, Viljandi linn", "Posti tn 6a, Viljandi", 58.3660, 25.5978],
-        ["ee_vilj_s3",  "food",  "Schloss Fellin Restoran", "Kauba tn 11, Viljandi linn", "Kauba tn 11, Viljandi", 58.3620, 25.5975],
-        ["ee_vilj_m1",  "sleep", "Schloss Fellin Boutique Hotel & Spa", "Kauba tn 11, Viljandi linn", "Kauba tn 11, Viljandi", 58.3620, 25.5975],
-        ["ee_vilj_m2",  "sleep", "Grand Hotel Viljandi", "Tartu tn 11, Viljandi linn", "Tartu tn 11, Viljandi", 58.3650, 25.6012],
-        ["ee_vilj_m3",  "sleep", "Park Hotell Viljandi", "Johan Laidoneri plats 8, Viljandi linn", "Johan Laidoneri plats 8, Viljandi", 58.3635, 25.5995],
-
-        // ==================== 6. JÕGEVAMAA (8) ====================
-        ["ee_jogeva_f1", "fuel",  "Circle K Adavere", "Tallinna mnt 8, Adavere alevik", "Tallinna mnt 8, Adavere · Tln-Trt mnt 24/7", 58.7102, 25.8975],
-        ["ee_jogeva_f2", "fuel",  "Circle K Mustvee", "Uus-Narva mnt 5, Mustvee linn", "Uus-Narva mnt 5, Mustvee · 24/7", 58.8492, 26.9410],
-        ["ee_jogeva_c1", "cafe",  "Peipsi Teemaja", "Tartu tn 26, Mustvee linn", "Tartu tn 26, Mustvee", 58.8485, 26.9430],
-        ["ee_jogeva_c2", "cafe",  "Kohvik Rivaal", "Veski tn 1, Põltsamaa linn", "Veski tn 1, Põltsamaa", 58.6532, 25.9715],
-        ["ee_jogeva_s1", "food",  "Carl Schmidti Maja", "Kesk tn 4, Põltsamaa linn", "Kesk tn 4, Põltsamaa", 58.6538, 25.9735],
-        ["ee_jogeva_m1", "sleep", "Coop Hotell Jõgeva", "Suur tn 11, Jõgeva linn", "Suur tn 11, Jõgeva", 58.7468, 26.3952],
-        ["ee_jogeva_m2", "sleep", "Ankur Hotell", "Tartu tn 5, Mustvee linn", "Tartu tn 5, Mustvee", 58.8495, 26.9422],
-        ["ee_jogeva_m3", "sleep", "Kuremaa Külalistemaja", "Soomevere tee 1, Kuremaa alevik", "Soomevere tee 1, Kuremaa", 58.7362, 26.5355],
-
-        // ==================== 7. JÄRVAMAA (8) ====================
-        ["ee_jarva_f1", "fuel", "Circle K Paide Automaat", "Pärnu tn 112a, Paide linn", "Pärnu tn 112a, Paide · 24/7 automaat", 58.8782, 25.5495],
-        ["ee_jarva_f2", "fuel", "Alexela Tikupoiss", "Paiaristi, Imavere küla", "Paiaristi, Imavere · Tln-Trt mnt 24/7", 58.7342, 25.7745],
-        ["ee_jarva_c1", "cafe", "Treegeri Kohvik", "Tallinna tn 27, Paide linn", "Tallinna tn 27, Paide", 58.8882, 25.5732],
-        ["ee_jarva_c2", "cafe", "Kohvik-Resto Ajatu", "Viljandi tn 60, Türi linn", "Viljandi tn 60, Türi", 58.8055, 25.4362],
-        ["ee_jarva_c3", "cafe", "Krooni Kohvik", "Hariduse tn 1, Türi linn", "Hariduse tn 1, Türi", 58.8092, 25.4315],
-        ["ee_jarva_c4", "cafe", "Jaani Tare", "Pikk tn 31, Järva-Jaani alev", "Pikk tn 31, Järva-Jaani", 59.0382, 25.8872],
-        ["ee_jarva_s1", "food", "Tikupoiss Restoran & Taluturg", "Paiaristi, Imavere küla", "Paiaristi, Imavere · Tln-Trt mnt", 58.7342, 25.7745],
-        ["ee_jarva_s2", "food", "Mäo Sämmi Grill", "Keskuse, Mäo küla", "Mäo ristmik, Paide · Tln-Trt mnt", 58.9125, 25.6192],
-
-        // ==================== 8. PÄRNUMAA (30) ====================
-        ["ee_parnu_f1",  "fuel",  "Circle K Pärnu Hommiku", "Hommiku tn 2, Pärnu linn", "Hommiku tn 2, Pärnu", 58.3865, 24.5042],
-        ["ee_parnu_f2",  "fuel",  "Circle K Häädemeeste", "Arumetsa küla, Häädemeeste vald", "Via Baltica, Häädemeeste · 24/7", 58.0815, 24.5042],
-        ["ee_parnu_c1",  "cafe",  "Kohvik Supelsaksad", "Nikolai tn 32, Pärnu linn", "Nikolai tn 32, Pärnu", 58.3822, 24.4992],
-        ["ee_parnu_c2",  "cafe",  "Männi Kohvik Pärnu", "Riia mnt 110b, Pärnu linn", "Riia mnt 110b, Pärnu", 58.3722, 24.5392],
-        ["ee_parnu_c3",  "cafe",  "Lehe Kohvik", "Lehe tn 5, Pärnu linn", "Lehe tn 5, Pärnu", 58.3765, 24.5045],
-        ["ee_parnu_c4",  "cafe",  "Cafe XS", "Munga tn 2, Pärnu linn", "Munga tn 2, Pärnu", 58.3852, 24.4982],
-        ["ee_parnu_c5",  "cafe",  "Café Grand", "Kuninga tn 25, Pärnu linn", "Kuninga tn 25, Pärnu", 58.3842, 24.5015],
-        ["ee_parnu_c6",  "cafe",  "Piano Kohvik", "Lai tn 11, Pärnu linn", "Lai tn 11 (Port Artur), Pärnu", 58.3872, 24.5045],
-        ["ee_parnu_c7",  "cafe",  "Cafe Peccadello", "Papiniidu tn 8, Pärnu linn", "Papiniidu tn 8 (Kaubamajakas), Pärnu", 58.3702, 24.5442],
-        ["ee_parnu_s1",  "food",  "Steffani Pizzarestoran", "Nikolai tn 24, Pärnu linn", "Nikolai tn 24, Pärnu", 58.3832, 24.4995],
-        ["ee_parnu_s2",  "food",  "Restoran Edelweiss", "Kuninga tn 15, Pärnu linn", "Kuninga tn 15, Pärnu", 58.3845, 24.4995],
-        ["ee_parnu_s3",  "food",  "Gruusia Restoran Kolhethi", "Kuninga tn 36, Pärnu linn", "Kuninga tn 36, Pärnu", 58.3838, 24.5032],
-        ["ee_parnu_s4",  "food",  "Sweet Rosie Irish Pub", "Munga tn 2, Pärnu linn", "Munga tn 2, Pärnu", 58.3852, 24.4982],
-        ["ee_parnu_s5",  "food",  "Aleksandri Pub", "Vana-Rääma tn 8, Pärnu linn", "Vana-Rääma tn 8, Pärnu", 58.3932, 24.5052],
-        ["ee_parnu_s6",  "food",  "Mon Ami", "Kuninga tn 11, Pärnu linn", "Kuninga tn 11, Pärnu", 58.3848, 24.4988],
-        ["ee_parnu_s7",  "food",  "Restoran RÖÖM", "Pühavaimu tn 15, Pärnu linn", "Pühavaimu tn 15, Pärnu", 58.3845, 24.5005],
-        ["ee_parnu_s8",  "food",  "Restoran Villa Wesset", "Supeluse tn 26, Pärnu linn", "Supeluse tn 26, Pärnu", 58.3775, 24.4972],
-        ["ee_parnu_s9",  "food",  "Restoran NOOT", "A. H. Tammsaare pst 4a, Pärnu linn", "A. H. Tammsaare pst 4a, Pärnu", 58.3772, 24.5025],
-        ["ee_parnu_s10", "food",  "Alexela Täkupoiss Restoran", "Selja tee 4, Kilksama küla", "Selja tee 4, Kilksama · Via Baltica", 58.4312, 24.5255],
-        ["ee_parnu_m1",  "sleep", "Pärnu Rannahotell", "Ranna pst 5, Pärnu linn", "Ranna pst 5, Pärnu", 58.3752, 24.4975],
-        ["ee_parnu_m2",  "sleep", "Hedon Spa & Hotel", "Ranna pst 1, Pärnu linn", "Ranna pst 1, Pärnu", 58.3762, 24.4952],
-        ["ee_parnu_m3",  "sleep", "ESTONIA Resort Hotel & Spa", "A. H. Tammsaare pst 4a, Pärnu linn", "A. H. Tammsaare pst 4a/6, Pärnu", 58.3772, 24.5025],
-        ["ee_parnu_m4",  "sleep", "Medical Spa & Hotel ESTONIA", "Pärna tn 12, Pärnu linn", "Pärna tn 12, Pärnu", 58.3788, 24.4965],
-        ["ee_parnu_m5",  "sleep", "Spa Hotel Tervise Paradiis", "Side tn 14, Pärnu linn", "Side tn 14, Pärnu", 58.3728, 24.5072],
-        ["ee_parnu_m6",  "sleep", "Villa Wesset", "Supeluse tn 26, Pärnu linn", "Supeluse tn 26, Pärnu", 58.3775, 24.4972],
-        ["ee_parnu_m7",  "sleep", "Viiking Spa Hotel", "Sadama tn 15, Pärnu linn", "Sadama tn 15, Pärnu", 58.3842, 24.4892],
-        ["ee_parnu_m8",  "sleep", "Wasa Resort Hotel & Spa", "Suvituse tn 14, Pärnu linn", "Suvituse tn 14, Pärnu", 58.3785, 24.4932],
-        ["ee_parnu_m9",  "sleep", "Villa Ammende", "Mere pst 7, Pärnu linn", "Mere pst 7, Pärnu", 58.3792, 24.4955],
-        ["ee_parnu_m10", "sleep", "Pärnu Hotell", "Rüütli tn 44, Pärnu linn", "Rüütli tn 44, Pärnu", 58.3852, 24.5032],
-        ["ee_parnu_m11", "sleep", "Carolina Hotel", "Ringi tn 54b, Pärnu linn", "Ringi tn 54b, Pärnu", 58.3812, 24.4962],
-
-        // ==================== 9. SAAREMAA (15) ====================
-        ["ee_saare_f1", "fuel",  "Olerex Kuressaare", "Tallinna tn 84, Kuressaare linn", "Tallinna tn 84, Kuressaare · 24/7", 58.2635, 22.5072],
-        ["ee_saare_c1", "cafe",  "Classic Kohvik", "Lossi tn 9, Kuressaare linn", "Lossi tn 9, Kuressaare", 58.2512, 22.4848],
-        ["ee_saare_c2", "cafe",  "Chameleon Kohvik-Lounge", "Kauba tn 2, Kuressaare linn", "Kauba tn 2, Kuressaare", 58.2528, 22.4842],
-        ["ee_saare_c3", "cafe",  "Good Mood Food", "Tolli tn 4, Kuressaare linn", "Tolli tn 4, Kuressaare", 58.2518, 22.4822],
-        ["ee_saare_c4", "cafe",  "Restoran & Kohvik Kass", "Vallimaa tn 5a, Kuressaare linn", "Vallimaa tn 5a, Kuressaare", 58.2542, 22.4892],
-        ["ee_saare_s1", "food",  "Saaremaa Veski", "Pärna tn 19, Kuressaare linn", "Pärna tn 19, Kuressaare", 58.2488, 22.4822],
-        ["ee_saare_s2", "food",  "Castello Restoran Pizzeria", "Lossi tn 11, Kuressaare linn", "Lossi tn 11, Kuressaare", 58.2508, 22.4845],
-        ["ee_saare_s3", "food",  "Pöide Grillhouse", "Uus tn 20, Kuressaare linn", "Uus tn 20, Kuressaare", 58.2545, 22.4895],
-        ["ee_saare_s4", "food",  "Resto HAFEN", "Tori tn 4, Kuressaare linn", "Tori tn 4 (Jahisadam), Kuressaare", 58.2462, 22.4735],
-        ["ee_saare_s5", "food",  "Ristorante la Perla", "Lossi tn 3, Kuressaare linn", "Lossi tn 3, Kuressaare", 58.2522, 22.4852],
-        ["ee_saare_s6", "food",  "Pritsumaja Grill & Bar", "Tallinna tn 4, Kuressaare linn", "Tallinna tn 4, Kuressaare", 58.2535, 22.4858],
-        ["ee_saare_s7", "food",  "Kodulinna Lokaal", "Tallinna tn 11, Kuressaare linn", "Tallinna tn 11, Kuressaare", 58.2540, 22.4872],
-        ["ee_saare_s8", "food",  "Restoran Arensburg", "Lossi tn 15, Kuressaare linn", "Lossi tn 15, Kuressaare", 58.2502, 22.4842],
-        ["ee_saare_m1", "sleep", "Arensburg Boutique Hotel & Spa", "Lossi tn 15, Kuressaare linn", "Lossi tn 15, Kuressaare", 58.2502, 22.4842],
-        ["ee_saare_m2", "sleep", "GOSPA / Georg Ots Spa Hotell", "Tori tn 2, Kuressaare linn", "Tori tn 2, Kuressaare", 58.2468, 22.4752],
-
-        // ==================== 10. HIIUMAA (4) ====================
-        ["ee_hiiu_c1", "cafe",  "Emmaste Teemaja", "Emmaste küla, Hiiumaa vald", "Emmaste küla, Hiiumaa", 58.7042, 22.6132],
-        ["ee_hiiu_s1", "food",  "Restoran Rannapaargu", "Lubjaahju tn 3, Kärdla linn", "Lubjaahju tn 3, Kärdla · rand", 59.0052, 22.7525],
-        ["ee_hiiu_s2", "food",  "Söökla Sõnajala", "Leigri väljak 1a, Kärdla linn", "Leigri väljak 1a, Kärdla", 58.9952, 22.7482],
-        ["ee_hiiu_m1", "sleep", "Pihla Turismitalu", "Kõpu küla, Hiiumaa vald", "Kõpu küla, Hiiumaa", 58.9152, 22.2122],
-
-        // ==================== 11. LÄÄNEMAA (12) ====================
-        ["ee_laane_f1", "fuel",  "Circle K Uuemõisa", "Tallinna mnt 77, Uuemõisa alevik", "Tallinna mnt 77, Uuemõisa · 24/7", 58.9398, 23.5825],
-        ["ee_laane_c1", "cafe",  "Müüriääre Kohvik", "Karja tn 7, Haapsalu linn", "Karja tn 7, Haapsalu", 58.9472, 23.5392],
-        ["ee_laane_c2", "cafe",  "Hapsal Dietrich", "Karja tn 10, Haapsalu linn", "Karja tn 10, Haapsalu", 58.9475, 23.5382],
-        ["ee_laane_c3", "cafe",  "Teele Pagarikohvik", "Metsa tn 53, Haapsalu linn", "Metsa tn 53, Haapsalu", 58.9432, 23.5512],
-        ["ee_laane_c4", "cafe",  "Cafe Tallinn", "Rannarootsi tee 1, Uuemõisa küla", "Rannarootsi Keskus, Uuemõisa", 58.9412, 23.5752],
-        ["ee_laane_c5", "cafe",  "Q Kohvik", "Tallinna mnt 84, Uuemõisa alevik", "Tallinna mnt 84, Uuemõisa", 58.9392, 23.5852],
-        ["ee_laane_s1", "food",  "Talumehe Kõrts", "Karja tn 2, Haapsalu linn", "Karja tn 2, Haapsalu", 58.9478, 23.5372],
-        ["ee_laane_s2", "food",  "Taksi Pubi", "Posti tn 29, Haapsalu linn", "Posti tn 29, Haapsalu", 58.9445, 23.5418],
-        ["ee_laane_s3", "food",  "Nurme Bistroo", "Nurme tn 1, Haapsalu linn", "Nurme tn 1, Haapsalu", 58.9452, 23.5425],
-        ["ee_laane_s4", "food",  "Puhvet Kapp", "Tallinna mnt 1, Haapsalu linn", "Tallinna mnt 1, Haapsalu", 58.9438, 23.5432],
-        ["ee_laane_s5", "food",  "Mandarin Restoran", "Lihula mnt 2, Haapsalu linn", "Lihula mnt 2, Haapsalu", 58.9432, 23.5402],
-        ["ee_laane_m1", "sleep", "Altmõisa Külalistemaja", "Tuuru küla, Haapsalu linn", "Tuuru küla, Läänemaa", 58.8182, 23.5292],
-
-        // ==================== 12. RAPLAMAA (5) ====================
-        ["ee_rapla_f1", "fuel",  "Circle K Märjamaa", "Orgita küla, Märjamaa vald", "Orgita, Märjamaa · Via Baltica 24/7", 58.9172, 24.4552],
-        ["ee_rapla_c1", "cafe",  "Marju Kohvik", "Hariduse tn 3, Rapla linn", "Hariduse tn 3, Rapla", 59.0072, 24.7922],
-        ["ee_rapla_s1", "food",  "Šašlõkibaar Karavan", "Viljandi mnt 5, Rapla linn", "Viljandi mnt 5, Rapla", 59.0062, 24.7932],
-        ["ee_rapla_s2", "food",  "Restoran Hollivuud", "Tallinna mnt 17a, Rapla linn", "Tallinna mnt 17a, Rapla", 59.0085, 24.7945],
-        ["ee_rapla_m1", "sleep", "Ruunawere Postimõis Hotell", "Pajaka küla, Märjamaa vald", "Pajaka, Raplamaa · Via Baltica", 59.0352, 24.4102],
-
-        // ==================== 13. HARJUMAA & TALLINN (50) ====================
-        ["ee_tln_f1",  "fuel",  "Circle K Kristiine", "Endla tn 43, Tallinn", "Endla tn 43, Tallinn · 24/7", 59.4272, 24.7235],
-        ["ee_tln_f2",  "fuel",  "Circle K Mustamäe", "A. H. Tammsaare tee 76, Tallinn", "Tammsaare tee 76, Tallinn · 24/7", 59.4062, 24.7022],
-        ["ee_tln_f3",  "fuel",  "Circle K Sütiste", "J. Sütiste tee 1, Tallinn", "J. Sütiste tee 1, Tallinn · 24/7", 59.3992, 24.7035],
-        ["ee_tln_f4",  "fuel",  "Circle K Laagri", "Pärnu mnt 552b, Tallinn", "Pärnu mnt 552b, Tallinn · 24/7", 59.3542, 24.6225],
-        ["ee_tln_f5",  "fuel",  "Circle K Nõmme", "Männiku tee 2, Tallinn", "Männiku tee 2, Tallinn · 24/7", 59.3885, 24.7222],
-        ["ee_tln_f6",  "fuel",  "Circle K Keila", "Ülejõe, Tutermaa küla", "Tutermaa, Keila · 24/7", 59.3222, 24.4422],
-        ["ee_tln_c1",  "cafe",  "Kohvik Maiasmokk", "Pikk tn 16, Tallinn", "Pikk tn 16, Vanalinn · Eesti vanim kohvik", 59.4382, 24.7458],
-        ["ee_tln_c2",  "cafe",  "RUKIS Kohvik ja Pagarikoda", "Viru tn 11, Tallinn", "Viru tn 11, Vanalinn", 59.4368, 24.7485],
-        ["ee_tln_c3",  "cafe",  "Katharinenthal", "A. Weizenbergi tn 22, Tallinn", "A. Weizenbergi tn 22, Kadriorg", 59.4382, 24.7885],
-        ["ee_tln_c4",  "cafe",  "Ristikheina Kohvik Pelgulinn", "Ristiku tn 57, Tallinn", "Ristiku tn 57, Pelgulinn", 59.4392, 24.7182],
-        ["ee_tln_c5",  "cafe",  "Ristikheina Kohvik Balti Jaam", "Kopli tn 1, Tallinn", "Balti Jaama Turg, Tallinn", 59.4408, 24.7362],
-        ["ee_tln_c6",  "cafe",  "Ristikheina Kohvik Kristiine", "Endla tn 45, Tallinn", "Kristiine Keskus, Tallinn", 59.4268, 24.7228],
-        ["ee_tln_c7",  "cafe",  "Ristikheina Kohvik Ülemiste", "Suur-Sõjamäe tn 4, Tallinn", "Ülemiste Keskus, Tallinn", 59.4222, 24.7942],
-        ["ee_tln_c8",  "cafe",  "Reval Cafe Müürivahe", "Müürivahe tn 14, Tallinn", "Müürivahe tn 14, Vanalinn", 59.4352, 24.7475],
-        ["ee_tln_c9",  "cafe",  "Reval Cafe Pärnu mnt", "Pärnu mnt 27, Tallinn", "Pärnu mnt 27, Kesklinn", 59.4315, 24.7452],
-        ["ee_tln_c10", "cafe",  "Reval Cafe Rävala", "Rävala pst 3, Tallinn", "Rävala pst 3, Kesklinn", 59.4342, 24.7562],
-        ["ee_tln_c11", "cafe",  "Reval Cafe Postimaja", "Narva mnt 1, Tallinn", "Narva mnt 1, Kesklinn", 59.4375, 24.7572],
-        ["ee_tln_c12", "cafe",  "Reval Cafe Viru Keskus", "Viru väljak 4, Tallinn", "Viru Keskus, Tallinn", 59.4365, 24.7555],
-        ["ee_tln_c13", "cafe",  "Reval Cafe Telliskivi", "Telliskivi tn 51i, Tallinn", "Telliskivi tn 51i, Kalamaja", 59.4392, 24.7285],
-        ["ee_tln_c14", "cafe",  "Reval Cafe Kumu", "A. Weizenbergi tn 34, Tallinn", "Kumu, Kadriorg", 59.4362, 24.7962],
-        ["ee_tln_c15", "cafe",  "Reval Cafe Laki", "Laki tn 11a, Tallinn", "Laki tn 11a, Mustamäe", 59.4162, 24.6872],
-        ["ee_tln_c16", "cafe",  "Reval Cafe PERH", "J. Sütiste tee 19, Tallinn", "J. Sütiste tee 19, Mustamäe", 59.3975, 24.7025],
-        ["ee_tln_c17", "cafe",  "Fika Cafe", "Telliskivi tn 60a, Tallinn", "Telliskivi Loomelinnak, Tallinn", 59.4390, 24.7282],
-        ["ee_tln_c18", "cafe",  "OA Coffeeshop", "Müürivahe tn 36, Tallinn", "Müürivahe tn 36, Vanalinn", 59.4362, 24.7485],
-        ["ee_tln_c19", "cafe",  "Dot Cafe", "Pärnu mnt 29, Tallinn", "Pärnu mnt 29, Kesklinn", 59.4312, 24.7450],
-        ["ee_tln_c20", "cafe",  "Café Narva", "Narva mnt 10, Tallinn", "Narva mnt 10, Kesklinn", 59.4378, 24.7622],
-        ["ee_tln_c21", "cafe",  "Nõmme Sõõrikukohvik", "Jaama tn 12, Tallinn", "Jaama tn 12, Nõmme", 59.3868, 24.6835],
-        ["ee_tln_c22", "cafe",  "Gustav Cafe Mustamäe", "A. H. Tammsaare tee 104a, Tallinn", "Mustamäe Keskus, Tallinn", 59.4092, 24.6895],
-        ["ee_tln_c23", "cafe",  "Männi Kohvik Tallinn", "Keskuse tn 5a, Tallinn", "Keskuse tn 5a, Mustamäe", 59.4032, 24.6772],
-        ["ee_tln_c24", "cafe",  "Vernalia Cafe", "Tööstuse tn 48, Tallinn", "Tööstuse tn 48, Kalamaja", 59.4492, 24.7255],
-        ["ee_tln_c25", "cafe",  "Kohvik Mademoiselle", "Toompuiestee 27, Tallinn", "Toompuiestee 27, Tallinn", 59.4355, 24.7322],
-        ["ee_tln_c26", "cafe",  "Plus Kohvik Bussijaam", "Lastekodu tn 46, Tallinn", "Tallinna Bussijaam", 59.4272, 24.7735],
-        ["ee_tln_c27", "cafe",  "Plus Kohvik Kadaka", "Kadaka tee 4, Tallinn", "Kadaka tee 4, Mustamäe", 59.4132, 24.6792],
-        ["ee_tln_c28", "cafe",  "Moonirull Pagarikohvik", "Lahepea tn 11, Tallinn", "Lahepea tn 11, Haabersti", 59.4312, 24.6962],
-        ["ee_tln_c29", "cafe",  "Imelihtne Kohvik", "Klooga mnt 5a, Tabasalu alevik", "Klooga mnt 5a, Tabasalu", 59.4292, 24.5522],
-        ["ee_tln_s1",  "food",  "Restoran Olde Hansa", "Vana turg 1, Tallinn", "Vana turg 1, Vanalinn", 59.4368, 24.7468],
-        ["ee_tln_s2",  "food",  "Restoran Rataskaevu 16", "Rataskaevu tn 16, Tallinn", "Rataskaevu tn 16, Vanalinn", 59.4372, 24.7422],
-        ["ee_tln_s3",  "food",  "Restoran Moon", "Telliskivi tn 60, Tallinn", "Telliskivi 60-4, Kalamaja", 59.4395, 24.7290],
-        ["ee_tln_s4",  "food",  "Alfredi Pub", "Rahumäe tee 25, Tallinn", "Rahumäe tee 25, Nõmme", 59.3912, 24.7032],
-        ["ee_tln_s5",  "food",  "Margherita Pizzeria & Trattoria", "Lai tn 2, Tallinn", "Lai tn 2, Vanalinn", 59.4382, 24.7428],
-        ["ee_tln_s6",  "food",  "ORU Bistro", "Narva mnt 120, Tallinn", "Narva mnt 120, Kadriorg", 59.4422, 24.7982],
-        ["ee_tln_s7",  "food",  "Repa Restoran", "Suur-Sõjamäe tn 4, Tallinn", "Ülemiste Keskus, Tallinn", 59.4222, 24.7942],
-        ["ee_tln_s8",  "food",  "Friend's Mustamäe", "E. Vilde tee 128, Tallinn", "E. Vilde tee 128, Mustamäe", 59.4042, 24.6682],
-        ["ee_tln_m1",  "sleep", "Swissôtel Tallinn", "Tornimäe tn 3, Tallinn", "Tornimäe tn 3, Kesklinn", 59.4332, 24.7615],
-        ["ee_tln_m2",  "sleep", "Schlössle Hotel", "Pühavaimu tn 13, Tallinn", "Pühavaimu tn 13-15, Vanalinn", 59.4382, 24.7465],
-        ["ee_tln_m3",  "sleep", "Park Inn by Radisson Central Tallinn", "Narva mnt 7c, Tallinn", "Narva mnt 7c, Kesklinn", 59.4375, 24.7612],
-        ["ee_tln_m4",  "sleep", "Park Inn by Radisson Meriton Spa", "Toompuiestee 27, Tallinn", "Toompuiestee 27, Tallinn", 59.4355, 24.7322],
-        ["ee_tln_m5",  "sleep", "Tähetorni Hotell", "Tähetorni tn 16, Tallinn", "Tähetorni tn 16, Nõmme", 59.3872, 24.6522],
-        ["ee_tln_m6",  "sleep", "Nelijärve Puhkekeskus", "Nelijärve tn 4, Aegviidu alev", "Nelijärve tn 4, Aegviidu", 59.2662, 25.6472],
-        ["ee_tln_m7",  "sleep", "Paunküla Heaolukeskus", "Kiruvere küla, Kose vald", "Paunküla, Kose vald", 59.1392, 25.3182],
-
-        // ==================== 14. LÄÄNE-VIRUMAA (12) ====================
-        ["ee_lviru_f1", "fuel",  "Olerex Rakvere Rägavere", "Rägavere tee 2, Rakvere linn", "Rägavere tee 2, Rakvere · 24/7", 59.3422, 26.3645],
-        ["ee_lviru_c1", "cafe",  "Rohuaia Kohvik", "Rohuaia tn 13, Rakvere linn", "Rohuaia tn 13, Rakvere · pagar & kohvik", 59.3472, 26.3595],
-        ["ee_lviru_c2", "cafe",  "Art Café Rakvere", "Lai tn 13, Rakvere linn", "Lai tn 13, Rakvere", 59.3482, 26.3575],
-        ["ee_lviru_c3", "cafe",  "Päts Sahver", "Jaama pst 15, Rakvere linn", "Jaama pst 15, Rakvere · pagarikoda", 59.3542, 26.3635],
-        ["ee_lviru_c4", "cafe",  "Laada Café", "Laada tn 10a, Rakvere linn", "Laada tn 10a, Rakvere", 59.3468, 26.3612],
-        ["ee_lviru_c5", "cafe",  "Pihlaka Parkali Kohvik", "Parkali tn 7, Rakvere linn", "Parkali tn 7, Rakvere", 59.3462, 26.3565],
-        ["ee_lviru_c6", "cafe",  "K&K Magusanurk", "Pikk tn 11, Rakvere linn", "Pikk tn 11, Rakvere", 59.3492, 26.3545],
-        ["ee_lviru_s1", "food",  "Berliini Trahter", "Lai tn 15, Rakvere linn", "Lai tn 15, Rakvere", 59.3480, 26.3578],
-        ["ee_lviru_s2", "food",  "PARQALI Resto & Grill", "Parkali tn 4, Rakvere linn", "Parkali tn 4 (Aqva), Rakvere", 59.3460, 26.3562],
-        ["ee_lviru_s3", "food",  "Rohuaia Pitsa", "Tallinna tn 68, Rakvere linn", "Tallinna tn 68, Rakvere", 59.3512, 26.3665],
-        ["ee_lviru_s4", "food",  "Slaavi Köök - 12 kuud", "Lai tn 11, Rakvere linn", "Lai tn 11, Rakvere", 59.3484, 26.3572],
-        ["ee_lviru_m1", "sleep", "Aqva Hotel & Spa", "Parkali tn 4, Rakvere linn", "Parkali tn 4, Rakvere", 59.3460, 26.3562],
-
-        // ==================== 15. IDA-VIRUMAA (12) ====================
-        ["ee_iviru_c1", "cafe",  "Kohvik Muna", "Raekoja plats 2, Narva linn", "Raekoja plats 2, Narva", 59.3792, 28.1985],
-        ["ee_iviru_c2", "cafe",  "Kohvik Bublik", "A. Puškini tn 13, Narva linn", "A. Puškini tn 13, Narva", 59.3768, 28.1945],
-        ["ee_iviru_c3", "cafe",  "Kohvik Nobel", "Tallinna mnt 41, Narva linn", "Tallinna mnt 41 (Astri), Narva", 59.3812, 28.1725],
-        ["ee_iviru_c4", "cafe",  "Oma Kohvik Fama", "Fama põik 10, Narva linn", "Fama Keskus, Narva", 59.3782, 28.1872],
-        ["ee_iviru_c5", "cafe",  "Dve Sestry Cafe", "I. Lavretsovi tn 7, Narva linn", "I. Lavretsovi tn 7, Narva", 59.3765, 28.1965],
-        ["ee_iviru_c6", "cafe",  "Valge Kõrvits", "I. Lavretsovi tn 8, Narva linn", "I. Lavretsovi tn 8, Narva", 59.3762, 28.1970],
-        ["ee_iviru_s1", "food",  "Old Trafford Restoran", "Peetri plats 1, Narva linn", "Peetri plats 1, Narva", 59.3772, 28.1952],
-        ["ee_iviru_s2", "food",  "Petchki Lavotchki", "Fama põik 10, Narva linn", "Fama Keskus, Narva", 59.3782, 28.1872],
-        ["ee_iviru_s3", "food",  "Saka Mõisa Restoran Cliff", "Saka küla, Toila vald", "Saka Mõis, Ida-Virumaa", 59.4372, 27.1812],
-        ["ee_iviru_s4", "food",  "Toila Spa Restoran Mio Mare", "Ranna tn 12, Toila alevik", "Ranna tn 12, Toila", 59.4242, 27.5302],
-        ["ee_iviru_m1", "sleep", "Toila Spa Hotell", "Ranna tn 12, Toila alevik", "Ranna tn 12, Toila", 59.4242, 27.5302],
-        ["ee_iviru_m2", "sleep", "Noorus Spa Hotel", "L. Koidula tn 19d, Narva-Jõesuu linn", "L. Koidula tn 19d, Narva-Jõesuu", 59.4572, 28.0372]
-      ].map(([id, catId, name, addr, sub, lat, lon]) => ({ id, catId, name, addr, sub, lat, lon }));
+      const EE_VERIFIED_POIS = Array.isArray(window.MOTONAV_EE_VERIFIED_POIS) ? window.MOTONAV_EE_VERIFIED_POIS : [];
 
       const BASE_MAP_ORDER = ["graphic", "maaamet", "topo"];
 
@@ -3378,6 +1076,11 @@
         wakeLock: null,
         wakeDesired: false,
         wakeBusy: false,
+        wakeUserDisabled: false,
+        altRoutes: [],
+        selectedAltIdx: 0,
+        altRoutesHideTimer: null,
+        tripStats: null,
         zoomLevels: [30, 50, 75, 110, 175, 300, 500, 800, 1000, 1500, 3000, 6000, 15000, 40000, 100000, 250000, 500000, 1000000],
         zoomIndex: 0,
         radarRadiusM: 30,
@@ -5283,6 +2986,7 @@
           if (clusterCount > 0) parts.push(`+${clusterCount} more here (zoom in)`);
           el.poiQuickMeta.textContent = parts.join(" · ");
         }
+        updatePoiQuickFavBtn();
         el.poiQuickCard.classList.add("show");
         state.needsRedraw = true;
       }
@@ -6082,7 +3786,8 @@
         const meta = getPoiCatMeta(cat.id);
         if (!force && meta.fetching) return;
 
-        // Kohene vastus kategooria mälupuhvrist (0 ms!)
+        const poiDbKey = `poi:${cat.id}:${Math.round(center.lat * 40)}:${Math.round(center.lon * 20)}:${Math.round(reqRadius / 1000)}`;
+        // Kohene vastus kategooria mälupuhvrist (0 ms!) või püsivast IndexedDB nutipuhvrist (24 h TTL)
         if (!bypassCache) {
           const cached = poiCache.get(cat.id);
           if (
@@ -6104,6 +3809,32 @@
             renderPoiModalContent();
             state.needsRedraw = true;
             return;
+          }
+          if (window.MotoNavCacheDb && typeof window.MotoNavCacheDb.get === "function") {
+            const dbHit = await window.MotoNavCacheDb.get(poiDbKey);
+            if (!isPoiCatActive(cat.id)) return;
+            if (
+              dbHit &&
+              dbHit.center &&
+              dbHit.radiusM >= reqRadius &&
+              Array.isArray(dbHit.items) &&
+              dbHit.items.length > 0 &&
+              distanceMeters(dbHit.center, center) < Math.min(8000, Math.max(500, dbHit.radiusM * 0.35))
+            ) {
+              poiCache.set(cat.id, { center: dbHit.center, radiusM: dbHit.radiusM, items: dbHit.items.slice(), ts: Date.now() });
+              state.pois.reqSeqByCat[cat.id] = (state.pois.reqSeqByCat[cat.id] || 0) + 1;
+              state.pois.itemsByCat[cat.id] = dbHit.items.slice();
+              meta.center = dbHit.center;
+              meta.radiusM = dbHit.radiusM;
+              meta.fetching = false;
+              rebuildCombinedPoiItems(getMapCenter() || center);
+              const cnt = countPoisInCircle();
+              state.pois.sourceNote = cnt > 0 ? `${cnt} found (saved)` : "no results";
+              updatePoiButtonLabel();
+              renderPoiModalContent();
+              state.needsRedraw = true;
+              return;
+            }
           }
         }
 
@@ -6216,6 +3947,13 @@
               items: catItems.slice(),
               ts: Date.now()
             });
+            if (window.MotoNavCacheDb && typeof window.MotoNavCacheDb.put === "function") {
+              window.MotoNavCacheDb.put(
+                poiDbKey,
+                { center, radiusM: reqRadius, items: catItems.slice() },
+                24 * 3600 * 1000
+              );
+            }
           }
         } finally {
           if (mySeq === state.pois.reqSeqByCat[cat.id]) {
@@ -6326,435 +4064,98 @@
 
       /* ===================== KIIRE GRAAFILINE VEKTORKAART (MVT / OPENFREEMAP) ===================== */
 
-      const MVT_TEXT_DECODER = typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8") : null;
-      const MVT_WANTED_LAYERS = new Set(["water", "waterway", "transportation", "transportation_name", "place"]);
-      const MVT_WANTED_KEYS = new Set(["class", "subclass", "name", "name:et", "name:latin", "ref", "rank", "ramp", "brunnel", "intermittent"]);
-
-      function mvtDecodeUtf8(bytes, start, end) {
-        const s0 = Math.max(0, Math.min(bytes.length, start));
-        const e0 = Math.max(s0, Math.min(bytes.length, end));
-        if (MVT_TEXT_DECODER) return MVT_TEXT_DECODER.decode(bytes.subarray(s0, e0));
-        let s = "";
-        for (let i = s0; i < e0; i++) s += String.fromCharCode(bytes[i]);
-        return s;
-      }
-
-      function mvtReadVarint(buf, posObj, limit) {
-        const end = limit !== undefined ? Math.min(limit, buf.length) : buf.length;
-        let val = 0, mult = 1, count = 0;
-        while (posObj.p < end && count < 10) {
-          const b = buf[posObj.p++];
-          val += (b & 0x7f) * mult;
-          if ((b & 0x80) === 0) return val;
-          mult *= 128;
-          count++;
-        }
-        return val;
-      }
-
-      function mvtReadVarint32(buf, posObj, limit) {
-        const end = limit !== undefined ? Math.min(limit, buf.length) : buf.length;
-        let shift = 0, val = 0, count = 0;
-        while (posObj.p < end && count < 10) {
-          const b = buf[posObj.p++];
-          if (shift < 32) val |= (b & 0x7f) << shift;
-          if ((b & 0x80) === 0) return val >>> 0;
-          shift += 7;
-          count++;
-        }
-        return val >>> 0;
-      }
-
-      function mvtReadSignedVarint(buf, posObj, limit) {
-        const end = limit !== undefined ? Math.min(limit, buf.length) : buf.length;
-        let lo = 0, hi = 0, shift = 0;
-        for (let count = 0; count < 10 && posObj.p < end; count++) {
-          const b = buf[posObj.p++];
-          const low7 = b & 0x7f;
-          if (shift < 28) {
-            lo |= low7 << shift;
-          } else if (shift === 28) {
-            lo |= (low7 & 0x0f) << 28;
-            hi |= (low7 >>> 4);
-          } else {
-            hi |= low7 << (shift - 32);
-          }
-          if ((b & 0x80) === 0) {
-            return hi * 4294967296 + (lo >>> 0);
-          }
-          shift += 7;
-        }
-        return hi * 4294967296 + (lo >>> 0);
-      }
-
-      function mvtSkipField(buf, posObj, wireType, limit) {
-        const end = limit !== undefined ? Math.min(limit, buf.length) : buf.length;
-        if (wireType === 0) {
-          mvtReadVarint(buf, posObj, end);
-          return true;
-        }
-        if (wireType === 1) {
-          posObj.p = Math.min(end, posObj.p + 8);
-          return true;
-        }
-        if (wireType === 2) {
-          const len = mvtReadVarint(buf, posObj, end);
-          if (len < 0 || posObj.p + len > end) { posObj.p = end; return false; }
-          posObj.p += len;
-          return true;
-        }
-        if (wireType === 5) {
-          posObj.p = Math.min(end, posObj.p + 4);
-          return true;
-        }
-        // Invalid/unsupported wire type (3, 4, 6, 7) — stop loop safely
-        posObj.p = end;
-        return false;
-      }
-
-      function mvtReadValue(buf, start, end, dvRef) {
-        const safeEnd = Math.min(end, buf.length);
-        const pos = { p: start };
-        let res = null;
-        while (pos.p < safeEnd) {
-          const prevP = pos.p;
-          const tag = mvtReadVarint32(buf, pos, safeEnd);
-          if (pos.p === prevP) break;
-          const field = tag >>> 3;
-          const wt = tag & 7;
-          if (field === 1 && wt === 2) {
-            const len = mvtReadVarint(buf, pos, safeEnd);
-            const strEnd = Math.min(safeEnd, pos.p + len);
-            res = mvtDecodeUtf8(buf, pos.p, strEnd);
-            pos.p = strEnd;
-          } else if (field === 2 && wt === 5) {
-            if (pos.p + 4 > safeEnd) break;
-            if (!dvRef.dv) dvRef.dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-            res = dvRef.dv.getFloat32(pos.p, true);
-            pos.p += 4;
-          } else if (field === 3 && wt === 1) {
-            if (pos.p + 8 > safeEnd) break;
-            if (!dvRef.dv) dvRef.dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-            res = dvRef.dv.getFloat64(pos.p, true);
-            pos.p += 8;
-          } else if (field === 4 && wt === 0) {
-            res = mvtReadSignedVarint(buf, pos, safeEnd);
-          } else if (field === 5 && wt === 0) {
-            res = mvtReadVarint(buf, pos, safeEnd);
-          } else if (field === 6 && wt === 0) {
-            const n = mvtReadVarint(buf, pos, safeEnd);
-            res = (n % 2 === 1) ? -((n + 1) / 2) : (n / 2);
-          } else if (field === 7 && wt === 0) {
-            res = mvtReadVarint(buf, pos, safeEnd) !== 0;
-          } else {
-            if (!mvtSkipField(buf, pos, wt, safeEnd)) break;
-          }
-        }
-        return res;
-      }
-
-      function mvtDecodeGeometry(buf, start, end, coordScale) {
-        const safeEnd = Math.min(end, buf.length);
-        const pos = { p: start };
-        const rings = [];
-        let cur = null;
-        let cx = 0, cy = 0;
-        const sc = coordScale || 1;
-
-        while (pos.p < safeEnd) {
-          const prevP = pos.p;
-          const cmdInt = mvtReadVarint32(buf, pos, safeEnd);
-          if (pos.p === prevP) break;
-          const cmd = cmdInt & 0x7;
-          const count = cmdInt >>> 3;
-          if (cmd === 1) {
-            for (let i = 0; i < count && pos.p < safeEnd; i++) {
-              const dx = mvtReadVarint32(buf, pos, safeEnd);
-              if (pos.p >= safeEnd) break;
-              const dy = mvtReadVarint32(buf, pos, safeEnd);
-              cx += (dx >>> 1) ^ -(dx & 1);
-              cy += (dy >>> 1) ^ -(dy & 1);
-              cur = sc === 1 ? [cx, cy] : [cx * sc, cy * sc];
-              rings.push(cur);
-            }
-          } else if (cmd === 2) {
-            if (!cur) { cur = sc === 1 ? [cx, cy] : [cx * sc, cy * sc]; rings.push(cur); }
-            for (let i = 0; i < count && pos.p < safeEnd; i++) {
-              const dx = mvtReadVarint32(buf, pos, safeEnd);
-              if (pos.p >= safeEnd) break;
-              const dy = mvtReadVarint32(buf, pos, safeEnd);
-              cx += (dx >>> 1) ^ -(dx & 1);
-              cy += (dy >>> 1) ^ -(dy & 1);
-              cur.push(sc === 1 ? cx : cx * sc, sc === 1 ? cy : cy * sc);
-            }
-          } else if (cmd === 7) {
-            // ClosePath — canvas closePath joonistamisel
-          } else {
-            break;
-          }
-        }
-        return rings;
-      }
-
-      function mvtRoadTier(cls) {
-        if (!cls) return -1;
-        if (cls === "motorway" || cls === "trunk" || cls === "primary" ||
-            cls === "motorway_link" || cls === "trunk_link" || cls === "primary_link") return 4;
-        if (cls === "secondary" || cls === "tertiary" ||
-            cls === "secondary_link" || cls === "tertiary_link") return 3;
-        if (cls === "minor" || cls === "unclassified" || cls === "residential" ||
-            cls === "living_street" || cls === "busway") return 2;
-        if (cls === "service") return 1;
-        if (cls === "track" || cls === "path") return 0;
-        return -1;
-      }
-
+      // Off-main-thread MVT vector tile decoder pool (/mvt-worker.js + /js/mvt-decoder.js)
       function parseMvtTile(arrayBuffer) {
-        const buf = new Uint8Array(arrayBuffer);
-        const pos = { p: 0 };
-        const dvRef = { dv: null };
-        const result = {
-          extent: 4096,
-          water: [],
-          waterwayMajor: [],
-          waterwayMinor: [],
-          roads: [[], [], [], [], []],
-          railways: [],
-          surfaceRailways: [],
-          roadBrunnels: [],
-          streetLabels: [],
-          placeLabels: []
-        };
-
-        while (pos.p < buf.length) {
-          const prevP = pos.p;
-          const tag = mvtReadVarint32(buf, pos, buf.length);
-          if (pos.p === prevP) break;
-          const field = tag >>> 3;
-          const wt = tag & 7;
-          if (field === 3 && wt === 2) {
-            const layerLen = mvtReadVarint(buf, pos, buf.length);
-            const layerStart = pos.p;
-            const layerEnd = Math.min(buf.length, layerStart + layerLen);
-            pos.p = layerEnd;
-            if (layerEnd <= layerStart) continue;
-
-            // Kiirskaneering: leia kihi nimi esimesena, et vältida hoonete/maakatte jms dekodeerimist
-            let layerName = "";
-            let scanPos = { p: layerStart };
-            while (scanPos.p < layerEnd) {
-              const prevS = scanPos.p;
-              const stag = mvtReadVarint32(buf, scanPos, layerEnd);
-              if (scanPos.p === prevS) break;
-              const sf = stag >>> 3;
-              const swt = stag & 7;
-              if (sf === 1 && swt === 2) {
-                const nlen = mvtReadVarint(buf, scanPos, layerEnd);
-                const nEnd = Math.min(layerEnd, scanPos.p + nlen);
-                layerName = mvtDecodeUtf8(buf, scanPos.p, nEnd);
-                break;
-              }
-              if (!mvtSkipField(buf, scanPos, swt, layerEnd)) break;
-            }
-            if (!MVT_WANTED_LAYERS.has(layerName)) continue;
-
-            // Nüüd dekodeeri ainult vajaliku kihi võtmed, väärtused, extent ja geomeetria
-            const lpos = { p: layerStart };
-            let extent = 4096;
-            const keys = [];
-            const values = [];
-            const rawFeatures = [];
-
-            while (lpos.p < layerEnd) {
-              const prevL = lpos.p;
-              const ltag = mvtReadVarint32(buf, lpos, layerEnd);
-              if (lpos.p === prevL) break;
-              const lf = ltag >>> 3;
-              const lwt = ltag & 7;
-              if (lf === 2 && lwt === 2) {
-                const flen = mvtReadVarint(buf, lpos, layerEnd);
-                const fEnd = Math.min(layerEnd, lpos.p + flen);
-                if (fEnd > lpos.p) rawFeatures.push([lpos.p, fEnd]);
-                lpos.p = fEnd;
-              } else if (lf === 3 && lwt === 2) {
-                const klen = mvtReadVarint(buf, lpos, layerEnd);
-                const kEnd = Math.min(layerEnd, lpos.p + klen);
-                keys.push(mvtDecodeUtf8(buf, lpos.p, kEnd));
-                lpos.p = kEnd;
-              } else if (lf === 4 && lwt === 2) {
-                const vlen = mvtReadVarint(buf, lpos, layerEnd);
-                const vEnd = Math.min(layerEnd, lpos.p + vlen);
-                values.push(mvtReadValue(buf, lpos.p, vEnd, dvRef));
-                lpos.p = vEnd;
-              } else if (lf === 5 && lwt === 0) {
-                extent = mvtReadVarint(buf, lpos, layerEnd) || 4096;
-              } else {
-                if (!mvtSkipField(buf, lpos, lwt, layerEnd)) break;
-              }
-            }
-
-            // Normaliseeri iga kihi koordinaadid ühisesse 4096 ruumi
-            const coordScale = extent === 4096 ? 1 : (4096 / extent);
-
-            for (let fi = 0; fi < rawFeatures.length; fi++) {
-              const fStart = rawFeatures[fi][0], fEnd = Math.min(layerEnd, rawFeatures[fi][1]);
-              const fpos = { p: fStart };
-              let geomType = 0;
-              let tagsStart = 0, tagsEnd = 0;
-              let geomStart = 0, geomEnd = 0;
-
-              while (fpos.p < fEnd) {
-                const prevF = fpos.p;
-                const ftag = mvtReadVarint32(buf, fpos, fEnd);
-                if (fpos.p === prevF) break;
-                const ff = ftag >>> 3;
-                const fwt = ftag & 7;
-                if (ff === 2 && fwt === 2) {
-                  const len = mvtReadVarint(buf, fpos, fEnd);
-                  tagsStart = fpos.p;
-                  tagsEnd = Math.min(fEnd, fpos.p + len);
-                  fpos.p = tagsEnd;
-                } else if (ff === 3 && fwt === 0) {
-                  geomType = mvtReadVarint32(buf, fpos, fEnd);
-                } else if (ff === 4 && fwt === 2) {
-                  const len = mvtReadVarint(buf, fpos, fEnd);
-                  geomStart = fpos.p;
-                  geomEnd = Math.min(fEnd, fpos.p + len);
-                  fpos.p = geomEnd;
-                } else {
-                  if (!mvtSkipField(buf, fpos, fwt, fEnd)) break;
-                }
-              }
-
-              if (geomEnd <= geomStart) continue;
-
-              const props = {};
-              if (tagsEnd > tagsStart) {
-                const tpos = { p: tagsStart };
-                while (tpos.p < tagsEnd) {
-                  const prevT = tpos.p;
-                  const ki = mvtReadVarint32(buf, tpos, tagsEnd);
-                  if (tpos.p >= tagsEnd || tpos.p === prevT) break;
-                  const vi = mvtReadVarint32(buf, tpos, tagsEnd);
-                  const k = keys[ki];
-                  if (k && MVT_WANTED_KEYS.has(k)) props[k] = values[vi];
-                }
-              }
-
-              if (layerName === "water" && geomType === 3) {
-                const rings = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
-                if (rings.length) result.water.push(rings);
-              } else if (layerName === "waterway" && geomType === 2) {
-                const lines = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
-                const cls = props.class || "";
-                const target = (cls === "river" || cls === "canal") ? result.waterwayMajor : result.waterwayMinor;
-                for (let li = 0; li < lines.length; li++) {
-                  if (lines[li].length >= 4) target.push(lines[li]);
-                }
-              } else if (layerName === "transportation" && geomType === 2) {
-                const isBrunnel = props.brunnel === "bridge" || props.brunnel === "tunnel";
-                if (props.class === "rail") {
-                  const lines = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
-                  for (let li = 0; li < lines.length; li++) {
-                    if (lines[li].length >= 4) {
-                      result.railways.push(lines[li]);
-                      if (!isBrunnel) result.surfaceRailways.push(lines[li]);
-                    }
-                  }
-                  continue;
-                }
-                const tier = mvtRoadTier(props.class);
-                if (tier < 0) continue;
-                const lines = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
-                const bucket = result.roads[tier];
-                for (let li = 0; li < lines.length; li++) {
-                  if (lines[li].length >= 4) {
-                    bucket.push(lines[li]);
-                    if (isBrunnel && tier >= 1) result.roadBrunnels.push(lines[li]);
-                  }
-                }
-              } else if (layerName === "transportation_name" && geomType === 2) {
-                const text = props["name:et"] || props.name || props["name:latin"] || props.ref;
-                if (!text) continue;
-                const tier = mvtRoadTier(props.class);
-                if (tier < 2) continue;
-                const lines = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
-                if (!lines.length) continue;
-                const txtStr = String(text);
-                let bestPts = null;
-                let bestLen = 0;
-                for (let li = 0; li < lines.length; li++) {
-                  const pts = lines[li];
-                  if (pts.length < 4) continue;
-                  let lineLen = 0;
-                  for (let pi = 2; pi < pts.length; pi += 2) {
-                    lineLen += Math.hypot(pts[pi] - pts[pi - 2], pts[pi + 1] - pts[pi - 1]);
-                  }
-                  if (lineLen >= 35) {
-                    const midIdx = ((pts.length / 2) >> 1) * 2;
-                    result.streetLabels.push({
-                      x: pts[midIdx],
-                      y: pts[midIdx + 1],
-                      pts,
-                      len: lineLen,
-                      text: txtStr,
-                      tier
-                    });
-                  }
-                  if (lineLen > bestLen) {
-                    bestLen = lineLen;
-                    bestPts = pts;
-                  }
-                }
-                if (bestPts && bestLen < 35) {
-                  const midIdx = ((bestPts.length / 2) >> 1) * 2;
-                  result.streetLabels.push({
-                    x: bestPts[midIdx],
-                    y: bestPts[midIdx + 1],
-                    pts: bestPts,
-                    len: bestLen,
-                    text: txtStr,
-                    tier
-                  });
-                }
-              } else if (layerName === "place" && geomType === 1) {
-                const text = props["name:et"] || props.name || props["name:latin"];
-                if (!text) continue;
-                const cls = props.class || "";
-                let prio = 0;
-                if (cls === "city") prio = 4;
-                else if (cls === "town") prio = 3;
-                else if (cls === "village" || cls === "suburb") prio = 2;
-                else if (cls === "hamlet" || cls === "quarter" || cls === "neighbourhood") prio = 1;
-                if (prio === 0) continue;
-                const pts = mvtDecodeGeometry(buf, geomStart, geomEnd, coordScale);
-                if (!pts.length || pts[0].length < 2) continue;
-                result.placeLabels.push({
-                  x: pts[0][0],
-                  y: pts[0][1],
-                  text: String(text),
-                  prio
-                });
-              }
-            }
-          } else {
-            if (!mvtSkipField(buf, pos, wt, buf.length)) break;
-          }
+        if (window.MotoNavMvtDecoder && typeof window.MotoNavMvtDecoder.parseMvtTile === "function") {
+          return window.MotoNavMvtDecoder.parseMvtTile(arrayBuffer);
         }
-        return result;
+        throw new Error("MVT decoder module unavailable");
       }
 
       async function maybeGunzipBuffer(ab) {
-        const u8 = new Uint8Array(ab);
-        if (u8.length >= 2 && u8[0] === 0x1f && u8[1] === 0x8b) {
-          if (typeof DecompressionStream === "undefined") {
-            throw new Error("Gzip tile decompression unavailable");
-          }
-          const ds = new DecompressionStream("gzip");
-          const stream = new Blob([ab]).stream().pipeThrough(ds);
-          return await new Response(stream).arrayBuffer();
+        if (window.MotoNavMvtDecoder && typeof window.MotoNavMvtDecoder.maybeGunzipBuffer === "function") {
+          return window.MotoNavMvtDecoder.maybeGunzipBuffer(ab);
         }
         return ab;
+      }
+
+      const MVT_WORKER_POOL_SIZE = 2;
+      const mvtWorkerPool = [];
+      const mvtPendingJobs = new Map();
+      let mvtNextJobId = 1;
+      let mvtWorkerRR = 0;
+      let mvtWorkerDisabled = false;
+
+      function initMvtWorkers() {
+        if (mvtWorkerDisabled || mvtWorkerPool.length > 0) return;
+        if (typeof Worker === "undefined") {
+          mvtWorkerDisabled = true;
+          return;
+        }
+        try {
+          for (let i = 0; i < MVT_WORKER_POOL_SIZE; i++) {
+            const w = new Worker("/mvt-worker.js");
+            w.onmessage = (ev) => {
+              const msg = ev && ev.data;
+              if (!msg || typeof msg.id !== "number") return;
+              const job = mvtPendingJobs.get(msg.id);
+              if (!job) return;
+              mvtPendingJobs.delete(msg.id);
+              if (msg.error) {
+                job.reject(new Error(msg.error));
+              } else {
+                job.resolve(msg.data);
+              }
+            };
+            w.onerror = () => {
+              mvtWorkerDisabled = true;
+              for (const [jid, job] of mvtPendingJobs) {
+                mvtPendingJobs.delete(jid);
+                job.reject(new Error("MVT worker failed"));
+              }
+              while (mvtWorkerPool.length) {
+                try { mvtWorkerPool.pop().terminate(); } catch (_) {}
+              }
+            };
+            mvtWorkerPool.push(w);
+          }
+        } catch (_) {
+          mvtWorkerDisabled = true;
+          while (mvtWorkerPool.length) {
+            try { mvtWorkerPool.pop().terminate(); } catch (_) {}
+          }
+        }
+      }
+
+      async function decodeMvtOffMainThread(rawAb, transferOwn) {
+        if (!rawAb || rawAb.byteLength === 0) {
+          return makeEmptyVectorTileData();
+        }
+        initMvtWorkers();
+        if (!mvtWorkerDisabled && mvtWorkerPool.length > 0) {
+          const worker = mvtWorkerPool[mvtWorkerRR % mvtWorkerPool.length];
+          mvtWorkerRR++;
+          const id = mvtNextJobId++;
+          const bufToSend = transferOwn ? rawAb : rawAb.slice(0);
+          try {
+            return await new Promise((resolve, reject) => {
+              mvtPendingJobs.set(id, { resolve, reject });
+              try {
+                worker.postMessage({ id, buffer: bufToSend }, [bufToSend]);
+              } catch (postErr) {
+                mvtPendingJobs.delete(id);
+                reject(postErr);
+              }
+            });
+          } catch (workerErr) {
+            if (!mvtWorkerDisabled) throw workerErr;
+            if (transferOwn || rawAb.byteLength === 0) throw workerErr;
+          }
+        }
+        if (window.MotoNavMvtDecoder && typeof window.MotoNavMvtDecoder.decodeRawMvtBuffer === "function") {
+          return await window.MotoNavMvtDecoder.decodeRawMvtBuffer(rawAb);
+        }
+        return parseMvtTile(await maybeGunzipBuffer(rawAb));
       }
 
       function evictCacheEntry(cache, maxSize, keepLowZoomZ) {
@@ -7006,6 +4407,9 @@
             }
           });
         }
+        if (window.MotoNavCacheDb && typeof window.MotoNavCacheDb.clear === "function") {
+          await window.MotoNavCacheDb.clear();
+        }
         offlineCacheMeta.count = 0;
         offlineCacheMeta.bytes = 0;
         offlineCacheMeta.loaded = true;
@@ -7139,7 +4543,7 @@
             .then(async (rawAb) => {
               const parsed = (!rawAb || rawAb.byteLength === 0)
                 ? makeEmptyVectorTileData()
-                : parseMvtTile(await maybeGunzipBuffer(rawAb));
+                : await decodeMvtOffMainThread(rawAb, false);
               // Salvesta kohalikku puhvrisse alles pärast edukat dekodeerimist (sh tühjad mereplaadid)
               if (rawAb) {
                 offlineTilePut(key, rawAb, false);
@@ -7189,7 +4593,7 @@
               entry.queued = false;
               const parsed = cachedAb.byteLength === 0
                 ? makeEmptyVectorTileData()
-                : parseMvtTile(await maybeGunzipBuffer(cachedAb));
+                : await decodeMvtOffMainThread(cachedAb, true);
               finishVectorTileEntry(entry, parsed);
               return;
             }
@@ -8261,6 +5665,11 @@
         }
         maybePublishGroupLocation(false);
         recordTripPoint(coord, state.gps.rawSpeedMps, position.coords.altitude, acc);
+        if (state.route && state.tripStats && Number.isFinite(state.gps.smoothSpeedKmh)) {
+          if (state.gps.smoothSpeedKmh > (state.tripStats.maxSpeedKmh || 0)) {
+            state.tripStats.maxSpeedKmh = state.gps.smoothSpeedKmh;
+          }
+        }
         onCrashGpsTick(state.gps.smoothSpeedKmh || 0, acc);
 
         const newBasePos = (state.route && !state.offRoute && state.riderProj)
@@ -8421,6 +5830,423 @@
         }
       }
 
+      /* ===================== LEMMIKUD, KODU JA VIIMASED SIHTKOHAD (UX #1) ===================== */
+
+      const FAVS_STORAGE_KEY = "motonav_favs_v1";
+      const RECENTS_STORAGE_KEY = "motonav_recents_v1";
+      const MAX_FAV_ITEMS = 25;
+      const MAX_RECENT_ITEMS = 10;
+
+      let savedPlacesData = { home: null, items: [] };
+      let recentDestinations = [];
+
+      function loadSavedPlaces() {
+        try {
+          const rawFav = localStorage.getItem(FAVS_STORAGE_KEY);
+          if (rawFav) {
+            const parsed = JSON.parse(rawFav);
+            if (parsed && typeof parsed === "object") {
+              savedPlacesData.home = (parsed.home && Number.isFinite(parsed.home.lat) && Number.isFinite(parsed.home.lon))
+                ? { lat: Number(parsed.home.lat), lon: Number(parsed.home.lon), name: String(parsed.home.name || "Home") }
+                : null;
+              savedPlacesData.items = Array.isArray(parsed.items)
+                ? parsed.items
+                    .filter((x) => x && Number.isFinite(x.lat) && Number.isFinite(x.lon))
+                    .slice(0, MAX_FAV_ITEMS)
+                    .map((x) => ({
+                      id: String(x.id || `fav_${Math.round(x.lat * 1e5)}_${Math.round(x.lon * 1e5)}`),
+                      lat: Number(x.lat),
+                      lon: Number(x.lon),
+                      name: String(x.name || "Saved place"),
+                      sub: String(x.sub || "")
+                    }))
+                : [];
+            }
+          }
+        } catch (_) {}
+        try {
+          const rawRec = localStorage.getItem(RECENTS_STORAGE_KEY);
+          if (rawRec) {
+            const parsed = JSON.parse(rawRec);
+            if (Array.isArray(parsed)) {
+              recentDestinations = parsed
+                .filter((x) => x && Number.isFinite(x.lat) && Number.isFinite(x.lon))
+                .slice(0, MAX_RECENT_ITEMS)
+                .map((x) => ({
+                  lat: Number(x.lat),
+                  lon: Number(x.lon),
+                  name: String(x.name || "Destination"),
+                  isMgrs: Boolean(x.isMgrs),
+                  ts: Number(x.ts) || Date.now()
+                }));
+            }
+          }
+        } catch (_) {}
+      }
+
+      function persistSavedPlaces() {
+        try { localStorage.setItem(FAVS_STORAGE_KEY, JSON.stringify(savedPlacesData)); } catch (_) {}
+      }
+
+      function persistRecentDestinations() {
+        try { localStorage.setItem(RECENTS_STORAGE_KEY, JSON.stringify(recentDestinations)); } catch (_) {}
+      }
+
+      function findFavoriteIndex(place) {
+        if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return -1;
+        return savedPlacesData.items.findIndex((f) => distanceMeters(f, place) < 60);
+      }
+
+      function isPlaceFavorite(place) {
+        return findFavoriteIndex(place) !== -1;
+      }
+
+      function toggleFavoritePlace(place) {
+        if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return false;
+        const idx = findFavoriteIndex(place);
+        if (idx !== -1) {
+          savedPlacesData.items.splice(idx, 1);
+          persistSavedPlaces();
+          renderQuickPlacesRow();
+          renderSavedPlacesModal();
+          updatePoiQuickFavBtn();
+          showToast("Removed from favorites", 1600);
+          return false;
+        }
+        const entry = {
+          id: `fav_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          lat: Number(place.lat),
+          lon: Number(place.lon),
+          name: String(place.name || "Saved place").trim() || "Saved place",
+          sub: String(place.sub || latLonToMGRS(place.lat, place.lon))
+        };
+        savedPlacesData.items.unshift(entry);
+        if (savedPlacesData.items.length > MAX_FAV_ITEMS) {
+          savedPlacesData.items = savedPlacesData.items.slice(0, MAX_FAV_ITEMS);
+        }
+        persistSavedPlaces();
+        renderQuickPlacesRow();
+        renderSavedPlacesModal();
+        updatePoiQuickFavBtn();
+        showToast(`Saved ★ ${entry.name}`, 1800);
+        return true;
+      }
+
+      function setHomePlace(place) {
+        if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return;
+        savedPlacesData.home = {
+          lat: Number(place.lat),
+          lon: Number(place.lon),
+          name: String(place.name || "Home").trim() || "Home"
+        };
+        persistSavedPlaces();
+        renderQuickPlacesRow();
+        renderSavedPlacesModal();
+        showToast(`Home set: ${savedPlacesData.home.name}`, 2000);
+      }
+
+      function clearHomePlace() {
+        savedPlacesData.home = null;
+        persistSavedPlaces();
+        renderQuickPlacesRow();
+        renderSavedPlacesModal();
+        showToast("Home cleared", 1600);
+      }
+
+      function recordRecentDestination(dest) {
+        if (!dest || !Number.isFinite(dest.lat) || !Number.isFinite(dest.lon)) return;
+        const name = String(dest.name || "Destination").trim() || "Destination";
+        const nameLow = name.toLowerCase();
+        recentDestinations = recentDestinations.filter((r) => {
+          if (distanceMeters(r, dest) < 60) return false;
+          if (r.name && r.name.toLowerCase() === nameLow) return false;
+          return true;
+        });
+        recentDestinations.unshift({
+          lat: Number(dest.lat),
+          lon: Number(dest.lon),
+          name,
+          isMgrs: Boolean(dest.isMgrs),
+          ts: Date.now()
+        });
+        if (recentDestinations.length > MAX_RECENT_ITEMS) {
+          recentDestinations = recentDestinations.slice(0, MAX_RECENT_ITEMS);
+        }
+        persistRecentDestinations();
+        renderQuickPlacesRow();
+        renderSavedPlacesModal();
+      }
+
+      function updatePoiQuickFavBtn() {
+        if (!el.poiQuickFavBtn) return;
+        const p = state.pois.previewPoi;
+        const active = Boolean(p && isPlaceFavorite(p));
+        el.poiQuickFavBtn.textContent = active ? "★" : "☆";
+        el.poiQuickFavBtn.classList.toggle("active", active);
+        el.poiQuickFavBtn.setAttribute("aria-pressed", active ? "true" : "false");
+        el.poiQuickFavBtn.title = active ? "Remove from favorites" : "Save to favorites";
+      }
+
+      function renderQuickPlacesRow() {
+        if (!el.quickPlacesRow) return;
+        el.quickPlacesRow.innerHTML = "";
+
+        // 1. HOME chip
+        const homeBtn = document.createElement("button");
+        homeBtn.type = "button";
+        homeBtn.className = "qp-chip home-chip" + (savedPlacesData.home ? "" : " unset");
+        homeBtn.innerHTML = `<span aria-hidden="true">⌂</span><span class="qp-lbl">${savedPlacesData.home ? "HOME" : "SET HOME"}</span>`;
+        homeBtn.title = savedPlacesData.home ? `Navigate home (${savedPlacesData.home.name})` : "Set Home location";
+        homeBtn.addEventListener("click", () => {
+          if (savedPlacesData.home) {
+            setDestination({
+              lat: savedPlacesData.home.lat,
+              lon: savedPlacesData.home.lon,
+              name: savedPlacesData.home.name || "Home"
+            });
+          } else {
+            openSavedPlacesModal();
+          }
+        });
+        el.quickPlacesRow.appendChild(homeBtn);
+
+        // 2. SAVED chip
+        const favCount = savedPlacesData.items.length;
+        const savedBtn = document.createElement("button");
+        savedBtn.type = "button";
+        savedBtn.className = "qp-chip saved-chip";
+        savedBtn.innerHTML = `<span aria-hidden="true">★</span><span class="qp-lbl">SAVED${favCount ? ` (${favCount})` : ""}</span>`;
+        savedBtn.title = "Open Saved Places & Recents";
+        savedBtn.addEventListener("click", openSavedPlacesModal);
+        el.quickPlacesRow.appendChild(savedBtn);
+
+        // 3. Up to 3 recent destination chips
+        const topRecents = recentDestinations.slice(0, 3);
+        topRecents.forEach((rec) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "qp-chip recent-chip";
+          btn.innerHTML = `<span class="qp-lbl">${escapeHtml(rec.name)}</span>`;
+          btn.title = `Recent: ${rec.name}`;
+          btn.addEventListener("click", () => {
+            setDestination({ lat: rec.lat, lon: rec.lon, name: rec.name, isMgrs: Boolean(rec.isMgrs) });
+          });
+          el.quickPlacesRow.appendChild(btn);
+        });
+      }
+
+      function renderSavedPlacesModal() {
+        if (!el.savedHomeBox || !el.savedFavList || !el.savedRecentList) return;
+
+        // Home section
+        el.savedHomeBox.innerHTML = "";
+        if (savedPlacesData.home) {
+          const h = savedPlacesData.home;
+          const row = document.createElement("div");
+          row.className = "saved-place-row";
+          row.innerHTML = `
+            <button class="saved-place-main" type="button">
+              <strong>⌂ ${escapeHtml(h.name || "Home")}</strong>
+              <small>${escapeHtml(latLonToMGRS(h.lat, h.lon))}</small>
+            </button>
+            <button class="saved-place-act go" type="button">GO</button>
+            <button class="saved-place-act danger" type="button" title="Clear Home">✕</button>
+          `;
+          const goHome = () => {
+            el.savedPlacesModal.classList.remove("open");
+            setDestination({ lat: h.lat, lon: h.lon, name: h.name || "Home" });
+          };
+          row.querySelector(".saved-place-main").addEventListener("click", goHome);
+          row.querySelector(".saved-place-act.go").addEventListener("click", goHome);
+          row.querySelector(".saved-place-act.danger").addEventListener("click", clearHomePlace);
+          el.savedHomeBox.appendChild(row);
+        } else {
+          el.savedHomeBox.innerHTML = `<div class="saved-empty">Home not set yet. Use "SET FROM GPS" or "SET CURRENT DEST".</div>`;
+        }
+
+        // Favorites section
+        el.savedFavList.innerHTML = "";
+        if (savedPlacesData.items.length === 0) {
+          el.savedFavList.innerHTML = `<div class="saved-empty">No favorites yet. Tap ☆ on any map pin / POI or "+ SAVE CURRENT DEST".</div>`;
+        } else {
+          savedPlacesData.items.forEach((fav) => {
+            const row = document.createElement("div");
+            row.className = "saved-place-row";
+            row.innerHTML = `
+              <button class="saved-place-main" type="button">
+                <strong>★ ${escapeHtml(fav.name)}</strong>
+                <small>${escapeHtml(fav.sub || latLonToMGRS(fav.lat, fav.lon))}</small>
+              </button>
+              <button class="saved-place-act go" type="button">GO</button>
+              <button class="saved-place-act" type="button" title="Add as waypoint">+ STOP</button>
+              <button class="saved-place-act danger" type="button" title="Remove">✕</button>
+            `;
+            const acts = row.querySelectorAll(".saved-place-act");
+            const goFav = () => {
+              el.savedPlacesModal.classList.remove("open");
+              setDestination({ lat: fav.lat, lon: fav.lon, name: fav.name });
+            };
+            row.querySelector(".saved-place-main").addEventListener("click", goFav);
+            acts[0].addEventListener("click", goFav);
+            acts[1].addEventListener("click", () => {
+              el.savedPlacesModal.classList.remove("open");
+              addWaypoint({ lat: fav.lat, lon: fav.lon, name: fav.name });
+            });
+            acts[2].addEventListener("click", () => toggleFavoritePlace(fav));
+            el.savedFavList.appendChild(row);
+          });
+        }
+
+        // Recents section
+        el.savedRecentList.innerHTML = "";
+        if (recentDestinations.length === 0) {
+          el.savedRecentList.innerHTML = `<div class="saved-empty">No recent destinations yet.</div>`;
+        } else {
+          recentDestinations.forEach((rec) => {
+            const isFav = isPlaceFavorite(rec);
+            const row = document.createElement("div");
+            row.className = "saved-place-row";
+            row.innerHTML = `
+              <button class="saved-place-main" type="button">
+                <strong>${escapeHtml(rec.name)}</strong>
+                <small>${escapeHtml(latLonToMGRS(rec.lat, rec.lon))}</small>
+              </button>
+              <button class="saved-place-act go" type="button">GO</button>
+              <button class="saved-place-act" type="button" title="${isFav ? "Remove favorite" : "Save to favorites"}">${isFav ? "★" : "☆"}</button>
+            `;
+            const acts = row.querySelectorAll(".saved-place-act");
+            const goRec = () => {
+              el.savedPlacesModal.classList.remove("open");
+              setDestination({ lat: rec.lat, lon: rec.lon, name: rec.name, isMgrs: Boolean(rec.isMgrs) });
+            };
+            row.querySelector(".saved-place-main").addEventListener("click", goRec);
+            acts[0].addEventListener("click", goRec);
+            acts[1].addEventListener("click", () => toggleFavoritePlace(rec));
+            el.savedRecentList.appendChild(row);
+          });
+        }
+      }
+
+      function openSavedPlacesModal() {
+        renderSavedPlacesModal();
+        if (el.savedPlacesModal) el.savedPlacesModal.classList.add("open");
+      }
+
+      /* ===================== ALTERNATIIVMARSRUUTIDE VALIJA (UX #2) ===================== */
+
+      function dedupeAltRoutes(primary, candidates, maxCount) {
+        const limit = Math.max(1, maxCount || 3);
+        const out = [];
+        const addIfDistinct = (rt) => {
+          if (!rt || !Array.isArray(rt.coords) || rt.coords.length < 2 || !Array.isArray(rt.steps) || !rt.steps.length) return;
+          if (out.length >= limit) return;
+          const dup = out.some((kept) => {
+            const dDiff = Math.abs((kept.totalDistance || 0) - (rt.totalDistance || 0)) / Math.max(1, kept.totalDistance || 1);
+            const tDiff = Math.abs((kept.totalDuration || 0) - (rt.totalDuration || 0)) / Math.max(1, kept.totalDuration || 1);
+            return dDiff < 0.04 && tDiff < 0.03;
+          });
+          if (!dup) out.push(rt);
+        };
+        if (primary) addIfDistinct(primary);
+        if (Array.isArray(candidates)) {
+          for (let i = 0; i < candidates.length; i++) {
+            addIfDistinct(candidates[i]);
+          }
+        }
+        return out;
+      }
+
+      function hideAltRoutesBar() {
+        if (state.altRoutesHideTimer !== null) {
+          clearTimeout(state.altRoutesHideTimer);
+          state.altRoutesHideTimer = null;
+        }
+        if (el.altRoutesBar) el.altRoutesBar.classList.remove("show");
+      }
+
+      function selectAltRoute(idx) {
+        if (!Array.isArray(state.altRoutes) || idx < 0 || idx >= state.altRoutes.length) return;
+        const chosen = state.altRoutes[idx];
+        if (!chosen) return;
+        state.selectedAltIdx = idx;
+        state.route = chosen;
+        state.riderGeomIdx = 0;
+        state.riderProj = null;
+        state.liveRiderProj = null;
+        state.activeStepIdx = chosen.steps.length > 1 ? 1 : 0;
+        state.offRoute = false;
+        state.offRouteHits = 0;
+        state.offRouteSinceMs = 0;
+        state.announcedPrompts.clear();
+        hideCurveWarnBanner();
+        if (state.tripStats) {
+          state.tripStats.distanceM = chosen.totalDistance || state.tripStats.distanceM;
+        }
+        saveActiveRouteOffline();
+        fetchRouteSpeedLimits(chosen);
+        updateOfflineMapsUI();
+        renderAltRoutesBar(true);
+        updateNavigation();
+        state.needsRedraw = true;
+        showToast(`Route ${idx + 1}: ${formatDuration(chosen.totalDuration)} · ${formatDistance(chosen.totalDistance)}`, 2000);
+      }
+
+      function renderAltRoutesBar(resetTimer) {
+        if (!el.altRoutesBar) return;
+        if (!Array.isArray(state.altRoutes) || state.altRoutes.length < 2) {
+          hideAltRoutesBar();
+          return;
+        }
+        el.altRoutesBar.innerHTML = "";
+        state.altRoutes.forEach((rt, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "alt-route-btn" + (idx === state.selectedAltIdx ? " active" : "");
+          btn.innerHTML = `<strong>${idx + 1} · ${escapeHtml(formatDuration(rt.totalDuration || 0))}</strong><small>${escapeHtml(formatDistance(rt.totalDistance || 0))}</small>`;
+          btn.addEventListener("click", () => selectAltRoute(idx));
+          el.altRoutesBar.appendChild(btn);
+        });
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "alt-route-close";
+        closeBtn.textContent = "✕";
+        closeBtn.title = "Hide route options";
+        closeBtn.addEventListener("click", hideAltRoutesBar);
+        el.altRoutesBar.appendChild(closeBtn);
+        el.altRoutesBar.classList.add("show");
+
+        if (resetTimer) {
+          if (state.altRoutesHideTimer !== null) clearTimeout(state.altRoutesHideTimer);
+          state.altRoutesHideTimer = setTimeout(() => {
+            state.altRoutesHideTimer = null;
+            if (el.altRoutesBar) el.altRoutesBar.classList.remove("show");
+          }, 25000);
+        }
+      }
+
+      /* ===================== KOHALEJÕUDMISE SÕIDUKOKKUVÕTE (UX #3) ===================== */
+
+      function hideArrivalSummaryCard() {
+        if (el.arrivalCard) el.arrivalCard.classList.remove("show");
+      }
+
+      function showArrivalSummaryCard() {
+        if (!el.arrivalCard || !state.destination) return;
+        hideAltRoutesBar();
+        const stats = state.tripStats || { startMs: Date.now(), distanceM: state.route ? state.route.totalDistance : 0, maxSpeedKmh: 0 };
+        const elapsedSec = Math.max(1, Math.round((Date.now() - (stats.startMs || Date.now())) / 1000));
+        const distM = Math.max(0, stats.distanceM || (state.route ? state.route.totalDistance : 0));
+        const avgKmh = elapsedSec >= 5 && distM > 20 ? Math.min(250, (distM / 1000) / (elapsedSec / 3600)) : 0;
+        const maxKmh = Math.max(avgKmh, stats.maxSpeedKmh || 0);
+
+        if (el.arrivalDestName) el.arrivalDestName.textContent = state.destination.name || "Destination";
+        if (el.arrivalDistVal) el.arrivalDistVal.textContent = formatDistance(distM);
+        if (el.arrivalTimeVal) el.arrivalTimeVal.textContent = formatDuration(elapsedSec);
+        if (el.arrivalAvgVal) el.arrivalAvgVal.textContent = `${Math.round(avgKmh)} km/h`;
+        if (el.arrivalMaxVal) el.arrivalMaxVal.textContent = `${Math.round(maxKmh)} km/h`;
+        el.arrivalCard.classList.add("show");
+      }
+
       /* ===================== SIHTKOHA VALIK (MGRS + KOHANIMI + POI + PIKK VAJUTUS) ===================== */
 
       function setDestination(dest) {
@@ -8441,8 +6267,14 @@
         clearRouteOverviewFlag();
         hideCurveWarnBanner();
         hideSpeedWarnBanner();
+        hideArrivalSummaryCard();
+        hideAltRoutesBar();
+        state.altRoutes = [];
+        state.selectedAltIdx = 0;
+        state.tripStats = null;
         state.destination = dest;
         state.route = null;
+        recordRecentDestination(dest);
         state.riderProj = null;
         state.liveRiderProj = null;
         state.offRoute = false;
@@ -8777,6 +6609,7 @@
         }
 
         const cacheKey = q.toLowerCase();
+        const addrDbKey = `addr:${cacheKey}`;
         const cached = searchSuggestCache.get(cacheKey);
         if (cached && cached.length > 0) {
           if (searchAbortCtrl) { try { searchAbortCtrl.abort(); } catch (_) {} searchAbortCtrl = null; }
@@ -8793,6 +6626,17 @@
         searchAbortCtrl = ctrl;
         const mySeq = ++searchSeq;
         const signal = ctrl ? ctrl.signal : undefined;
+
+        if (window.MotoNavCacheDb && typeof window.MotoNavCacheDb.get === "function") {
+          const dbItems = await window.MotoNavCacheDb.get(addrDbKey);
+          if (mySeq !== searchSeq) return;
+          if (Array.isArray(dbItems) && dbItems.length > 0) {
+            searchSuggestCache.set(cacheKey, dbItems);
+            el.searchBtn.disabled = false;
+            renderSearchResults(dbItems);
+            return;
+          }
+        }
 
         if (!isAutocomplete) {
           el.searchBtn.disabled = true;
@@ -8826,6 +6670,9 @@
               searchSuggestCache.delete(firstKey);
             }
             searchSuggestCache.set(cacheKey, items);
+            if (window.MotoNavCacheDb && typeof window.MotoNavCacheDb.put === "function") {
+              window.MotoNavCacheDb.put(addrDbKey, items, 7 * 24 * 3600 * 1000);
+            }
           }
 
           if (items.length === 0) {
@@ -9509,7 +7356,7 @@
         };
 
         const runBase = async () => {
-          const altCount = profile === "direct" ? 0 : 2;
+          const altCount = points.length === 2 ? 2 : 0;
           try {
             const list = await queryValhalla(points, Number.isFinite(startHeading), altCount, 9500);
             if (list.length) return list;
@@ -9526,7 +7373,9 @@
 
         if (profile === "direct") {
           const baseList = await runBase();
-          return baseList[0];
+          const primary = baseList[0];
+          if (primary) primary._altCandidates = dedupeAltRoutes(primary, baseList, 3);
+          return primary;
         }
 
         // CURVY (<= 1.5x DIRECT) ja GRAVEL (<= 2.0x DIRECT):
@@ -9562,9 +7411,12 @@
         }
 
         const chosen = pickBestCandidate(allCandidates, profile, directRefDistM);
-        if (chosen && directRefDistM > 0) {
-          const ratioStr = (chosen.totalDistance / directRefDistM).toFixed(2);
-          addLog(`${profile.toUpperCase()}: picked best of ${allCandidates.length} candidates (${ratioStr}x direct)`);
+        if (chosen) {
+          chosen._altCandidates = dedupeAltRoutes(chosen, allCandidates, 3);
+          if (directRefDistM > 0) {
+            const ratioStr = (chosen.totalDistance / directRefDistM).toFixed(2);
+            addLog(`${profile.toUpperCase()}: picked best of ${allCandidates.length} candidates (${ratioStr}x direct)`);
+          }
         }
         return chosen;
       }
@@ -9572,7 +7424,7 @@
       async function fetchRouteFromOsrm(points, profile, startHeading, signal) {
         const coordStr = points.map((p) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
         const callOnce = async (useHeading) => {
-          const alts = profile !== "direct" && points.length === 2 ? "&alternatives=true" : "";
+          const alts = points.length === 2 ? "&alternatives=true" : "";
           let bearParam = "";
           if (useHeading && Number.isFinite(startHeading)) {
             const hdgInt = Math.round(((startHeading % 360) + 360) % 360) % 360;
@@ -9587,7 +7439,9 @@
           }
           const built = data.routes.map((rt) => buildRouteFromOsrmRoute(rt, "OSRM")).filter(Boolean);
           if (!built.length) throw new Error("Empty route.");
-          return pickBestCandidate(built, profile);
+          const chosen = pickBestCandidate(built, profile);
+          if (chosen) chosen._altCandidates = dedupeAltRoutes(chosen, built, 3);
+          return chosen;
         };
 
         try {
@@ -9678,7 +7532,34 @@
             throw new Error("No route found.");
           }
 
+          const altList = Array.isArray(built._altCandidates) && built._altCandidates.length
+            ? built._altCandidates.slice(0, 3)
+            : [built];
+          delete built._altCandidates;
+          state.altRoutes = altList;
+          state.selectedAltIdx = 0;
+
           state.route = built;
+          if (!isAutoReroute || !state.tripStats) {
+            state.tripStats = {
+              startMs: Date.now(),
+              distanceM: built.totalDistance || 0,
+              maxSpeedKmh: state.gps.smoothSpeedKmh || 0,
+              arrivedShown: false
+            };
+          } else {
+            state.tripStats.arrivedShown = false;
+          }
+          if (!state.wakeUserDisabled && !isWakeLockActive()) {
+            state.wakeDesired = true;
+            requestScreenWakeLock(true);
+          }
+          if (!isAutoReroute && state.altRoutes.length >= 2) {
+            renderAltRoutesBar(true);
+          } else {
+            hideAltRoutesBar();
+          }
+
           saveActiveRouteOffline();
           fetchRouteSpeedLimits(built);
           updateOfflineMapsUI();
@@ -9696,6 +7577,7 @@
           state.gps.blendOffsetLon = 0;
           state.gps.blendStartMs = 0;
           hideCurveWarnBanner();
+          hideArrivalSummaryCard();
 
           const extraInfo = profile === "gravel" && built.roughPct > 0
             ? ` · ~${built.roughPct}% unpaved`
@@ -9862,6 +7744,13 @@
           if (!state.announcedPrompts.has("arrived")) {
             state.announcedPrompts.add("arrived");
             speakNavigationPrompt("You have arrived at your destination.", true, true);
+          }
+          if (!state.tripStats) {
+            state.tripStats = { startMs: Date.now(), distanceM: state.route ? state.route.totalDistance : 0, maxSpeedKmh: state.gps.smoothSpeedKmh || 0, arrivedShown: false };
+          }
+          if (!state.tripStats.arrivedShown) {
+            state.tripStats.arrivedShown = true;
+            showArrivalSummaryCard();
           }
         } else {
           const soonDist = Math.max(200, Math.min(350, (speedMps || 0) * 10));
@@ -12671,6 +10560,30 @@
           // B2) IMPORDITUD GPX RADA JA SALVESTATAV SÕIDUJÄLG (2D JA 3D)
           if (state.gpxTrack || (state.recorder && state.recorder.points.length > 1)) {
             drawGpxOverlay(ctx, cam, pal, toRotXY, graphicMaxRoadW);
+          }
+
+          // B3) ALTERNATIIVMARSRUUDID (TAUSTAL PUNKTIIRJOONENA, KUI VALIJA VÕI ÜLEVAADE ON AVATUD)
+          if (
+            Array.isArray(state.altRoutes) &&
+            state.altRoutes.length >= 2 &&
+            ((el.altRoutesBar && el.altRoutesBar.classList.contains("show")) || state.routeOverviewActive)
+          ) {
+            const altCol = state.dayMode ? "rgba(0, 102, 204, 0.52)" : "rgba(130, 195, 255, 0.52)";
+            const altCasing = state.dayMode ? "rgba(255, 255, 255, 0.72)" : "rgba(0, 0, 0, 0.72)";
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            for (let ai = 0; ai < state.altRoutes.length; ai++) {
+              if (ai === state.selectedAltIdx) continue;
+              const altRt = state.altRoutes[ai];
+              if (!altRt || !Array.isArray(altRt.coords) || altRt.coords.length < 2) continue;
+              const ac = altRt.coords;
+              const stride = ac.length > 600 ? Math.ceil(ac.length / 450) : 1;
+              const altPts = [];
+              for (let k = 0; k < ac.length; k += stride) altPts.push(toRotXY(ac[k]));
+              if ((ac.length - 1) % stride !== 0) altPts.push(toRotXY(ac[ac.length - 1]));
+              drawRoutePolyline(ctx, altPts, altCasing, 7.5, [], cam, 5.5, 9.5);
+              drawRoutePolyline(ctx, altPts, altCol, 4.5, [10, 7], cam, 3.5, 6.5);
+            }
           }
 
           // C) AKTIIVNE MARSRUUT (2D JA 3D PERSPEKTIIV-LAIUSEGA; KOMPASSIVAATES PÕHITEE + PÖÖRDEPUNKTIDE HARUTEED)
@@ -16601,6 +14514,36 @@
         sl.fetching = true;
         sl.lastFetchMs = now;
         const halfSpanM = 2200;
+        const slDbKey = `sl:${Math.round(pos.lat * 50)}:${Math.round(pos.lon * 25)}`;
+
+        if (!force && window.MotoNavCacheDb && typeof window.MotoNavCacheDb.get === "function") {
+          const dbTile = await window.MotoNavCacheDb.get(slDbKey);
+          if (
+            dbTile &&
+            dbTile.center &&
+            Array.isArray(dbTile.ways) &&
+            dbTile.ways.length > 0 &&
+            distanceMeters(dbTile.center, pos) < halfSpanM * 0.65
+          ) {
+            sl.fetching = false;
+            sl.retryCount = 0;
+            sl.ways = dbTile.ways;
+            sl.center = dbTile.center;
+            sl.radiusM = dbTile.radiusM || halfSpanM;
+            if (hasValidGps() && state.speedWarnEnabled) {
+              const moveHdg = getMovementHeadingDeg();
+              checkSpeedLimitWarning(
+                { lat: state.gps.lat, lon: state.gps.lon },
+                state.gps.smoothSpeedKmh || 0,
+                moveHdg !== null ? moveHdg : getActiveHeading().deg,
+                state.riderProj,
+                true
+              );
+            }
+            return;
+          }
+        }
+
         const dLat = halfSpanM / 111320;
         const dLon = halfSpanM / (111320 * Math.max(0.2, Math.cos(toRad(pos.lat))));
         const s = (pos.lat - dLat).toFixed(4);
@@ -16684,6 +14627,9 @@
           sl.ways = ways;
           sl.center = pos;
           sl.radiusM = halfSpanM;
+        }
+        if (ways.length > 0 && window.MotoNavCacheDb && typeof window.MotoNavCacheDb.put === "function") {
+          window.MotoNavCacheDb.put(slDbKey, { center: pos, radiusM: halfSpanM, ways }, 7 * 24 * 3600 * 1000);
         }
         if (ways.length > 0 && prevCount === 0) {
           addLog(`Speed limits: ${ways.length} roads (±${halfSpanM} m)`);
@@ -17289,8 +15235,10 @@
         state.wakeBusy = true;
         try {
           if (state.wakeDesired && isWakeLockActive()) {
+            state.wakeUserDisabled = true;
             await releaseScreenWakeLock(false);
           } else {
+            state.wakeUserDisabled = false;
             state.wakeDesired = true;
             await requestScreenWakeLock(false);
           }
@@ -17463,8 +15411,77 @@
           }
         });
       }
+      if (el.poiQuickFavBtn) {
+        el.poiQuickFavBtn.addEventListener("click", () => {
+          const poi = state.pois.previewPoi;
+          if (!poi) return;
+          toggleFavoritePlace({
+            lat: poi.lat,
+            lon: poi.lon,
+            name: poi.name || "Map pin",
+            sub: poi.sub || latLonToMGRS(poi.lat, poi.lon)
+          });
+        });
+      }
       if (el.poiQuickCloseBtn) {
         el.poiQuickCloseBtn.addEventListener("click", () => hidePoiQuickCard());
+      }
+      if (el.savedModalCloseBtn) {
+        el.savedModalCloseBtn.addEventListener("click", () => el.savedPlacesModal.classList.remove("open"));
+      }
+      if (el.savedPlacesModal) {
+        el.savedPlacesModal.addEventListener("click", (e) => {
+          if (e.target === el.savedPlacesModal) el.savedPlacesModal.classList.remove("open");
+        });
+      }
+      if (el.savedSetHomeGpsBtn) {
+        el.savedSetHomeGpsBtn.addEventListener("click", () => {
+          if (!hasValidGps()) {
+            showToast("Start GPS first to set Home from GPS!", 2200);
+            return;
+          }
+          setHomePlace({ lat: state.gps.lat, lon: state.gps.lon, name: "Home" });
+        });
+      }
+      if (el.savedSetHomeDestBtn) {
+        el.savedSetHomeDestBtn.addEventListener("click", () => {
+          if (!state.destination) {
+            showToast("Select a destination first!", 2000);
+            return;
+          }
+          setHomePlace({ lat: state.destination.lat, lon: state.destination.lon, name: state.destination.name || "Home" });
+        });
+      }
+      if (el.savedSaveDestBtn) {
+        el.savedSaveDestBtn.addEventListener("click", () => {
+          if (!state.destination) {
+            showToast("Select a destination first!", 2000);
+            return;
+          }
+          if (isPlaceFavorite(state.destination)) {
+            showToast("Already in favorites ★", 1600);
+            return;
+          }
+          toggleFavoritePlace(state.destination);
+        });
+      }
+      if (el.savedClearRecentsBtn) {
+        el.savedClearRecentsBtn.addEventListener("click", () => {
+          recentDestinations = [];
+          persistRecentDestinations();
+          renderQuickPlacesRow();
+          renderSavedPlacesModal();
+          showToast("Recent destinations cleared", 1600);
+        });
+      }
+      if (el.arrivalClearBtn) {
+        el.arrivalClearBtn.addEventListener("click", () => {
+          hideArrivalSummaryCard();
+          el.clearBtn.click();
+        });
+      }
+      if (el.arrivalKeepBtn) {
+        el.arrivalKeepBtn.addEventListener("click", () => hideArrivalSummaryCard());
       }
 
       el.poiMenuBtn.addEventListener("click", () => {
@@ -17710,6 +15727,17 @@
         const mySeq = ++wpSearchSeq;
         const signal = ctrl ? ctrl.signal : undefined;
 
+        const addrDbKey = `addr:${cacheKey}`;
+        if (window.MotoNavCacheDb && typeof window.MotoNavCacheDb.get === "function") {
+          const dbItems = await window.MotoNavCacheDb.get(addrDbKey);
+          if (mySeq !== wpSearchSeq) return;
+          if (Array.isArray(dbItems) && dbItems.length > 0) {
+            searchSuggestCache.set(cacheKey, dbItems);
+            renderWpChoices(dbItems);
+            return;
+          }
+        }
+
         if (!el.wpSearchResults.classList.contains("open")) {
           el.wpSearchResults.innerHTML = `<div class="result-item">Searching addresses...</div>`;
           el.wpSearchResults.classList.add("open");
@@ -17727,7 +15755,12 @@
           if (mySeq !== wpSearchSeq) return;
           items = dedupeAddressItems([...items, ...nomItems]);
         }
-        if (items.length > 0) searchSuggestCache.set(cacheKey, items);
+        if (items.length > 0) {
+          searchSuggestCache.set(cacheKey, items);
+          if (window.MotoNavCacheDb && typeof window.MotoNavCacheDb.put === "function") {
+            window.MotoNavCacheDb.put(addrDbKey, items, 7 * 24 * 3600 * 1000);
+          }
+        }
         renderWpChoices(items);
       }
 
@@ -17793,8 +15826,11 @@
         setWaypointPickMode(false);
         el.results.classList.remove("open");
         state.destination = null; state.waypoints = []; state.route = null;
+        state.altRoutes = []; state.selectedAltIdx = 0; state.tripStats = null;
         state.pois.onlyOnRoute = false;
         hidePoiQuickCard();
+        hideAltRoutesBar();
+        hideArrivalSummaryCard();
         clearActiveRouteOffline();
         hideCurveWarnBanner();
         hideSpeedWarnBanner();
@@ -19167,6 +17203,8 @@
       applySpeedWarnEnabled(savedSpeedWarnEnabled, false);
       loadCrashSettingsFromStorage();
       applyCrashWarnEnabled(state.crash.enabled, false, false);
+      loadSavedPlaces();
+      renderQuickPlacesRow();
       setStatsPanelHidden(savedStatsPanelHidden, false);
       restoreGpxAndRecorderFromStorage();
       restoreActiveRouteOffline();

@@ -99,12 +99,13 @@
     <h2>3. Local Storage on Your Device</h2>
     <p>
       Preferences and offline data (map style, voice toggle, warning settings, optional Crash Alert &amp;
-      ICE emergency contact details, Group Ride room code and nickname, active offline route, cached
-      In-ADS POI addresses, recorded/imported GPX tracks, and downloaded offline map tiles) are stored
-      locally on your device using <code>localStorage</code>, <code>sessionStorage</code> (temporary
-      Group Ride peer ID), <code>IndexedDB</code> (offline vector map tiles), and
-      <code>Cache Storage</code> (app shell). Motion sensor processing for optional Crash Alert runs
-      exclusively on-device and is disabled when Crash Alert is turned OFF.
+      ICE emergency contact details, saved Home/Favorite/Recent destinations, Group Ride room code and
+      nickname, active offline route, cached POI/address/speed-limit lookups, recorded/imported GPX tracks,
+      and downloaded offline map tiles) are stored locally on your device using <code>localStorage</code>,
+      <code>sessionStorage</code> (temporary Group Ride peer ID), <code>IndexedDB</code> (offline vector
+      map tiles and persistent POI/address/speed-limit smart cache), and <code>Cache Storage</code> (app shell).
+      Motion sensor processing for optional Crash Alert runs exclusively on-device and is disabled when
+      Crash Alert is turned OFF.
       You can delete all locally stored data at any time by clearing the app's storage in your device settings.
     </p>
 

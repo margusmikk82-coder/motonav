@@ -1,7 +1,12 @@
-const SHELL_CACHE = "motonav-shell-v2";
+const SHELL_CACHE = "motonav-shell-v3";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
+  "/styles.css",
+  "/js/ee-pois.js",
+  "/js/mvt-decoder.js",
+  "/js/cache-db.js",
+  "/mvt-worker.js",
   "/privacy.html",
   "/manifest.json",
   "/icon-192.png",
