@@ -2517,13 +2517,13 @@
   <div id="manualModal" class="modal-backdrop">
     <div class="modal">
       <h2>MotoNav User Manual</h2>
-      <p class="modal-sub">Quick guide to all map gestures, shortcuts, routing tools, alerts, GPX, offline maps, and Group Ride.</p>
+      <p class="modal-sub">Quick guide to map gestures, routing, POIs, Crash SOS / ICE, GPX, offline maps, and Group Ride.</p>
 
       <div class="manual-list">
         <details class="manual-sec" open>
           <summary>1. Map Gestures &amp; Hidden Shortcuts</summary>
           <ul>
-            <li><strong>Long-press anywhere on the map (~0.6 s):</strong> drops a pin with street address / MGRS, distance, and <span class="m-key">ON ROUTE</span> tag — choose <span class="m-key">GO</span> (new destination) or <span class="m-key">+ STOP</span> (add waypoint without losing your route).</li>
+            <li><strong>Long-press anywhere on the map (~0.6 s):</strong> drops a highlighted pin with live street address / MGRS, distance, and <span class="m-key">ON ROUTE</span> badge — tap <span class="m-key">GO</span> (new destination) or <span class="m-key">+ STOP</span> (add waypoint without overwriting your active route). Tap empty map or <span class="m-key">✕</span> to dismiss.</li>
             <li><strong>Pan &amp; Pinch-to-Zoom:</strong> drag with 1 finger to explore, pinch with 2 fingers to zoom. Tap <span class="m-key">◎</span> to snap back to live GPS.</li>
             <li><strong>Tap top-left heading badge (<span class="m-key">HDG</span> / <span class="m-key">N-UP</span>):</strong> cycles map orientation between <em>Heading Up</em>, <em>GPS Only</em>, and <em>North Up</em>.</li>
             <li><strong>Tap top-right scale badge (<span class="m-key">AUTO · ...</span>):</strong> toggles <em>Auto-Zoom</em> ON/OFF (zooms in near turns and slow speeds, zooms out on highways).</li>
@@ -2540,7 +2540,7 @@
             <li><strong>Exact Coordinates (<span class="m-key">COORDS ▾</span>):</strong> navigate directly to <em>MGRS</em>, <em>Decimal Degrees</em> (e.g. <code>59.437, 24.754</code>), <em>DDM</em>, <em>DMS</em>, or <em>UTM</em>.</li>
             <li><strong>Route Profiles:</strong>
               <em>Direct</em> (fastest), <em>Twisty</em> (curvy backroads), <em>Scenic</em> (secondary scenic roads), <em>No Hwy</em> (avoids motorways), and <em>Gravel</em> (allows unpaved roads).</li>
-            <li><strong>Waypoints (<span class="m-key">STOPS</span>):</strong> add stops via search, <span class="m-key">PICK ON MAP</span>, POI quick card, or long-pressing the map. Reorder or remove stops anytime, or tap <span class="m-key">SKIP STOP</span> while riding.</li>
+            <li><strong>Waypoints (<span class="m-key">STOPS</span>):</strong> add stops via search, <span class="m-key">PICK ON MAP</span>, POI quick card/list (<span class="m-key">+ STOP</span>), or long-pressing the map. Reorder or remove stops anytime, or tap <span class="m-key">SKIP STOP</span> while riding.</li>
             <li><strong>Auto-Reroute:</strong> going off-route recalculates automatically, or tap <span class="m-key">REROUTE</span> manually.</li>
           </ul>
         </details>
@@ -2548,29 +2548,44 @@
         <details class="manual-sec">
           <summary>3. Points of Interest (POIs)</summary>
           <ul>
-            <li>Tap <span class="m-key">POIs</span> to toggle <strong>Fuel</strong>, <strong>Food</strong>, <strong>Cafés</strong>, and <strong>Lodging</strong> (combine multiple or tap <span class="m-key">ENABLE ALL POIs</span>).</li>
-            <li><strong>Radius Rings (<span class="m-key">1 km</span> – <span class="m-key">100 km</span>):</strong> sets the search and map display radius around you and updates automatically as you ride forward.</li>
-            <li><strong><span class="m-key">ON ROUTE</span> Filter:</strong> when navigating, filters POIs to places within 1.5 km of your remaining route ahead.</li>
-            <li><strong>Tap any POI pin on the map:</strong> opens a preview card with <span class="m-key">GO</span> and <span class="m-key">+ STOP</span> so your active route is never overwritten by accident. Pins with <span class="m-key">+N</span> contain multiple nearby places — zoom in to separate them.</li>
+            <li>Tap <span class="m-key">POIs</span> to toggle <strong>Fuel</strong>, <strong>Food</strong>, <strong>Cafés</strong>, and <strong>Lodging</strong> (multi-select with live per-category counts, or <span class="m-key">ENABLE ALL POIs</span>).</li>
+            <li><strong>Radius Rings (<span class="m-key">1 km</span> – <span class="m-key">100 km</span>):</strong> sets both the search and map display radius around you (remembered across restarts) and refreshes automatically as you ride forward.</li>
+            <li><strong><span class="m-key">ON ROUTE</span> Filter:</strong> when navigating, filters POIs to places within 1.5 km of your remaining route ahead. Each list row also has a quick <span class="m-key">+ STOP</span> button.</li>
+            <li><strong>Tap any POI pin on the map:</strong> opens a preview card with <span class="m-key">GO</span> and <span class="m-key">+ STOP</span> without overwriting your route. Pins showing <span class="m-key">+N</span> group nearby places — zoom in to reveal each one.</li>
           </ul>
         </details>
 
         <details class="manual-sec">
-          <summary>4. Map Views, Rain Radar &amp; Safety Alerts</summary>
+          <summary>4. Map Views, Rain Radar &amp; Riding Alerts</summary>
           <ul>
             <li><strong><span class="m-key">2D</span> / <span class="m-key">3D</span> (right edge):</strong> switches between flat top-down map and angled 3D perspective.</li>
             <li><strong>Base Maps (<span class="m-key">MENU → MAP</span>):</strong> cycles <em>Graphic</em> (fast offline-capable vector roads, full street detail from ≤ 1 km), <em>Estonian Topo</em>, and <em>Outdoor Topo</em>.</li>
             <li><strong>Rain Radar (<span class="m-key">RAIN</span>):</strong> shows live precipitation intensity (500 km range) with a light/moderate/heavy legend.</li>
             <li><strong>Sharp Curve &amp; Railway Alerts:</strong> automatic offline warnings before sharp/hairpin curves and railway crossings along your route.</li>
             <li><strong>Speed Warning (<span class="m-key">MENU → WARN</span>):</strong> silent visual alert when exceeding the road speed limit by +15 km/h.</li>
-            <li><strong>Crash / Fall Alert (<span class="m-key">MENU → CRASH</span> &amp; <span class="m-key">SOS / ICE</span>):</strong> optional multi-stage impact/fall detector (off by default). After a 30 s loud countdown it can send Group Ride SOS, an instant <em>ntfy.sh</em> push alert to a loved one, and show a fullscreen ICE screen with <span class="m-key">CALL 112</span> and prefilled <span class="m-key">SMS</span>.</li>
             <li><strong>Voice Guidance (<span class="m-key">MENU → SOUND</span>):</strong> English turn-by-turn voice prompts (1 km, 300 m, and turn) that gently duck background music.</li>
             <li><strong><span class="m-key">ROUTE</span> / <span class="m-key">COMPASS</span> (bottom-right):</strong> switches between full map view and minimal high-contrast compass view.</li>
           </ul>
         </details>
 
         <details class="manual-sec">
-          <summary>5. GPX Tracks, Trip Recorder &amp; Offline Maps</summary>
+          <summary>5. Crash / Fall Alert, SOS &amp; ICE Screen</summary>
+          <ul>
+            <li><strong>Quick Toggle (<span class="m-key">MENU → CRASH: OFF/ON</span>):</strong> off by default. When <span class="m-key">OFF</span>, the motion sensor is completely detached (0% battery use, zero false alarms).</li>
+            <li><strong>How Detection Works:</strong> requires prior riding speed (≥ 22 km/h Road / ≥ 25 km/h Off-road) → strong impact or severe fall tilt → <strong>7 s stillness check</strong> (riding over a pothole cancels automatically) → <strong>30 s loud countdown</strong> with a giant green <span class="m-key">I'M OK — CANCEL</span> button.</li>
+            <li><strong>Sensitivity (<span class="m-key">MENU → SOS / ICE</span>):</strong> choose <em>NORMAL (Road · 3.8 G)</em> or <em>OFF-ROAD (Gravel · 5.2 G)</em> to avoid bumps on rough trails.</li>
+            <li><strong>3 Alert Channels (when countdown ends or on manual <span class="m-key">SEND SOS NOW</span>):</strong>
+              1) <em>Group Ride</em> — sends an automatic <span class="m-key">CRASH SOS</span> alarm with MGRS &amp; <span class="m-key">NAV TO RIDER</span> to all group riders;
+              2) <em>Remote Push (ntfy.sh)</em> — sends an urgent push alert with GPS/MGRS &amp; Google Maps link directly to a loved one's locked phone;
+              3) <em>Fullscreen ICE Screen + Siren</em> — shows location, rider &amp; medical notes, <span class="m-key">CALL 112</span>, prefilled <span class="m-key">SMS ICE</span>, and <span class="m-key">CALL ICE</span> (works offline; remote alerts auto-retry when signal returns).</li>
+            <li><strong>Setting up a loved one's phone (ntfy):</strong> in <span class="m-key">SOS / ICE</span> tap <span class="m-key">GEN</span> → <span class="m-key">COPY</span> and send the topic to your contact. They install the free <strong>ntfy</strong> app (Google Play / App Store), tap <strong>+</strong>, and subscribe to your private topic.</li>
+            <li><strong>Safe Testing:</strong> tap <span class="m-key">TEST ALERT (10s)</span> anytime (works even while <span class="m-key">CRASH: OFF</span>); test pushes are clearly tagged <code>[TEST]</code>.</li>
+            <li><strong>Note:</strong> best-effort riding aid only (requires screen awake &amp; unlocked) — not a certified 112 eCall device.</li>
+          </ul>
+        </details>
+
+        <details class="manual-sec">
+          <summary>6. GPX Tracks, Trip Recorder &amp; Offline Maps</summary>
           <ul>
             <li>Open <span class="m-key">MENU → GPX · REC · OFFLINE</span>:</li>
             <li><strong>Import .GPX:</strong> load a trail (or drag-and-drop a <code>.gpx</code> file onto the map), inspect elevation gain/loss, tap <span class="m-key">ROUTE TO START</span>, or <span class="m-key">CONVERT TO ROUTE</span> for turn-by-turn guidance.</li>
@@ -2580,21 +2595,21 @@
         </details>
 
         <details class="manual-sec">
-          <summary>6. Group Ride (Encrypted Live Sharing)</summary>
+          <summary>7. Group Ride (Encrypted Live Sharing)</summary>
           <ul>
             <li>Open <span class="m-key">MENU → GROUP</span>, enter your rider name, and type or generate a 4+ character group code (<span class="m-key">COPY</span> shares a direct join link).</li>
             <li>All live positions, signals, and shared routes are <strong>AES-256-GCM end-to-end encrypted</strong> using your group code.</li>
-            <li>Send one-tap rider signals (<span class="m-key">FUEL</span>, <span class="m-key">STOP</span>, <span class="m-key">HELP</span>, <span class="m-key">OK</span>), share your active route + stops with the group, or tap any rider in the list to center on them or navigate to them.</li>
+            <li>Send one-tap rider signals (<span class="m-key">FUEL</span>, <span class="m-key">STOP</span>, <span class="m-key">HELP</span>, <span class="m-key">OK</span>), receive automatic <span class="m-key">CRASH SOS</span> alerts with MGRS location, share your active route + stops with the group, or tap any rider in the list to center on them or navigate to them.</li>
           </ul>
         </details>
 
         <details class="manual-sec">
-          <summary>7. Display, Power &amp; Riding Tips</summary>
+          <summary>8. Display, Power &amp; Riding Tips</summary>
           <ul>
             <li><strong><span class="m-key">MENU → AWAKE</span>:</strong> keeps your screen on while riding (Screen Wake Lock).</li>
             <li><strong><span class="m-key">MENU → NIGHT / DAY / AUTO</span>:</strong> switches themes manually or automatically by local sunrise/sunset.</li>
             <li><strong><span class="m-key">MENU → STATS</span>:</strong> hides or shows the bottom speed/ETA strip for extra map space.</li>
-            <li><strong>Keep screen unlocked:</strong> mobile browsers pause GPS and voice guidance if the screen is locked — keep MotoNav visible on your handlebar mount with <span class="m-key">AWAKE</span> enabled.</li>
+            <li><strong>Keep screen unlocked:</strong> mobile browsers pause GPS, motion sensors, and voice guidance if the screen is locked — keep MotoNav visible on your handlebar mount with <span class="m-key">AWAKE</span> enabled.</li>
           </ul>
         </details>
       </div>
