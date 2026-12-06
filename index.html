@@ -489,7 +489,7 @@
             <li><strong>Address Search (<span class="m-key">SEARCH</span>):</strong> type any street, town, or place name for autocomplete suggestions, or tap <span class="m-key">✕</span> to clear the active route.</li>
             <li><strong>Quick Places (<span class="m-key">⌂ HOME</span>, <span class="m-key">★ SAVED</span> &amp; Recents):</strong> 1-tap chips right below the search bar navigate Home, open your Saved Places &amp; Recent Destinations list, or repeat recent rides. Tap <span class="m-key">☆</span> on any map pin or POI quick card to save it as a favorite.</li>
             <li><strong>Exact Coordinates (<span class="m-key">COORDS ▾</span>):</strong> navigate directly to <em>MGRS</em>, <em>Decimal Degrees</em> (e.g. <code>59.437, 24.754</code>), <em>DDM</em>, <em>DMS</em>, <em>UTM</em>, or <em>L-EST97</em>.</li>
-            <li><strong>Route Profiles &amp; Alternative Routes:</strong> choose <em>DIRECT</em>, <em>CURVY</em>, or <em>GRAVEL</em>. When multiple distinct routes exist, alternatives are drawn as <strong>dashed red lines</strong> and the bottom picker (<span class="m-key">1</span>, <span class="m-key">2</span>, <span class="m-key">3</span>) stays visible for 40 s or until you tap your choice.</li>
+            <li><strong>Route Profiles:</strong> choose <em>DIRECT</em> (fastest), <em>CURVY</em> (twisty secondary roads), or <em>GRAVEL</em> (allows unpaved roads).</li>
             <li><strong>Waypoints (<span class="m-key">+ STOP</span>):</strong> add stops via search, <span class="m-key">PICK ON MAP</span>, POI quick card/list (<span class="m-key">+ STOP</span>), or long-pressing the map. Reorder or remove stops anytime, or tap <span class="m-key">SKIP STOP</span> while riding.</li>
             <li><strong>Auto-Reroute &amp; Arrival Summary:</strong> going off-route recalculates automatically. On arrival, a ride summary card shows total distance, elapsed time, and average/max speed with a 1-tap <span class="m-key">CLEAR ROUTE</span> button.</li>
           </ul>
@@ -6133,6 +6133,7 @@
       }
 
       /* ===================== ALTERNATIIVMARSRUUTIDE VALIJA (UX #2) ===================== */
+      const ALT_ROUTES_UI_ENABLED = false;
 
       function dedupeAltRoutes(primary, candidates, maxCount) {
         const limit = Math.max(1, maxCount || 3);
@@ -6202,7 +6203,10 @@
       }
 
       function renderAltRoutesBar(resetTimer) {
-        if (!el.altRoutesBar) return;
+        if (!ALT_ROUTES_UI_ENABLED || !el.altRoutesBar) {
+          hideAltRoutesBar();
+          return;
+        }
         if (!Array.isArray(state.altRoutes) || state.altRoutes.length < 2) {
           hideAltRoutesBar();
           return;
@@ -7366,7 +7370,7 @@
         };
 
         const runBase = async () => {
-          const altCount = points.length === 2 ? 2 : 0;
+          const altCount = (ALT_ROUTES_UI_ENABLED || profile !== "direct") && points.length === 2 ? 2 : 0;
           try {
             const list = await queryValhalla(points, Number.isFinite(startHeading), altCount, 9500);
             if (list.length) return list;
@@ -7434,7 +7438,7 @@
       async function fetchRouteFromOsrm(points, profile, startHeading, signal) {
         const coordStr = points.map((p) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
         const callOnce = async (useHeading) => {
-          const alts = points.length === 2 ? "&alternatives=3" : "";
+          const alts = (ALT_ROUTES_UI_ENABLED || profile !== "direct") && points.length === 2 ? "&alternatives=3" : "";
           let bearParam = "";
           if (useHeading && Number.isFinite(startHeading)) {
             const hdgInt = Math.round(((startHeading % 360) + 360) % 360) % 360;
@@ -7564,7 +7568,7 @@
             state.wakeDesired = true;
             requestScreenWakeLock(true);
           }
-          if (!isAutoReroute && state.altRoutes.length >= 2) {
+          if (ALT_ROUTES_UI_ENABLED && !isAutoReroute && state.altRoutes.length >= 2) {
             renderAltRoutesBar(true);
           } else {
             hideAltRoutesBar();
@@ -10574,6 +10578,7 @@
 
           // B3) ALTERNATIIVMARSRUUDID (PUNASE PUNKTIIRJOONENA 40 s VÕI KUNI VALIKUNI)
           if (
+            ALT_ROUTES_UI_ENABLED &&
             Array.isArray(state.altRoutes) &&
             state.altRoutes.length >= 2 &&
             el.altRoutesBar && el.altRoutesBar.classList.contains("show")
