@@ -4414,17 +4414,53 @@
             state.pickingWaypoint = false;
             el.wpPickBanner.classList.remove("show");
             addLog(`Long-press waypoint: ${mgrs}`);
-            addWaypoint({ lat: pt.lat, lon: pt.lon, name: mgrs });
+            const addedWp = addWaypoint({ lat: pt.lat, lon: pt.lon, name: mgrs });
+            if (addedWp) {
+              reverseGeocodeLabel(pt.lat, pt.lon).then((addr) => {
+                if (addr && addedWp.name === mgrs) {
+                  addedWp.name = addr;
+                  if (el.wpModal && el.wpModal.classList.contains("open")) renderWaypointModal();
+                }
+              }).catch(() => {});
+            }
             return;
           }
-          addLog(`Long-press on map: ${mgrs}`);
-          showToast(`Route → ${mgrs}`, 2800);
-          setDestination({
+
+          const pinPoi = {
+            id: `map_pin_${Date.now()}`,
             lat: pt.lat,
             lon: pt.lon,
             name: mgrs,
-            isMgrs: true
-          });
+            sub: `${pt.lat.toFixed(5)}, ${pt.lon.toFixed(5)}`,
+            catId: null,
+            color: "#ffaa00",
+            code: "•",
+            isMgrs: true,
+            isMapPin: true
+          };
+          addLog(`Map pin: ${mgrs}`);
+          showPoiQuickCard(pinPoi, 0);
+
+          reverseGeocodeLabel(pt.lat, pt.lon).then((addr) => {
+            if (!addr) return;
+            pinPoi.name = addr;
+            pinPoi.sub = mgrs;
+            pinPoi.isMgrs = false;
+            if (state.pois.previewPoi === pinPoi) {
+              showPoiQuickCard(pinPoi, 0);
+            }
+            if (pinPoi._appliedWp && pinPoi._appliedWp.name === mgrs) {
+              pinPoi._appliedWp.name = addr;
+              if (el.wpModal && el.wpModal.classList.contains("open")) renderWaypointModal();
+              saveActiveRouteOffline();
+            }
+            if (pinPoi._appliedDest && state.destination === pinPoi._appliedDest && state.destination.name === mgrs) {
+              state.destination.name = addr;
+              state.destination.isMgrs = false;
+              if (el.searchInput && el.searchInput.value === mgrs) el.searchInput.value = addr;
+              saveActiveRouteOffline();
+            }
+          }).catch(() => {});
         }, LONG_PRESS_MS);
       }
 
@@ -4821,10 +4857,9 @@
       }
 
       function addPoiAsWaypoint(poi) {
-        if (!poi) return;
+        if (!poi) return null;
         playShortConfirmBeep();
-        addWaypoint({ lat: poi.lat, lon: poi.lon, name: poi.name });
-        showToast(`Stop added: ${poi.name}`, 2400);
+        return addWaypoint({ lat: poi.lat, lon: poi.lon, name: poi.name });
       }
 
       function hidePoiQuickCard() {
@@ -4840,7 +4875,7 @@
           return;
         }
         state.pois.previewPoi = poi;
-        const cat = getPoiCat(poi.catId);
+        const cat = poi.catId ? getPoiCat(poi.catId) : null;
         const center = getMapCenter();
         const distM = center ? distanceMeters(center, poi) : (poi.distM || 0);
         const routeSample = buildRemainingRouteSample();
@@ -4848,13 +4883,14 @@
         const isOnRoute = routeDistM <= 1500;
 
         if (el.poiQuickDot) el.poiQuickDot.style.background = poi.color || (cat ? cat.color : "#ffaa00");
-        if (el.poiQuickName) el.poiQuickName.textContent = poi.name || (cat ? cat.label : "POI");
+        if (el.poiQuickName) el.poiQuickName.textContent = poi.name || (cat ? cat.label : "Map pin");
         if (el.poiQuickBadge) {
           el.poiQuickBadge.style.display = isOnRoute ? "inline-block" : "none";
         }
         if (el.poiQuickMeta) {
           const parts = [];
           if (cat) parts.push(cat.label);
+          else if (poi.isMapPin) parts.push("Map pin");
           parts.push(formatDistance(distM));
           if (poi.sub) parts.push(poi.sub);
           if (clusterCount > 0) parts.push(`+${clusterCount} more here (zoom in)`);
@@ -5896,7 +5932,8 @@
         showToast(`Route: ${poi.name}`, 2500);
         setDestination({
           lat: poi.lat, lon: poi.lon, name: poi.name,
-          isMgrs: false, poiId: poi.id
+          isMgrs: Boolean(poi.isMgrs),
+          poiId: poi.isMapPin ? null : poi.id
         });
       }
 
@@ -10864,6 +10901,65 @@
         }
       }
 
+      function drawMapPreviewPin(ctx, cam, hdgRad, toMapXY, pal, pin) {
+        if (!pin || !Number.isFinite(pin.lat) || !Number.isFinite(pin.lon)) return;
+        const m = toMapXY(pin);
+        const cosH = Math.cos(hdgRad);
+        const sinH = Math.sin(hdgRad);
+        const rx = m.x * cosH + m.y * sinH;
+        const ry = -m.x * sinH + m.y * cosH;
+        if (cam.is3d && (ry > cam.maxRy || ry < cam.minRy)) return;
+        const proj = cam.projectRot(rx, ry);
+        const sx = proj.sx, sy = proj.sy;
+        const minSy = cam.is3d ? Math.max(cam.horizonY + 18, 22) : 14;
+        if (sx < -24 || sx > cam.w + 24 || sy < minSy - 24 || sy > cam.h + 24) return;
+
+        const sc = cam.is3d ? Math.max(0.78, Math.min(1.18, proj.k)) : 1;
+        const pinR = 12.5 * sc;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sx, sy, pinR + 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 170, 0, 0.28)";
+        ctx.fill();
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(sx, sy, pinR, 0, Math.PI * 2);
+        ctx.fillStyle = pal.accent;
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.6 * sc, 0, Math.PI * 2);
+        ctx.fillStyle = "#000000";
+        ctx.fill();
+
+        const rawLbl = pin.name || "Map pin";
+        const shortLbl = rawLbl.length > 22 ? rawLbl.slice(0, 21) + "…" : rawLbl;
+        ctx.font = "800 10.5px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const tw = ctx.measureText(shortLbl).width;
+        const bw = tw + 12;
+        const bh = 18;
+        const bx = Math.max(6, Math.min(cam.w - bw - 6, sx - bw * 0.5));
+        const by = Math.max(minSy, sy - pinR - bh - 6);
+        drawRoundedPillPath(ctx, bx, by, bw, bh, 6);
+        ctx.fillStyle = pal.cardBg;
+        ctx.fill();
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = pal.text;
+        ctx.fillText(shortLbl, bx + bw * 0.5, by + bh * 0.5 + 0.5);
+        ctx.restore();
+      }
+
       const streetLabelFlipCache = new Map();
 
       function clipSegmentToRect(x0, y0, x1, y1, minX, minY, maxX, maxY) {
@@ -12560,6 +12656,9 @@
         // H) AKTIIVSED HUVIPUNKTID KAARDIL (NII TEEKONNA KUI KOMPASSIVAATES)
         if (center && toMapXY) {
           drawPoisInsideCircle(ctx, cam, radiusPx, hdgRad, toMapXY, pal);
+          if (state.pois.previewPoi && state.pois.previewPoi.isMapPin) {
+            drawMapPreviewPin(ctx, cam, hdgRad, toMapXY, pal, state.pois.previewPoi);
+          }
         } else {
           state.pois.rendered = [];
         }
@@ -16834,7 +16933,9 @@
         state.pois.rendered = [];
         state.pois.sourceNote = "";
         state.pois.onlyOnRoute = false;
-        hidePoiQuickCard();
+        if (state.pois.previewPoi && !state.pois.previewPoi.isMapPin) {
+          hidePoiQuickCard();
+        }
         updatePoiButtonLabel();
         renderPoiModalContent();
         if (closeModal) el.poiModal.classList.remove("open");
@@ -16951,14 +17052,20 @@
         el.poiQuickGoBtn.addEventListener("click", () => {
           const poi = state.pois.previewPoi;
           hidePoiQuickCard();
-          if (poi) routeToPoi(poi);
+          if (poi) {
+            routeToPoi(poi);
+            if (poi.isMapPin) poi._appliedDest = state.destination;
+          }
         });
       }
       if (el.poiQuickStopBtn) {
         el.poiQuickStopBtn.addEventListener("click", () => {
           const poi = state.pois.previewPoi;
           hidePoiQuickCard();
-          if (poi) addPoiAsWaypoint(poi);
+          if (poi) {
+            const added = addPoiAsWaypoint(poi);
+            if (poi.isMapPin && added) poi._appliedWp = added;
+          }
         });
       }
       if (el.poiQuickCloseBtn) {
