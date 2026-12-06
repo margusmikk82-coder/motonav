@@ -387,8 +387,11 @@
           <button id="gpxCenterBtn" type="button" disabled>VIEW TRACK</button>
           <button id="gpxClearBtn" type="button" disabled>CLEAR</button>
         </div>
+        <div class="gpx-btn-row" style="margin-bottom:6px;">
+          <button id="gpxFollowOfflineBtn" class="ok-btn" type="button" disabled title="Navigate directly along GPX geometry 100% offline">FOLLOW GPX (OFFLINE)</button>
+        </div>
         <div class="gpx-btn-row">
-          <button id="gpxToStartBtn" class="ok-btn" type="button" disabled>ROUTE TO START</button>
+          <button id="gpxToStartBtn" type="button" disabled>ROUTE TO START</button>
           <button id="gpxToRouteBtn" type="button" disabled>CONVERT TO ROUTE</button>
         </div>
       </div>
@@ -538,7 +541,7 @@
           <summary>6. GPX Tracks, Trip Recorder &amp; Offline Maps</summary>
           <ul>
             <li>Open <span class="m-key">MENU → GPX · REC · OFFLINE</span>:</li>
-            <li><strong>Import .GPX:</strong> load a trail (or drag-and-drop a <code>.gpx</code> file onto the map), inspect elevation gain/loss, tap <span class="m-key">ROUTE TO START</span>, or <span class="m-key">CONVERT TO ROUTE</span> for turn-by-turn guidance.</li>
+            <li><strong>Import .GPX:</strong> load a trail (or drag-and-drop a <code>.gpx</code> file onto the map), inspect elevation gain/loss, tap <span class="m-key">FOLLOW GPX (OFFLINE)</span> to navigate directly along the exact GPX track with offline turn-by-turn alerts (replaces any previous route), <span class="m-key">ROUTE TO START</span>, or <span class="m-key">CONVERT TO ROUTE</span> (road-snapped online, auto-falls back to offline GPX without internet).</li>
             <li><strong>Trip Recorder:</strong> tap <span class="m-key">START REC</span> / <span class="m-key">STOP REC</span> / <span class="m-key">RESUME REC</span> to track distance, duration, and speed, then <span class="m-key">EXPORT .GPX</span>. Pauses automatically create separate track segments.</li>
             <li><strong>Offline Maps &amp; Smart Cache:</strong> save the Graphic vector map corridor along your active route/GPX or around your current area (10 km) into device storage for riding without mobile coverage. Recent POI, address, and speed-limit lookups are also cached automatically on your device (clearing offline cache resets both).</li>
           </ul>
@@ -777,6 +780,7 @@
         gpxModal: $("gpxModal"), gpxTrackBadge: $("gpxTrackBadge"), gpxTrackInfo: $("gpxTrackInfo"),
         gpxFileInput: $("gpxFileInput"), gpxImportBtn: $("gpxImportBtn"),
         gpxCenterBtn: $("gpxCenterBtn"), gpxClearBtn: $("gpxClearBtn"),
+        gpxFollowOfflineBtn: $("gpxFollowOfflineBtn"),
         gpxToStartBtn: $("gpxToStartBtn"), gpxToRouteBtn: $("gpxToRouteBtn"), gpxCloseBtn: $("gpxCloseBtn"),
         recStatusDot: $("recStatusDot"), recStatusText: $("recStatusText"), recPtsBadge: $("recPtsBadge"),
         recDistVal: $("recDistVal"), recDurVal: $("recDurVal"), recAvgVal: $("recAvgVal"), recMaxVal: $("recMaxVal"),
@@ -7609,6 +7613,11 @@
           state.routingInFlight = false;
           addLog(`Route error: ${e.message}`);
           hideCurveWarnBanner();
+          if (!isAutoReroute && state.destination && state.destination.fromGpx && state.gpxTrack) {
+            addLog("Online GPX conversion failed — switching to offline GPX route");
+            activateOfflineGpxRoute(state.gpxTrack, true);
+            return;
+          }
           if (!isAutoReroute || !state.route) {
             el.turnDist.textContent = "!";
             el.turnDesc.textContent = "Could not calculate route";
@@ -7738,10 +7747,11 @@
         );
 
         if (state.offRoute) {
+          const isGpxOff = Boolean(state.route && state.route.isOfflineGpxRoute);
           el.turnDist.textContent = state.routingInFlight ? "..." : formatDistance(proj.distM);
           el.turnDist.className = "turn-dist offroute";
-          el.turnDesc.textContent = state.routingInFlight ? "Recalculating route..." : "Off route";
-          el.turnStreet.textContent = state.routingInFlight ? "New route along heading" : "Auto-rerouting";
+          el.turnDesc.textContent = state.routingInFlight ? "Recalculating route..." : (isGpxOff ? "Off GPX track" : "Off route");
+          el.turnStreet.textContent = state.routingInFlight ? "New route along heading" : (isGpxOff ? "Return to green GPX line" : "Auto-rerouting");
           renderManeuverIcon("offroute");
           renderLaneGuidance(null);
           hideCurveWarnBanner();
@@ -7913,10 +7923,11 @@
           state.offRouteHits = 0;
           state.offRouteSinceMs = 0;
         }
-        el.offrouteBanner.classList.toggle("show", state.offRoute && !state.routingInFlight);
+        const isOfflineGpx = Boolean(state.route && state.route.isOfflineGpxRoute);
+        el.offrouteBanner.classList.toggle("show", state.offRoute && !state.routingInFlight && !isOfflineGpx);
 
         // Automaatne käigult uue marsruudi arvutamine liikumissuunas, kui teelt kõrvale kaldutakse
-        if (state.offRoute && state.destination && !state.routingInFlight) {
+        if (state.offRoute && state.destination && !state.routingInFlight && !isOfflineGpx) {
           const sinceLast = nowMs - (state.lastAutoRerouteMs || 0);
           const movedSinceLast = state.lastAutoReroutePos
             ? distanceMeters(state.lastAutoReroutePos, pos)
@@ -12755,9 +12766,256 @@
         });
       }
 
+      function buildOfflineRouteFromGpx(track) {
+        if (!track || !Array.isArray(track.drawSegments) || !track.drawSegments.length) return null;
+        const raw = [];
+        for (let si = 0; si < track.drawSegments.length; si++) {
+          const seg = track.drawSegments[si];
+          if (!Array.isArray(seg)) continue;
+          for (let i = 0; i < seg.length; i++) {
+            const pt = toValidCoord(seg[i].lat, seg[i].lon);
+            if (!pt) continue;
+            if (raw.length === 0 || distanceMeters(raw[raw.length - 1], pt) >= 5) {
+              raw.push(pt);
+            }
+          }
+        }
+        // Always include exact final point
+        const lastSeg = track.drawSegments[track.drawSegments.length - 1];
+        if (lastSeg && lastSeg.length) {
+          const lastPt = toValidCoord(lastSeg[lastSeg.length - 1].lat, lastSeg[lastSeg.length - 1].lon);
+          if (lastPt && raw.length > 0 && distanceMeters(raw[raw.length - 1], lastPt) > 1) {
+            raw.push(lastPt);
+          }
+        }
+        if (raw.length < 2) return null;
+
+        // Cap vertices to <= 2000 so localStorage offline persistence always fits comfortably
+        let coords = raw;
+        if (raw.length > 2000) {
+          coords = [];
+          const stride = (raw.length - 1) / 1999;
+          for (let k = 0; k < 1999; k++) {
+            coords.push(raw[Math.round(k * stride)]);
+          }
+          coords.push(raw[raw.length - 1]);
+        }
+
+        const cumDist = new Float64Array(coords.length);
+        for (let i = 1; i < coords.length; i++) {
+          cumDist[i] = cumDist[i - 1] + distanceMeters(coords[i - 1], coords[i]);
+        }
+        const totalDistance = cumDist[coords.length - 1] || 0;
+        if (totalDistance < 10) return null;
+        const totalDuration = Math.max(10, Math.round(totalDistance / 15.3)); // ~55 km/h estimate
+
+        const trackLabel = String(track.name || "GPX Track");
+        const steps = [{
+          lat: coords[0].lat,
+          lon: coords[0].lon,
+          geomIdx: 0,
+          type: "depart",
+          modifier: "straight",
+          exit: null,
+          name: trackLabel,
+          branchBearings: [],
+          laneSide: null,
+          lanes: null,
+          laneInfo: null
+        }];
+
+        // Synthesize offline turn-by-turn steps from 45 m lookback/lookahead bearing deltas
+        const LOOK_M = 45;
+        const MIN_TURN_DEG = 38;
+        const MIN_STEP_GAP_M = 160;
+        const turnAngles = new Float32Array(coords.length);
+
+        for (let i = 1; i < coords.length - 1; i++) {
+          const dHere = cumDist[i];
+          if (dHere < 40 || (totalDistance - dHere) < 40) continue;
+          let prevIdx = i - 1;
+          while (prevIdx > 0 && (dHere - cumDist[prevIdx]) < LOOK_M) prevIdx--;
+          let nextIdx = i + 1;
+          while (nextIdx < coords.length - 1 && (cumDist[nextIdx] - dHere) < LOOK_M) nextIdx++;
+          if (distanceMeters(coords[prevIdx], coords[i]) < 12 || distanceMeters(coords[i], coords[nextIdx]) < 12) continue;
+          const bIn = bearingDegrees(coords[prevIdx], coords[i]);
+          const bOut = bearingDegrees(coords[i], coords[nextIdx]);
+          let delta = ((bOut - bIn + 540) % 360) - 180;
+          turnAngles[i] = delta;
+        }
+
+        let lastStepDistM = 0;
+        let i = 1;
+        while (i < coords.length - 1) {
+          if (Math.abs(turnAngles[i]) >= MIN_TURN_DEG) {
+            // Find strongest peak in local ±45 m turn cluster
+            const sign = turnAngles[i] >= 0 ? 1 : -1;
+            let bestIdx = i;
+            let bestAbs = Math.abs(turnAngles[i]);
+            let j = i + 1;
+            while (j < coords.length - 1 && (cumDist[j] - cumDist[i]) <= 65 && Math.abs(turnAngles[j]) >= 22 && (turnAngles[j] * sign) > 0) {
+              if (Math.abs(turnAngles[j]) > bestAbs) {
+                bestAbs = Math.abs(turnAngles[j]);
+                bestIdx = j;
+              }
+              j++;
+            }
+            if ((cumDist[bestIdx] - lastStepDistM) >= MIN_STEP_GAP_M && (totalDistance - cumDist[bestIdx]) >= 60) {
+              const signed = turnAngles[bestIdx];
+              let modifier = "straight";
+              if (bestAbs >= 145) modifier = "uturn";
+              else if (bestAbs >= 110) modifier = signed > 0 ? "sharp right" : "sharp left";
+              else if (bestAbs >= 55) modifier = signed > 0 ? "right" : "left";
+              else modifier = signed > 0 ? "slight right" : "slight left";
+
+              steps.push({
+                lat: coords[bestIdx].lat,
+                lon: coords[bestIdx].lon,
+                geomIdx: bestIdx,
+                type: "turn",
+                modifier,
+                exit: null,
+                name: trackLabel,
+                branchBearings: [],
+                laneSide: null,
+                lanes: null,
+                laneInfo: null
+              });
+              lastStepDistM = cumDist[bestIdx];
+            }
+            i = j;
+          } else {
+            i++;
+          }
+        }
+
+        const lastPt = coords[coords.length - 1];
+        steps.push({
+          lat: lastPt.lat,
+          lon: lastPt.lon,
+          geomIdx: coords.length - 1,
+          type: "arrive",
+          modifier: "",
+          exit: null,
+          name: `${trackLabel} (Finish)`,
+          branchBearings: [],
+          laneSide: null,
+          lanes: null,
+          laneInfo: null
+        });
+
+        const curviness = scoreRouteCurviness(coords, totalDistance);
+        return {
+          coords,
+          steps,
+          cumDist,
+          totalDistance,
+          totalDuration,
+          roughM: 0,
+          roughPct: 0,
+          curviness,
+          isOfflineGpxRoute: true,
+          engine: "GPX-Offline"
+        };
+      }
+
+      function activateOfflineGpxRoute(track, fromFallback) {
+        const tr = track || state.gpxTrack;
+        const built = buildOfflineRouteFromGpx(tr);
+        if (!built) {
+          showToast("GPX track is too short to navigate", 2600);
+          return false;
+        }
+        if (state.routeAbortCtrl) {
+          try { state.routeAbortCtrl.abort(); } catch (_) {}
+          state.routeAbortCtrl = null;
+        }
+        state.routeReqSeq += 1;
+        state.routingInFlight = false;
+        clearRouteOverviewFlag();
+        setWaypointPickMode(false);
+        hidePoiQuickCard();
+        hideAltRoutesBar();
+        hideArrivalSummaryCard();
+        hideCurveWarnBanner();
+        hideSpeedWarnBanner();
+
+        const endPt = built.coords[built.coords.length - 1];
+        const destName = `${tr.name || "GPX Track"} (GPX)`;
+        state.waypoints = [];
+        state.altRoutes = [built];
+        state.selectedAltIdx = 0;
+        state.destination = { lat: endPt.lat, lon: endPt.lon, name: destName, fromGpx: true };
+        state.route = built;
+        state.riderGeomIdx = 0;
+        state.riderProj = null;
+        state.liveRiderProj = null;
+        state.activeStepIdx = built.steps.length > 1 ? 1 : 0;
+        state.offRoute = false;
+        state.offRouteHits = 0;
+        state.offRouteSinceMs = 0;
+        state.lastAutoRerouteMs = 0;
+        state.lastAutoReroutePos = null;
+        state.announcedPrompts.clear();
+        state.tripStats = {
+          startMs: Date.now(),
+          distanceM: built.totalDistance || 0,
+          maxSpeedKmh: state.gps.smoothSpeedKmh || 0,
+          arrivedShown: false
+        };
+
+        if (el.searchInput) el.searchInput.value = destName;
+        if (el.clearBtn) el.clearBtn.style.display = "inline-block";
+        if (el.offrouteBanner) el.offrouteBanner.classList.remove("show");
+        setSearchPanelOpen(false, true);
+        setLandscapePanelHidden(true, true);
+        closeGpxModal();
+        updateWaypointBadge();
+        saveActiveRouteOffline();
+        updateOfflineMapsUI();
+        updatePrecipUI();
+
+        if (!state.wakeUserDisabled && !isWakeLockActive()) {
+          state.wakeDesired = true;
+          requestScreenWakeLock(true);
+        }
+
+        if (hasValidGps()) {
+          state.followGps = true;
+          state.viewCenter = null;
+          if (el.recenterBtn) el.recenterBtn.classList.remove("show");
+          if (!state.autoZoomUserOff) setAutoZoomMode(true, false);
+        } else if (tr.center) {
+          state.followGps = false;
+          state.viewCenter = { lat: tr.center.lat, lon: tr.center.lon };
+          const fitR = Math.max(150, Math.min(180000, Math.round((tr.spanM || 1000) * 0.62)));
+          state.targetRadiusM = fitR;
+          state.radarRadiusM = fitR;
+          updateScaleBadge();
+          updateMgrsBar();
+        }
+
+        updateGpsUI(true);
+        updateNavigation();
+        state.needsRedraw = true;
+
+        const turnCnt = Math.max(0, built.steps.length - 2);
+        const prefix = fromFallback ? "Offline GPX fallback" : "Offline GPX route";
+        addLog(`${prefix}: ${tr.name} (${formatDistance(built.totalDistance)}, ${turnCnt} turns)`);
+        showToast(`${prefix}: ${formatDistance(built.totalDistance)} · ${turnCnt} turns`, 3000);
+        return true;
+      }
+
       function convertGpxToActiveRoute() {
         const tr = state.gpxTrack;
         if (!tr || !tr.drawSegments || !tr.drawSegments.length) return;
+
+        // Offline või ilma GPS-ita: aktiveeri kohe 100% offline GPX marsruut!
+        if ((typeof navigator !== "undefined" && navigator.onLine === false) || !hasValidGps()) {
+          activateOfflineGpxRoute(tr, false);
+          return;
+        }
+
         const flat = [];
         for (let si = 0; si < tr.drawSegments.length; si++) {
           const seg = tr.drawSegments[si];
@@ -12795,7 +13053,8 @@
         setDestination({
           lat: endPt.lat,
           lon: endPt.lon,
-          name: `${tr.name} (Finish)`
+          name: `${tr.name} (Finish)`,
+          fromGpx: true
         });
         showToast(`Converting GPX to road route (${newWps.length} stops)...`, 2800);
       }
@@ -13048,9 +13307,11 @@
           drawRoutePolyline(ctx, rotRec, recCol, 3.8, [7, 5], cam);
         }
 
-        // 2) Imporditud GPX rada (kõrge kontrastsusega lilla/magenta, nähtav nii 2D kui 3D vaates)
+        // 2) Imporditud GPX rada (kõrge kontrastsusega lilla/magenta, nähtav nii 2D kui 3D vaates;
+        //    peidetakse kui sama GPX on juba aktiivse rohelise offline-marsruudina peal)
         const tr = state.gpxTrack;
-        if (tr && tr.drawSegments && tr.drawSegments.length > 0) {
+        const gpxAlreadyActiveRoute = Boolean(state.route && state.route.isOfflineGpxRoute);
+        if (tr && !gpxAlreadyActiveRoute && tr.drawSegments && tr.drawSegments.length > 0) {
           const gpxColor = state.dayMode ? "#9c27b0" : "#e040fb";
           const hasGraphicRoads = graphicMaxRoadW > 0;
           const gpxW = hasGraphicRoads ? Math.max(6.0, graphicMaxRoadW + 1.8) : 6.0;
@@ -13174,6 +13435,7 @@
         }
         if (el.gpxCenterBtn) el.gpxCenterBtn.disabled = !tr;
         if (el.gpxClearBtn) el.gpxClearBtn.disabled = !tr;
+        if (el.gpxFollowOfflineBtn) el.gpxFollowOfflineBtn.disabled = !tr;
         if (el.gpxToStartBtn) el.gpxToStartBtn.disabled = !tr;
         if (el.gpxToRouteBtn) el.gpxToRouteBtn.disabled = !tr;
 
@@ -17061,6 +17323,7 @@
       }
       if (el.gpxCenterBtn) el.gpxCenterBtn.addEventListener("click", centerMapOnGpxTrack);
       if (el.gpxClearBtn) el.gpxClearBtn.addEventListener("click", clearGpxTrack);
+      if (el.gpxFollowOfflineBtn) el.gpxFollowOfflineBtn.addEventListener("click", () => activateOfflineGpxRoute(state.gpxTrack, false));
       if (el.gpxToStartBtn) el.gpxToStartBtn.addEventListener("click", routeToGpxStart);
       if (el.gpxToRouteBtn) el.gpxToRouteBtn.addEventListener("click", convertGpxToActiveRoute);
       if (el.recToggleBtn) {
