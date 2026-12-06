@@ -1056,6 +1056,42 @@
       white-space: pre-wrap; max-height: 160px; overflow-y: auto;
     }
 
+    .manual-list {
+      display: flex; flex-direction: column; gap: 8px;
+      margin-bottom: 12px;
+    }
+    .manual-sec {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; overflow: hidden;
+    }
+    .manual-sec[open] { border-color: var(--accent); }
+    .manual-sec summary {
+      padding: 10px 12px; font-size: 13px; font-weight: 900;
+      color: var(--text); cursor: pointer; list-style: none;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .manual-sec summary::-webkit-details-marker { display: none; }
+    .manual-sec summary::after {
+      content: "▾"; font-size: 13px; color: var(--muted); flex-shrink: 0;
+    }
+    .manual-sec[open] summary::after { content: "▴"; color: var(--accent); }
+    .manual-sec ul {
+      margin: 0; padding: 0 12px 10px 26px;
+      font-size: 12.5px; line-height: 1.48; color: var(--text);
+    }
+    .manual-sec li { margin-bottom: 6px; }
+    .manual-sec li:last-child { margin-bottom: 0; }
+    .manual-sec code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px; color: var(--accent);
+    }
+    .m-key {
+      display: inline-block; padding: 1px 5px; border-radius: 4px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      font-size: 10.5px; font-weight: 900; color: var(--accent);
+      letter-spacing: 0.2px; white-space: nowrap;
+    }
+
     .poi-cat-grid {
       display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
     }
@@ -2093,6 +2129,8 @@
             <button id="gpxMenuBtn" class="map-chip span-2" type="button">GPX · REC · OFFLINE</button>
             <button id="groupMenuBtn" class="map-chip" type="button">GROUP</button>
             <button id="mgrsToggleBtn" class="map-chip" type="button" aria-pressed="false" title="Show or hide MGRS coordinates bar">MGRS: OFF</button>
+            <div class="menu-section-lbl menu-section-sep">Manual</div>
+            <button id="manualMenuBtn" class="map-chip span-2" type="button" title="MotoNav User Manual &amp; Quick Guide">MANUAL</button>
           </div>
           <button id="skipStopBtn" class="skip-stop-btn" type="button" title="Skip next waypoint">SKIP STOP</button>
           <div class="controls-toggle-row">
@@ -2358,6 +2396,97 @@
     </div>
   </div>
 
+  <!-- User Manual & Quick Guide -->
+  <div id="manualModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>MotoNav User Manual</h2>
+      <p class="modal-sub">Quick guide to all map gestures, shortcuts, routing tools, alerts, GPX, offline maps, and Group Ride.</p>
+
+      <div class="manual-list">
+        <details class="manual-sec" open>
+          <summary>1. Map Gestures &amp; Hidden Shortcuts</summary>
+          <ul>
+            <li><strong>Long-press anywhere on the map (~0.6 s):</strong> drops a pin with street address / MGRS, distance, and <span class="m-key">ON ROUTE</span> tag — choose <span class="m-key">GO</span> (new destination) or <span class="m-key">+ STOP</span> (add waypoint without losing your route).</li>
+            <li><strong>Pan &amp; Pinch-to-Zoom:</strong> drag with 1 finger to explore, pinch with 2 fingers to zoom. Tap <span class="m-key">◎</span> to snap back to live GPS.</li>
+            <li><strong>Tap top-left heading badge (<span class="m-key">HDG</span> / <span class="m-key">N-UP</span>):</strong> cycles map orientation between <em>Heading Up</em>, <em>GPS Only</em>, and <em>North Up</em>.</li>
+            <li><strong>Tap top-right scale badge (<span class="m-key">AUTO · ...</span>):</strong> toggles <em>Auto-Zoom</em> ON/OFF (zooms in near turns and slow speeds, zooms out on highways).</li>
+            <li><strong>Tap the right-edge route progress bar:</strong> toggles full <em>Route Overview</em> — tap again to return to riding view.</li>
+            <li><strong>Tap the top <span class="m-key">GPS</span> badge:</strong> opens <em>Diagnostics</em> (MGRS position, GPS accuracy, compass permission, road cache reload, and event log).</li>
+            <li><strong>Tap the MGRS bar</strong> (enable in <span class="m-key">MENU → MGRS</span>): copies your live MGRS coordinate to clipboard.</li>
+          </ul>
+        </details>
+
+        <details class="manual-sec">
+          <summary>2. Search, Coordinates &amp; Route Profiles</summary>
+          <ul>
+            <li><strong>Address Search (<span class="m-key">SEARCH</span>):</strong> type any street, town, or place name for autocomplete suggestions, or tap <span class="m-key">✕</span> to clear the active route.</li>
+            <li><strong>Exact Coordinates (<span class="m-key">COORDS ▾</span>):</strong> navigate directly to <em>MGRS</em>, <em>Decimal Degrees</em> (e.g. <code>59.437, 24.754</code>), <em>DDM</em>, <em>DMS</em>, or <em>UTM</em>.</li>
+            <li><strong>Route Profiles:</strong>
+              <em>Direct</em> (fastest), <em>Twisty</em> (curvy backroads), <em>Scenic</em> (secondary scenic roads), <em>No Hwy</em> (avoids motorways), and <em>Gravel</em> (allows unpaved roads).</li>
+            <li><strong>Waypoints (<span class="m-key">STOPS</span>):</strong> add stops via search, <span class="m-key">PICK ON MAP</span>, POI quick card, or long-pressing the map. Reorder or remove stops anytime, or tap <span class="m-key">SKIP STOP</span> while riding.</li>
+            <li><strong>Auto-Reroute:</strong> going off-route recalculates automatically, or tap <span class="m-key">REROUTE</span> manually.</li>
+          </ul>
+        </details>
+
+        <details class="manual-sec">
+          <summary>3. Points of Interest (POIs)</summary>
+          <ul>
+            <li>Tap <span class="m-key">POIs</span> to toggle <strong>Fuel</strong>, <strong>Food</strong>, <strong>Cafés</strong>, and <strong>Lodging</strong> (combine multiple or tap <span class="m-key">ENABLE ALL POIs</span>).</li>
+            <li><strong>Radius Rings (<span class="m-key">1 km</span> – <span class="m-key">100 km</span>):</strong> sets the search and map display radius around you and updates automatically as you ride forward.</li>
+            <li><strong><span class="m-key">ON ROUTE</span> Filter:</strong> when navigating, filters POIs to places within 1.5 km of your remaining route ahead.</li>
+            <li><strong>Tap any POI pin on the map:</strong> opens a preview card with <span class="m-key">GO</span> and <span class="m-key">+ STOP</span> so your active route is never overwritten by accident. Pins with <span class="m-key">+N</span> contain multiple nearby places — zoom in to separate them.</li>
+          </ul>
+        </details>
+
+        <details class="manual-sec">
+          <summary>4. Map Views, Rain Radar &amp; Safety Alerts</summary>
+          <ul>
+            <li><strong><span class="m-key">2D</span> / <span class="m-key">3D</span> (right edge):</strong> switches between flat top-down map and angled 3D perspective.</li>
+            <li><strong>Base Maps (<span class="m-key">MENU → MAP</span>):</strong> cycles <em>Graphic</em> (fast offline-capable vector roads, full street detail from ≤ 1 km), <em>Estonian Topo</em>, and <em>Outdoor Topo</em>.</li>
+            <li><strong>Rain Radar (<span class="m-key">RAIN</span>):</strong> shows live precipitation intensity (500 km range) with a light/moderate/heavy legend.</li>
+            <li><strong>Sharp Curve &amp; Railway Alerts:</strong> automatic offline warnings before sharp/hairpin curves and railway crossings along your route.</li>
+            <li><strong>Speed Warning (<span class="m-key">MENU → WARN</span>):</strong> silent visual alert when exceeding the road speed limit by +15 km/h.</li>
+            <li><strong>Voice Guidance (<span class="m-key">MENU → SOUND</span>):</strong> English turn-by-turn voice prompts (1 km, 300 m, and turn) that gently duck background music.</li>
+            <li><strong><span class="m-key">ROUTE</span> / <span class="m-key">COMPASS</span> (bottom-right):</strong> switches between full map view and minimal high-contrast compass view.</li>
+          </ul>
+        </details>
+
+        <details class="manual-sec">
+          <summary>5. GPX Tracks, Trip Recorder &amp; Offline Maps</summary>
+          <ul>
+            <li>Open <span class="m-key">MENU → GPX · REC · OFFLINE</span>:</li>
+            <li><strong>Import .GPX:</strong> load a trail (or drag-and-drop a <code>.gpx</code> file onto the map), inspect elevation gain/loss, tap <span class="m-key">ROUTE TO START</span>, or <span class="m-key">CONVERT TO ROUTE</span> for turn-by-turn guidance.</li>
+            <li><strong>Trip Recorder:</strong> tap <span class="m-key">START REC</span> / <span class="m-key">STOP REC</span> / <span class="m-key">RESUME REC</span> to track distance, duration, and speed, then <span class="m-key">EXPORT .GPX</span>. Pauses automatically create separate track segments.</li>
+            <li><strong>Offline Maps:</strong> save the Graphic vector map corridor along your active route/GPX or around your current area (10 km) into device storage for riding without mobile coverage.</li>
+          </ul>
+        </details>
+
+        <details class="manual-sec">
+          <summary>6. Group Ride (Encrypted Live Sharing)</summary>
+          <ul>
+            <li>Open <span class="m-key">MENU → GROUP</span>, enter your rider name, and type or generate a 4+ character group code (<span class="m-key">COPY</span> shares a direct join link).</li>
+            <li>All live positions, signals, and shared routes are <strong>AES-256-GCM end-to-end encrypted</strong> using your group code.</li>
+            <li>Send one-tap rider signals (<span class="m-key">FUEL</span>, <span class="m-key">STOP</span>, <span class="m-key">HELP</span>, <span class="m-key">OK</span>), share your active route + stops with the group, or tap any rider in the list to center on them or navigate to them.</li>
+          </ul>
+        </details>
+
+        <details class="manual-sec">
+          <summary>7. Display, Power &amp; Riding Tips</summary>
+          <ul>
+            <li><strong><span class="m-key">MENU → AWAKE</span>:</strong> keeps your screen on while riding (Screen Wake Lock).</li>
+            <li><strong><span class="m-key">MENU → NIGHT / DAY / AUTO</span>:</strong> switches themes manually or automatically by local sunrise/sunset.</li>
+            <li><strong><span class="m-key">MENU → STATS</span>:</strong> hides or shows the bottom speed/ETA strip for extra map space.</li>
+            <li><strong>Keep screen unlocked:</strong> mobile browsers pause GPS and voice guidance if the screen is locked — keep MotoNav visible on your handlebar mount with <span class="m-key">AWAKE</span> enabled.</li>
+          </ul>
+        </details>
+      </div>
+
+      <div class="modal-actions">
+        <button id="manualCloseBtn" class="primary" type="button">GOT IT</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     function showTopErr(text) {
       var bar = document.getElementById("errBar");
@@ -2459,7 +2588,8 @@
         diagModal: $("diagModal"), dMgrsPos: $("dMgrsPos"), dMgrsDest: $("dMgrsDest"),
         dAcc: $("dAcc"), dSpdHdg: $("dSpdHdg"), dEnv: $("dEnv"), dPerm: $("dPerm"),
         diagLog: $("diagLog"), retryGpsBtn: $("retryGpsBtn"), retryNetBtn: $("retryNetBtn"),
-        reloadRoadsBtn: $("reloadRoadsBtn"), compassPermBtn: $("compassPermBtn"), closeDiagBtn: $("closeDiagBtn")
+        reloadRoadsBtn: $("reloadRoadsBtn"), compassPermBtn: $("compassPermBtn"), closeDiagBtn: $("closeDiagBtn"),
+        manualMenuBtn: $("manualMenuBtn"), manualModal: $("manualModal"), manualCloseBtn: $("manualCloseBtn")
       };
 
       const PALETTES = {
@@ -17681,6 +17811,20 @@
       if (el.poiModal) {
         el.poiModal.addEventListener("click", (ev) => {
           if (ev.target === el.poiModal) el.poiModal.classList.remove("open");
+        });
+      }
+      if (el.manualMenuBtn && el.manualModal) {
+        el.manualMenuBtn.addEventListener("click", () => {
+          setMapControlsOpen(false, false);
+          el.manualModal.classList.add("open");
+        });
+      }
+      if (el.manualCloseBtn && el.manualModal) {
+        el.manualCloseBtn.addEventListener("click", () => el.manualModal.classList.remove("open"));
+      }
+      if (el.manualModal) {
+        el.manualModal.addEventListener("click", (ev) => {
+          if (ev.target === el.manualModal) el.manualModal.classList.remove("open");
         });
       }
       let resizeCanvasTimer = null;
