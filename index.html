@@ -1100,16 +1100,18 @@
     .poi-list-empty {
       padding: 12px; font-size: 13px; color: var(--muted); text-align: center;
     }
-    .poi-item {
-      width: 100%; padding: 10px 12px; text-align: left;
-      background: transparent; color: var(--text); border: none;
-      border-bottom: 1px solid var(--border); cursor: pointer;
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    .poi-item-row {
+      display: flex; align-items: stretch; border-bottom: 1px solid var(--border);
     }
-    .poi-item:last-child { border-bottom: none; }
+    .poi-item-row:last-child { border-bottom: none; }
+    .poi-item {
+      flex: 1; min-width: 0; padding: 10px 10px 10px 12px; text-align: left;
+      background: transparent; color: var(--text); border: none;
+      cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
     .poi-item-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
     .poi-item-text { min-width: 0; }
-    .poi-item strong { display: block; font-size: 14px; }
+    .poi-item strong { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 14px; }
     .poi-item small {
       display: block; font-size: 11px; color: var(--muted); margin-top: 2px;
       font-family: inherit;
@@ -1117,6 +1119,61 @@
     .poi-item-dist {
       font-size: 14px; font-weight: 900; color: var(--accent); white-space: nowrap;
     }
+    .poi-item-stop {
+      flex-shrink: 0; padding: 0 10px; min-width: 58px;
+      background: var(--surface-2); color: var(--text);
+      border: none; border-left: 1px solid var(--border);
+      font-size: 11px; font-weight: 900; letter-spacing: 0.2px; cursor: pointer;
+    }
+    .poi-item-stop:active { background: var(--accent); color: #000000; }
+    .poi-route-badge {
+      display: inline-block; padding: 1px 5px; border-radius: 4px;
+      background: rgba(0, 230, 118, 0.18); color: var(--ok);
+      border: 1px solid rgba(0, 230, 118, 0.45);
+      font-size: 9px; font-weight: 900; letter-spacing: 0.3px; vertical-align: middle;
+    }
+    .poi-onroute-btn {
+      width: 100%; min-height: 36px; margin-bottom: 10px; padding: 6px 10px;
+      border-radius: 8px; border: 2px solid var(--border);
+      background: var(--surface-2); color: var(--text);
+      font-size: 12px; font-weight: 900; letter-spacing: 0.3px;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .poi-onroute-btn.active {
+      border-color: var(--ok); background: rgba(0, 230, 118, 0.16); color: var(--ok);
+    }
+    .poi-quick-card {
+      position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%);
+      z-index: 16; width: min(336px, calc(100% - 20px));
+      padding: 10px 12px; border-radius: 14px;
+      background: var(--surface); border: 2px solid var(--accent);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+      display: none; flex-direction: column; gap: 8px;
+    }
+    .poi-quick-card.show { display: flex; }
+    .poi-quick-top { display: flex; align-items: center; gap: 9px; }
+    .poi-quick-info { flex: 1; min-width: 0; }
+    .poi-quick-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .poi-quick-info strong {
+      font-size: 14px; font-weight: 900; color: var(--text);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px;
+    }
+    .poi-quick-info small {
+      display: block; font-size: 11px; color: var(--muted); margin-top: 2px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .poi-quick-close {
+      width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-size: 14px; font-weight: 900; cursor: pointer;
+    }
+    .poi-quick-actions { display: flex; gap: 8px; }
+    .poi-quick-go, .poi-quick-stop {
+      flex: 1; min-height: 40px; border-radius: 10px;
+      font-size: 13px; font-weight: 900; letter-spacing: 0.3px; cursor: pointer;
+    }
+    .poi-quick-go { background: var(--accent); color: #000000; border: 2px solid var(--accent); }
+    .poi-quick-stop { background: var(--surface-2); color: var(--text); border: 2px solid var(--border); }
 
     .modal-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .modal-actions button {
@@ -2049,6 +2106,24 @@
           <button id="recalcBtn" class="btn-primary" type="button">REROUTE</button>
         </div>
 
+        <div id="poiQuickCard" class="poi-quick-card" role="dialog" aria-label="Selected place">
+          <div class="poi-quick-top">
+            <span id="poiQuickDot" class="poi-dot"></span>
+            <div class="poi-quick-info">
+              <div class="poi-quick-title-row">
+                <strong id="poiQuickName">Place</strong>
+                <span id="poiQuickBadge" class="poi-route-badge" style="display:none">ON ROUTE</span>
+              </div>
+              <small id="poiQuickMeta">--</small>
+            </div>
+            <button id="poiQuickCloseBtn" class="poi-quick-close" type="button" aria-label="Close">✕</button>
+          </div>
+          <div class="poi-quick-actions">
+            <button id="poiQuickGoBtn" class="poi-quick-go" type="button">GO</button>
+            <button id="poiQuickStopBtn" class="poi-quick-stop" type="button">+ STOP</button>
+          </div>
+        </div>
+
         <div id="mapCredit" class="osm-credit">© OpenFreeMap · OpenStreetMap</div>
 
         <div id="routeProgressWrap" class="route-progress-wrap" role="progressbar" aria-label="Route progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -2097,6 +2172,8 @@
         <button class="radius-btn" data-r="50000" type="button">50 km</button>
         <button class="radius-btn" data-r="100000" type="button">100 km</button>
       </div>
+
+      <button id="poiOnRouteBtn" class="poi-onroute-btn" type="button" aria-pressed="false" style="display:none">ON ROUTE (0)</button>
 
       <div id="poiList" class="poi-list">
         <div class="poi-list-empty">Select a POI category above.</div>
@@ -2353,8 +2430,11 @@
         arrivalVal: $("arrivalVal"), clockVal: $("clockVal"),
         modeBtn: $("modeBtn"),
         poiModal: $("poiModal"), poiModalSub: $("poiModalSub"), poiCatGrid: $("poiCatGrid"),
-        poiRadiusRow: $("poiRadiusRow"), poiList: $("poiList"),
+        poiRadiusRow: $("poiRadiusRow"), poiOnRouteBtn: $("poiOnRouteBtn"), poiList: $("poiList"),
         poiShowMapBtn: $("poiShowMapBtn"), poiRefreshBtn: $("poiRefreshBtn"), poiClearBtn: $("poiClearBtn"),
+        poiQuickCard: $("poiQuickCard"), poiQuickDot: $("poiQuickDot"), poiQuickName: $("poiQuickName"),
+        poiQuickBadge: $("poiQuickBadge"), poiQuickMeta: $("poiQuickMeta"),
+        poiQuickGoBtn: $("poiQuickGoBtn"), poiQuickStopBtn: $("poiQuickStopBtn"), poiQuickCloseBtn: $("poiQuickCloseBtn"),
         wpModal: $("wpModal"), wpSearchInput: $("wpSearchInput"), wpSearchBtn: $("wpSearchBtn"),
         wpSearchResults: $("wpSearchResults"), wpList: $("wpList"),
         wpPickMapBtn: $("wpPickMapBtn"), wpClearAllBtn: $("wpClearAllBtn"), wpCloseBtn: $("wpCloseBtn"),
@@ -2966,6 +3046,8 @@
           fetching: false,
           lastAttemptMs: 0,
           sourceNote: "",
+          previewPoi: null,
+          onlyOnRoute: false,
           rendered: []
         },
 
@@ -4534,7 +4616,10 @@
           } else {
             updatePoiRadiusButtons();
             if (state.radarRadiusM <= 5500) fetchNearbyRoads(false);
-            if (hasActivePois()) fetchPois(false);
+            if (hasActivePois()) {
+              updatePoiButtonLabel();
+              fetchPois(false);
+            }
           }
         }
       }
@@ -4662,7 +4747,7 @@
       function getEffectivePoiRadiusM() {
         const preferred = Number.isFinite(state.pois.searchRadiusM) && state.pois.searchRadiusM >= 1000
           ? state.pois.searchRadiusM
-          : 10000;
+          : 5000;
         // Hoia kasutaja valitud POI-raadius (nt 25 km) aktiivsena sõltumata Auto-Zoomist
         return Math.max(1000, Math.min(100000, Math.round(Math.max(preferred, state.targetRadiusM))));
       }
@@ -4670,12 +4755,113 @@
       function countPoisInCircle() {
         const center = getMapCenter();
         if (!center || !state.pois.items.length) return 0;
-        const r = Math.max(state.radarRadiusM, getEffectivePoiRadiusM());
+        const r = getEffectivePoiRadiusM();
         let cnt = 0;
         for (let i = 0; i < state.pois.items.length; i++) {
           if (distanceMeters(center, state.pois.items[i]) <= r) cnt++;
         }
         return cnt;
+      }
+
+      function buildRemainingRouteSample() {
+        if (!state.route || state.offRoute || !Array.isArray(state.route.coords) || state.route.coords.length < 2) {
+          return null;
+        }
+        const coords = state.route.coords;
+        const startIdx = (state.riderProj && Number.isFinite(state.riderProj.segIdx))
+          ? Math.max(0, Math.min(coords.length - 2, state.riderProj.segIdx))
+          : 0;
+        const remCount = coords.length - startIdx;
+        const step = Math.max(1, Math.floor(remCount / 220));
+        const pts = [];
+        let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+        for (let i = startIdx; i < coords.length; i += step) {
+          const c = coords[i];
+          pts.push(c);
+          if (c.lat < minLat) minLat = c.lat;
+          if (c.lat > maxLat) maxLat = c.lat;
+          if (c.lon < minLon) minLon = c.lon;
+          if (c.lon > maxLon) maxLon = c.lon;
+        }
+        const last = coords[coords.length - 1];
+        if (pts[pts.length - 1] !== last) {
+          pts.push(last);
+          if (last.lat < minLat) minLat = last.lat;
+          if (last.lat > maxLat) maxLat = last.lat;
+          if (last.lon < minLon) minLon = last.lon;
+          if (last.lon > maxLon) maxLon = last.lon;
+        }
+        if (pts.length < 2) return null;
+        return { pts, minLat, maxLat, minLon, maxLon };
+      }
+
+      function computePoiRouteDistM(poi, routeSample, maxDetourM) {
+        if (!poi || !routeSample) return Infinity;
+        const limit = maxDetourM || 1500;
+        const padLat = limit / 111320 + 0.002;
+        const padLon = padLat / Math.max(0.2, Math.cos(toRad(poi.lat)));
+        if (
+          poi.lat < routeSample.minLat - padLat ||
+          poi.lat > routeSample.maxLat + padLat ||
+          poi.lon < routeSample.minLon - padLon ||
+          poi.lon > routeSample.maxLon + padLon
+        ) {
+          return Infinity;
+        }
+        const pts = routeSample.pts;
+        let bestM = Infinity;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const d = pointSegDistMeters(poi, pts[i], pts[i + 1]);
+          if (d < bestM) {
+            bestM = d;
+            if (bestM <= 60) break;
+          }
+        }
+        return bestM;
+      }
+
+      function addPoiAsWaypoint(poi) {
+        if (!poi) return;
+        playShortConfirmBeep();
+        addWaypoint({ lat: poi.lat, lon: poi.lon, name: poi.name });
+        showToast(`Stop added: ${poi.name}`, 2400);
+      }
+
+      function hidePoiQuickCard() {
+        const hadPreview = Boolean(state.pois.previewPoi);
+        state.pois.previewPoi = null;
+        if (el.poiQuickCard) el.poiQuickCard.classList.remove("show");
+        if (hadPreview) state.needsRedraw = true;
+      }
+
+      function showPoiQuickCard(poi, clusterCount) {
+        if (!poi || !el.poiQuickCard) {
+          if (poi) routeToPoi(poi);
+          return;
+        }
+        state.pois.previewPoi = poi;
+        const cat = getPoiCat(poi.catId);
+        const center = getMapCenter();
+        const distM = center ? distanceMeters(center, poi) : (poi.distM || 0);
+        const routeSample = buildRemainingRouteSample();
+        const routeDistM = routeSample ? computePoiRouteDistM(poi, routeSample, 1500) : Infinity;
+        const isOnRoute = routeDistM <= 1500;
+
+        if (el.poiQuickDot) el.poiQuickDot.style.background = poi.color || (cat ? cat.color : "#ffaa00");
+        if (el.poiQuickName) el.poiQuickName.textContent = poi.name || (cat ? cat.label : "POI");
+        if (el.poiQuickBadge) {
+          el.poiQuickBadge.style.display = isOnRoute ? "inline-block" : "none";
+        }
+        if (el.poiQuickMeta) {
+          const parts = [];
+          if (cat) parts.push(cat.label);
+          parts.push(formatDistance(distM));
+          if (poi.sub) parts.push(poi.sub);
+          if (clusterCount > 0) parts.push(`+${clusterCount} more here (zoom in)`);
+          el.poiQuickMeta.textContent = parts.join(" · ");
+        }
+        el.poiQuickCard.classList.add("show");
+        state.needsRedraw = true;
       }
 
       function updatePoiButtonLabel() {
@@ -4708,13 +4894,36 @@
       function renderPoiModalContent() {
         // Ära ehita 160-realist POI-loendit DOM-is ümber, kui aken on parasjagu suletud
         if (!el.poiModal || !el.poiModal.classList.contains("open")) return;
+        const center = getMapCenter();
+        const curR = getEffectivePoiRadiusM();
+
+        // Arvuta kategooriapõhised tulemuste arvud valitud raadiuses
+        const countsByCat = {};
+        if (center && state.pois.items.length) {
+          for (let i = 0; i < state.pois.items.length; i++) {
+            const p = state.pois.items[i];
+            if (distanceMeters(center, p) <= curR) {
+              countsByCat[p.catId] = (countsByCat[p.catId] || 0) + 1;
+            }
+          }
+        }
+
         const btns = el.poiCatGrid.querySelectorAll(".poi-cat-btn[data-cat]");
         btns.forEach((b) => {
-          const isOn = isPoiCatActive(b.getAttribute("data-cat"));
+          const cid = b.getAttribute("data-cat");
+          const isOn = isPoiCatActive(cid);
           b.classList.toggle("selected", isOn);
           b.setAttribute("aria-pressed", isOn ? "true" : "false");
           const st = b.querySelector(".poi-cat-state");
-          if (st) st.textContent = isOn ? "ON" : "OFF";
+          if (st) {
+            if (!isOn) {
+              st.textContent = "OFF";
+            } else {
+              const m = state.pois.metaByCat[cid];
+              const cnt = countsByCat[cid] || 0;
+              st.textContent = (m && m.fetching && cnt === 0) ? "..." : `ON · ${cnt}`;
+            }
+          }
         });
         const allBtn = el.poiCatGrid.querySelector(".poi-cat-all");
         const allOn = state.pois.activeCatIds.length === POI_CATEGORIES.length;
@@ -4726,7 +4935,6 @@
         updatePoiRadiusButtons();
 
         const cats = getActivePoiCats();
-        const curR = getEffectivePoiRadiusM();
         const catsTitle = cats.length === POI_CATEGORIES.length
           ? "All categories"
           : cats.map((c) => c.label).join(" + ");
@@ -4734,25 +4942,58 @@
           ? `${catsTitle} · radius ${formatDistance(curR)}${state.pois.sourceNote ? " (" + state.pois.sourceNote + ")" : ""}`
           : `Tap categories to toggle ON/OFF (multi-select, up to 100 km).`;
 
-        const center = getMapCenter();
+        const routeSample = buildRemainingRouteSample();
+        if (!routeSample && state.pois.onlyOnRoute) {
+          state.pois.onlyOnRoute = false;
+        }
+
         if (!center) {
+          if (el.poiOnRouteBtn) el.poiOnRouteBtn.style.display = "none";
           el.poiList.innerHTML = `<div class="poi-list-empty">Start GPS first to search nearby POIs.</div>`;
           return;
         }
         if (!cats.length) {
+          if (el.poiOnRouteBtn) el.poiOnRouteBtn.style.display = "none";
           el.poiList.innerHTML = `<div class="poi-list-empty">Tap one or more POI categories above.</div>`;
           return;
         }
 
-        const visible = state.pois.items
-          .map((p) => ({ poi: p, dist: distanceMeters(center, p) }))
-          .filter((x) => x.dist <= curR)
-          .sort((a, b) => a.dist - b.dist);
+        const allVisible = [];
+        let onRouteCount = 0;
+        for (let i = 0; i < state.pois.items.length; i++) {
+          const p = state.pois.items[i];
+          const dist = distanceMeters(center, p);
+          if (dist > curR) continue;
+          const rDist = routeSample ? computePoiRouteDistM(p, routeSample, 1500) : Infinity;
+          const onRoute = rDist <= 1500;
+          if (onRoute) onRouteCount++;
+          allVisible.push({ poi: p, dist, onRoute, rDist });
+        }
+
+        if (el.poiOnRouteBtn) {
+          if (routeSample) {
+            el.poiOnRouteBtn.style.display = "inline-flex";
+            el.poiOnRouteBtn.classList.toggle("active", Boolean(state.pois.onlyOnRoute));
+            el.poiOnRouteBtn.setAttribute("aria-pressed", state.pois.onlyOnRoute ? "true" : "false");
+            el.poiOnRouteBtn.textContent = state.pois.onlyOnRoute
+              ? `ON ROUTE ONLY (${onRouteCount}) ✓`
+              : `ON ROUTE (${onRouteCount})`;
+          } else {
+            el.poiOnRouteBtn.style.display = "none";
+          }
+        }
+
+        const visible = (state.pois.onlyOnRoute && routeSample)
+          ? allVisible.filter((x) => x.onRoute)
+          : allVisible;
+        visible.sort((a, b) => a.dist - b.dist);
 
         if (visible.length === 0) {
           el.poiList.innerHTML = state.pois.fetching
             ? `<div class="poi-list-empty">Searching «${escapeHtml(catsTitle)}» within ${formatDistance(curR)}...</div>`
-            : `<div class="poi-list-empty">No POIs found within ${formatDistance(curR)}. Try a larger radius (25–100 km).</div>`;
+            : (state.pois.onlyOnRoute
+              ? `<div class="poi-list-empty">No POIs within 1.5 km of remaining route in ${formatDistance(curR)} range.</div>`
+              : `<div class="poi-list-empty">No POIs found within ${formatDistance(curR)}. Try a larger radius (25–100 km).</div>`);
           return;
         }
 
@@ -4760,23 +5001,40 @@
         visible.slice(0, 160).forEach((entry) => {
           const p = entry.poi;
           const pCat = getPoiCat(p.catId) || cats[0];
+          const row = document.createElement("div");
+          row.className = "poi-item-row";
+
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "poi-item";
           const baseSub = p.sub || (pCat ? pCat.label : "POI");
           const addrSub = p.verified ? `${baseSub} · ✓` : baseSub;
           const dotColor = p.color || (pCat ? pCat.color : "#ffaa00");
+          const routeTag = entry.onRoute ? `<span class="poi-route-badge">ON ROUTE</span>` : "";
           btn.innerHTML =
             `<div class="poi-item-main">` +
             `<span class="poi-dot sm" style="background:${dotColor}"></span>` +
-            `<div class="poi-item-text"><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(addrSub)}</small></div>` +
+            `<div class="poi-item-text"><strong>${escapeHtml(p.name)}${routeTag}</strong><small>${escapeHtml(addrSub)}</small></div>` +
             `</div>` +
             `<span class="poi-item-dist">${formatDistance(entry.dist)}</span>`;
           btn.addEventListener("click", () => {
             el.poiModal.classList.remove("open");
             routeToPoi(p);
           });
-          el.poiList.appendChild(btn);
+
+          const stopBtn = document.createElement("button");
+          stopBtn.type = "button";
+          stopBtn.className = "poi-item-stop";
+          stopBtn.title = "Add as waypoint stop";
+          stopBtn.textContent = "+ STOP";
+          stopBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            addPoiAsWaypoint(p);
+          });
+
+          row.appendChild(btn);
+          row.appendChild(stopBtn);
+          el.poiList.appendChild(row);
         });
       }
 
@@ -10361,22 +10619,30 @@
         state.pois.rendered = [];
         if (!hasActivePois() || !state.pois.items.length) return;
 
+        const center = getMapCenter();
+        const maxPoiDistM = getEffectivePoiRadiusM();
         const cosH = Math.cos(hdgRad);
         const sinH = Math.sin(hdgRad);
         const maxDrawR3d = Math.max(radiusPx * 3.2, Math.abs(cam.minRy || 0));
         const minSy = cam.is3d ? Math.max(cam.horizonY + 24, cam.h * 0.12) : 14;
         const selectedPoiId = state.destination && state.destination.poiId;
+        const previewPoiId = state.pois.previewPoi && state.pois.previewPoi.id;
         const multiCat = state.pois.activeCatIds.length > 1;
 
-        // Kogu esmalt kõik ekraanil nähtavad kandidaadid (ilma ekraani ülaserva ära lõikamata)
-        const selectedCands = [];
+        // Kogu kõik ekraanil nähtavad kandidaadid valitud raadiuse piires (valitud/eelvaates POI alati nähtav)
+        const priorityCands = [];
         const buckets = new Map();
         const flatCands = [];
 
         for (let i = 0; i < state.pois.items.length; i++) {
           const poi = state.pois.items[i];
+          const isSelected = Boolean(selectedPoiId && poi.id === selectedPoiId);
+          const isPreviewed = Boolean(previewPoiId && poi.id === previewPoiId);
+          if (!isSelected && !isPreviewed && center && distanceMeters(center, poi) > maxPoiDistM) continue;
+
           const m = toMapXY(poi);
-          if (cam.is3d && Math.hypot(m.x, m.y) > maxDrawR3d) continue;
+          const distPx = Math.hypot(m.x, m.y);
+          if (cam.is3d && distPx > maxDrawR3d) continue;
 
           const rx = m.x * cosH + m.y * sinH;
           const ry = -m.x * sinH + m.y * cosH;
@@ -10386,10 +10652,9 @@
           const sx = proj.sx, sy = proj.sy;
           if (sx < 14 || sx > cam.w - 14 || sy < minSy || sy > cam.h - 14) continue;
 
-          const isSelected = Boolean(selectedPoiId && poi.id === selectedPoiId);
-          const cand = { poi, sx, sy, ry, k: proj.k, isSelected };
-          if (isSelected) {
-            selectedCands.push(cand);
+          const cand = { poi, sx, sy, ry, k: proj.k, distPx, isSelected, isPreviewed, clusterCount: 0, prioIdx: 0 };
+          if (isSelected || isPreviewed) {
+            priorityCands.push(cand);
           } else if (multiCat) {
             const cid = poi.catId || "_";
             let arr = buckets.get(cid);
@@ -10400,12 +10665,19 @@
           }
         }
 
-        // Mitme kategooria korral vahelda kandidaate kategooriate vahel (round-robin),
-        // et tihedad kohvikud ei sööks tanklaid ega majutust 100 punkti piiri tõttu välja
+        // Sordi iga kategooria praeguse kaardikeskme/sõitja kauguse järgi (töötab täpselt ka kaardi nihutamisel)
+        const byDistPx = (a, b) => a.distPx - b.distPx;
+        priorityCands.sort((a, b) => {
+          if (a.isPreviewed !== b.isPreviewed) return a.isPreviewed ? -1 : 1;
+          if (a.isSelected !== b.isSelected) return a.isSelected ? -1 : 1;
+          return a.distPx - b.distPx;
+        });
+
         let orderedCands;
         if (multiCat) {
-          orderedCands = selectedCands.slice();
+          orderedCands = priorityCands.slice();
           const bucketList = Array.from(buckets.values());
+          for (let b = 0; b < bucketList.length; b++) bucketList[b].sort(byDistPx);
           let round = 0;
           let added = true;
           while (added) {
@@ -10419,73 +10691,176 @@
             round++;
           }
         } else {
-          orderedCands = selectedCands.length ? selectedCands.concat(flatCands) : flatCands;
+          flatCands.sort(byDistPx);
+          orderedCands = priorityCands.length ? priorityCands.concat(flatCands) : flatCands;
         }
 
+        // Paiguta märgid; kattuvad punktid koonduvad klastriks (+N), mitte ei kao vaikselt ära
         const placed = [];
         for (let i = 0; i < orderedCands.length; i++) {
           const cand = orderedCands[i];
-          if (!cand.isSelected) {
-            let tooClose = false;
+          const isPinned = cand.isSelected || cand.isPreviewed;
+          if (!isPinned) {
+            let nearestIdx = -1;
+            let nearestDist = Infinity;
             for (let j = 0; j < placed.length; j++) {
               const sameCat = placed[j].poi.catId === cand.poi.catId;
-              const minSep = sameCat ? 18 : 14;
-              if (Math.hypot(cand.sx - placed[j].sx, cand.sy - placed[j].sy) < minSep) {
-                tooClose = true;
-                break;
+              const minSep = sameCat ? 22 : 16;
+              const d = Math.hypot(cand.sx - placed[j].sx, cand.sy - placed[j].sy);
+              if (d < minSep && d < nearestDist) {
+                nearestDist = d;
+                nearestIdx = j;
               }
             }
-            if (tooClose) continue;
+            if (nearestIdx >= 0) {
+              placed[nearestIdx].clusterCount += 1;
+              continue;
+            }
           }
+          if (placed.length >= 100 && !isPinned) continue;
+          cand.prioIdx = placed.length;
           placed.push(cand);
-          if (placed.length >= 100) break;
         }
 
-        for (let i = 0; i < placed.length; i++) {
-          placed[i].showLabel = i < 12 || placed[i].isSelected;
-        }
-        if (cam.is3d && placed.length > 1) {
-          placed.sort((a, b) => {
-            if (a.isSelected !== b.isSelected) return a.isSelected ? 1 : -1;
+        if (!placed.length) return;
+
+        // Joonistusjärjekord: 3D-s tagant ettepoole; valitud/eelvaates märk alati peal
+        const drawOrder = placed.slice();
+        if (cam.is3d && drawOrder.length > 1) {
+          drawOrder.sort((a, b) => {
+            const aTop = a.isPreviewed ? 2 : (a.isSelected ? 1 : 0);
+            const bTop = b.isPreviewed ? 2 : (b.isSelected ? 1 : 0);
+            if (aTop !== bTop) return aTop - bTop;
             return a.ry - b.ry;
+          });
+        } else if (drawOrder.length > 1) {
+          drawOrder.sort((a, b) => {
+            const aTop = a.isPreviewed ? 2 : (a.isSelected ? 1 : 0);
+            const bTop = b.isPreviewed ? 2 : (b.isSelected ? 1 : 0);
+            return aTop - bTop;
           });
         }
 
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
-        for (let i = 0; i < placed.length; i++) {
-          const { poi, sx, sy, k, isSelected, showLabel } = placed[i];
+        // 1. KIHT: POI märgid ja klastri (+N) mullid — salvesta piirdekastid siltide kattumiskontrolliks
+        const pinBoxes = [];
+        for (let i = 0; i < drawOrder.length; i++) {
+          const item = drawOrder[i];
+          const { poi, sx, sy, k, isSelected, isPreviewed, clusterCount } = item;
           const depthScale = cam.is3d ? Math.max(0.76, Math.min(1.16, k)) : 1;
-          const pinR = (isSelected ? 12 : 10) * depthScale;
+          const pinR = (isSelected || isPreviewed ? 12.5 : 10) * depthScale;
+          item.pinR = pinR;
+
+          if (isPreviewed || isSelected) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, pinR + 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = isPreviewed ? "rgba(255, 170, 0, 0.28)" : "rgba(0, 230, 118, 0.25)";
+            ctx.fill();
+            ctx.strokeStyle = isPreviewed ? pal.accent : "#ffffff";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
 
           ctx.fillStyle = isSelected ? pal.accent : poi.color;
           ctx.beginPath();
           ctx.arc(sx, sy, pinR, 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.strokeStyle = isSelected ? "#ffffff" : pal.bg;
-          ctx.lineWidth = isSelected ? 3 : 2;
+          ctx.strokeStyle = (isSelected || isPreviewed) ? "#ffffff" : pal.bg;
+          ctx.lineWidth = (isSelected || isPreviewed) ? 2.8 : 2;
           ctx.stroke();
 
           ctx.fillStyle = "#000000";
           ctx.font = `900 ${Math.max(9, Math.round(11 * depthScale))}px sans-serif`;
           ctx.fillText(poi.code, sx, sy + 0.5);
 
-          if (showLabel) {
-            const shortLbl = poi.name.length > 15 ? poi.name.slice(0, 14) + "…" : poi.name;
-            ctx.font = "700 10px sans-serif";
-            const tw = ctx.measureText(shortLbl).width;
-            const bx = sx - tw / 2 - 4;
-            const by = sy + pinR + 3;
-
-            ctx.fillStyle = pal.cardBg;
-            ctx.fillRect(bx, by, tw + 8, 14);
-            ctx.fillStyle = pal.text;
-            ctx.fillText(shortLbl, sx, by + 7);
+          if (clusterCount > 0) {
+            const badgeTxt = clusterCount > 9 ? "+9" : `+${clusterCount}`;
+            ctx.font = "900 8.5px sans-serif";
+            const bw = Math.max(15, ctx.measureText(badgeTxt).width + 6);
+            const bh = 13;
+            const bx = sx + pinR * 0.52;
+            const by = sy - pinR * 0.92 - bh * 0.3;
+            drawRoundedPillPath(ctx, bx, by, bw, bh, 6.5);
+            ctx.fillStyle = state.dayMode ? "#0f172a" : "#111827";
+            ctx.fill();
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(badgeTxt, bx + bw * 0.5, by + bh * 0.5 + 0.3);
           }
 
-          state.pois.rendered.push({ poi, sx, sy });
+          pinBoxes.push({ x0: sx - pinR - 2, y0: sy - pinR - 2, x1: sx + pinR + 2, y1: sy + pinR + 2, ref: item });
+          state.pois.rendered.push({ poi, sx, sy, clusterCount });
+        }
+
+        // 2. KIHT: Mittekattuvad ümarad nimesildid (lähimad ja valitud eelisjärjekorras)
+        const labelCands = placed.slice().sort((a, b) => {
+          const aTop = a.isPreviewed ? 2 : (a.isSelected ? 1 : 0);
+          const bTop = b.isPreviewed ? 2 : (b.isSelected ? 1 : 0);
+          if (aTop !== bTop) return bTop - aTop;
+          return a.prioIdx - b.prioIdx;
+        });
+
+        const labelBoxes = [];
+        const overlapsRect = (r, skipItem) => {
+          for (let i = 0; i < labelBoxes.length; i++) {
+            const o = labelBoxes[i];
+            if (r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0) return true;
+          }
+          for (let i = 0; i < pinBoxes.length; i++) {
+            const o = pinBoxes[i];
+            if (o.ref === skipItem) continue;
+            if (r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0) return true;
+          }
+          return false;
+        };
+
+        const MAX_LABELS = 16;
+        let drawnLabels = 0;
+        const bh = 16;
+        const padX = 6;
+        const maxBottomY = cam.h - 8;
+
+        for (let i = 0; i < labelCands.length && drawnLabels < MAX_LABELS; i++) {
+          const item = labelCands[i];
+          const { poi, sx, sy, pinR, isSelected, isPreviewed } = item;
+          const isHighlighted = isSelected || isPreviewed;
+          const shortLbl = poi.name.length > 18 ? poi.name.slice(0, 17) + "…" : poi.name;
+          ctx.font = isHighlighted ? "800 10.5px sans-serif" : "700 10px sans-serif";
+          const tw = ctx.measureText(shortLbl).width;
+          const bw = tw + 10;
+          const bx = Math.max(padX, Math.min(cam.w - bw - padX, sx - bw * 0.5));
+
+          // Proovi esmalt märgi all, kattumisel märgi kohal
+          const candBelow = { x0: bx, y0: sy + pinR + 4, x1: bx + bw, y1: sy + pinR + 4 + bh };
+          const candAbove = { x0: bx, y0: sy - pinR - 4 - bh, x1: bx + bw, y1: sy - pinR - 4 };
+
+          let chosen = null;
+          if (candBelow.y1 <= maxBottomY && !overlapsRect(candBelow, item)) {
+            chosen = candBelow;
+          } else if (candAbove.y0 >= minSy && !overlapsRect(candAbove, item)) {
+            chosen = candAbove;
+          } else if (isHighlighted) {
+            chosen = candBelow.y1 <= maxBottomY ? candBelow : candAbove;
+          }
+          if (!chosen) continue;
+
+          drawRoundedPillPath(ctx, chosen.x0, chosen.y0, bw, bh, 5);
+          ctx.fillStyle = pal.cardBg;
+          ctx.fill();
+          ctx.strokeStyle = isHighlighted ? (isPreviewed ? pal.accent : poi.color) : pal.streetPillBorder;
+          ctx.lineWidth = isHighlighted ? 1.5 : 1;
+          ctx.stroke();
+
+          ctx.fillStyle = pal.text;
+          ctx.fillText(shortLbl, chosen.x0 + bw * 0.5, chosen.y0 + bh * 0.5 + 0.5);
+
+          labelBoxes.push({ x0: chosen.x0 - 2, y0: chosen.y0 - 2, x1: chosen.x1 + 2, y1: chosen.y1 + 2 });
+          drawnLabels++;
         }
       }
 
@@ -12252,22 +12627,29 @@
           }
           return;
         }
-        if (!state.pois.rendered.length) return;
+        if (!state.pois.rendered.length) {
+          if (state.pois.previewPoi) hidePoiQuickCard();
+          return;
+        }
         const rect = el.radarCanvas.getBoundingClientRect();
         const x = clientX - rect.left;
         const y = clientY - rect.top;
 
-        let best = null;
+        let bestItem = null;
         let bestDist = 36;
         for (let i = 0; i < state.pois.rendered.length; i++) {
           const item = state.pois.rendered[i];
           const d = Math.hypot(x - item.sx, y - item.sy);
           if (d < bestDist) {
             bestDist = d;
-            best = item.poi;
+            bestItem = item;
           }
         }
-        if (best) routeToPoi(best);
+        if (bestItem) {
+          showPoiQuickCard(bestItem.poi, bestItem.clusterCount || 0);
+        } else if (state.pois.previewPoi) {
+          hidePoiQuickCard();
+        }
       }
 
       function renderLoop(ts) {
@@ -16451,6 +16833,8 @@
         state.pois.lastAttemptMs = 0;
         state.pois.rendered = [];
         state.pois.sourceNote = "";
+        state.pois.onlyOnRoute = false;
+        hidePoiQuickCard();
         updatePoiButtonLabel();
         renderPoiModalContent();
         if (closeModal) el.poiModal.classList.remove("open");
@@ -16467,6 +16851,9 @@
           state.pois.reqSeqByCat[cat.id] = (state.pois.reqSeqByCat[cat.id] || 0) + 1;
           const m = state.pois.metaByCat[cat.id];
           if (m) m.fetching = false;
+          if (state.pois.previewPoi && state.pois.previewPoi.catId === cat.id) {
+            hidePoiQuickCard();
+          }
           rebuildCombinedPoiItems();
           const cnt = countPoisInCircle();
           state.pois.sourceNote = hasActivePois() ? (cnt > 0 ? `${cnt} in range` : "no results") : "";
@@ -16477,10 +16864,11 @@
         }
         // Esimene vajutus lülitab kategooria sisse (teisi aktiivseid kustutamata)
         state.pois.activeCatIds.push(cat.id);
-        if (!Number.isFinite(state.pois.searchRadiusM) || state.pois.searchRadiusM < 2000) {
-          state.pois.searchRadiusM = 10000;
+        if (!Number.isFinite(state.pois.searchRadiusM) || state.pois.searchRadiusM < 1000) {
+          state.pois.searchRadiusM = 5000;
         }
-        if (!state.route && state.targetRadiusM < 2000) {
+        // Hoia kasutaja Auto-Zoom alles — muuda suumi ainult käsitsi suumi režiimis
+        if (!state.autoZoom && !state.route && state.targetRadiusM < 2000) {
           setManualRadius(Math.min(state.pois.searchRadiusM, 5000), true, true);
         }
         rebuildCombinedPoiItems();
@@ -16521,10 +16909,10 @@
             newlyAdded.push(c.id);
           }
         });
-        if (!Number.isFinite(state.pois.searchRadiusM) || state.pois.searchRadiusM < 2000) {
-          state.pois.searchRadiusM = 10000;
+        if (!Number.isFinite(state.pois.searchRadiusM) || state.pois.searchRadiusM < 1000) {
+          state.pois.searchRadiusM = 5000;
         }
-        if (!state.route && state.targetRadiusM < 2000) {
+        if (!state.autoZoom && !state.route && state.targetRadiusM < 2000) {
           setManualRadius(Math.min(state.pois.searchRadiusM, 5000), true, true);
         }
         rebuildCombinedPoiItems();
@@ -16540,16 +16928,45 @@
           const r = parseInt(b.getAttribute("data-r"), 10);
           if (Number.isFinite(r) && r >= 1000) {
             state.pois.searchRadiusM = r;
+            try { localStorage.setItem("motonav_poi_radius", String(r)); } catch (_) {}
           }
           setManualRadius(r, true, true);
           if (hasActivePois()) {
             fetchPois(r > state.pois.radiusM);
           }
+          updatePoiButtonLabel();
           renderPoiModalContent();
+          state.needsRedraw = true;
         });
       });
 
+      if (el.poiOnRouteBtn) {
+        el.poiOnRouteBtn.addEventListener("click", () => {
+          state.pois.onlyOnRoute = !state.pois.onlyOnRoute;
+          renderPoiModalContent();
+        });
+      }
+
+      if (el.poiQuickGoBtn) {
+        el.poiQuickGoBtn.addEventListener("click", () => {
+          const poi = state.pois.previewPoi;
+          hidePoiQuickCard();
+          if (poi) routeToPoi(poi);
+        });
+      }
+      if (el.poiQuickStopBtn) {
+        el.poiQuickStopBtn.addEventListener("click", () => {
+          const poi = state.pois.previewPoi;
+          hidePoiQuickCard();
+          if (poi) addPoiAsWaypoint(poi);
+        });
+      }
+      if (el.poiQuickCloseBtn) {
+        el.poiQuickCloseBtn.addEventListener("click", () => hidePoiQuickCard());
+      }
+
       el.poiMenuBtn.addEventListener("click", () => {
+        hidePoiQuickCard();
         el.poiModal.classList.add("open");
         renderPoiModalContent();
       });
@@ -16874,6 +17291,8 @@
         setWaypointPickMode(false);
         el.results.classList.remove("open");
         state.destination = null; state.waypoints = []; state.route = null;
+        state.pois.onlyOnRoute = false;
+        hidePoiQuickCard();
         clearActiveRouteOffline();
         hideCurveWarnBanner();
         hideSpeedWarnBanner();
@@ -17501,6 +17920,10 @@
         if (storedTheme === "night" || storedTheme === "day" || storedTheme === "auto") savedThemeMode = storedTheme;
         const storedCoordSys = localStorage.getItem("motonav_coord_sys");
         if (storedCoordSys && COORD_SYSTEMS[storedCoordSys]) savedCoordSys = storedCoordSys;
+        const storedPoiRadius = parseInt(localStorage.getItem("motonav_poi_radius") || "", 10);
+        if (Number.isFinite(storedPoiRadius) && storedPoiRadius >= 1000 && storedPoiRadius <= 100000) {
+          state.pois.searchRadiusM = storedPoiRadius;
+        }
         savedGroupName = localStorage.getItem("motonav_group_name") || "";
         savedGroupCode = localStorage.getItem("motonav_group_code") || "";
         savedGroupActive = localStorage.getItem("motonav_group_active") === "1";
