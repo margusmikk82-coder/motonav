@@ -1092,6 +1092,121 @@
       letter-spacing: 0.2px; white-space: nowrap;
     }
 
+    .crash-disclaimer {
+      padding: 8px 10px; border-radius: 8px; margin-bottom: 10px;
+      background: rgba(255, 170, 0, 0.14); border: 1px solid rgba(255, 170, 0, 0.45);
+      font-size: 11.5px; line-height: 1.4; color: var(--text);
+    }
+    .crash-toggle-main {
+      width: 100%; min-height: 46px; border-radius: 10px; margin-bottom: 8px;
+      border: 2px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-size: 14px; font-weight: 900; letter-spacing: 0.4px; cursor: pointer;
+    }
+    .crash-toggle-main.active {
+      border-color: var(--ok); background: rgba(0, 230, 118, 0.16); color: var(--ok);
+    }
+    .crash-sens-row { display: flex; gap: 6px; margin-bottom: 8px; }
+    .crash-sens-btn {
+      flex: 1; min-height: 38px; border-radius: 8px;
+      border: 2px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .crash-sens-btn.active { border-color: var(--accent); color: var(--accent); }
+    .crash-status-note {
+      font-size: 11.5px; color: var(--muted); margin-bottom: 10px;
+      padding: 6px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border);
+    }
+    .crash-section { margin-bottom: 10px; }
+    .crash-sec-lbl {
+      font-size: 11px; font-weight: 900; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 6px;
+    }
+    .crash-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+    .crash-input {
+      width: 100%; min-height: 38px; padding: 6px 9px; border-radius: 8px;
+      border: 1.5px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 13px; font-weight: 700;
+    }
+    .crash-ntfy-row { display: flex; gap: 6px; margin-bottom: 4px; }
+    .crash-ntfy-row .crash-input { flex: 1; min-width: 0; }
+    .crash-mini-btn {
+      min-width: 52px; min-height: 38px; padding: 0 8px; border-radius: 8px;
+      border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-size: 11px; font-weight: 900; cursor: pointer;
+    }
+    .crash-help-txt { display: block; font-size: 11px; color: var(--muted); line-height: 1.35; }
+
+    .crash-overlay {
+      position: fixed; inset: 0; z-index: 95;
+      background: rgba(15, 0, 0, 0.96);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .crash-overlay.open { display: flex; }
+    .crash-overlay-inner {
+      width: 100%; max-width: 460px; max-height: 94vh; overflow-y: auto;
+      background: #140808; border: 3px solid #ff3d57; border-radius: 18px;
+      padding: 16px; color: #ffffff;
+      box-shadow: 0 0 42px rgba(255, 61, 87, 0.55);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .crash-overlay-head { text-align: center; }
+    .crash-overlay-title {
+      font-size: 24px; font-weight: 900; color: #ff3d57; letter-spacing: 0.6px;
+      animation: crashPulse 1s infinite alternate;
+    }
+    @keyframes crashPulse {
+      from { opacity: 1; transform: scale(1); }
+      to { opacity: 0.72; transform: scale(1.03); }
+    }
+    .crash-overlay-sub { font-size: 13px; color: #ffd1d8; margin-top: 4px; font-weight: 700; }
+    .crash-countdown-box { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .crash-overlay.sos-sent .crash-countdown-box { display: none; }
+    .crash-countdown-num {
+      font-size: 72px; font-weight: 900; line-height: 1; color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+    .crash-countdown-lbl { font-size: 13px; color: #ffb4be; font-weight: 700; }
+    .crash-cancel-btn {
+      width: 100%; min-height: 68px; border-radius: 14px;
+      background: #00e676; color: #000000; border: 3px solid #ffffff;
+      font-size: 20px; font-weight: 900; letter-spacing: 0.5px; cursor: pointer;
+    }
+    .crash-sendnow-btn {
+      width: 100%; min-height: 44px; border-radius: 10px;
+      background: rgba(255, 61, 87, 0.22); color: #ff8a99; border: 2px solid #ff3d57;
+      font-size: 13px; font-weight: 900; letter-spacing: 0.4px; cursor: pointer;
+    }
+    .crash-ice-box { display: none; flex-direction: column; gap: 10px; }
+    .crash-overlay.sos-sent .crash-ice-box { display: flex; }
+    .crash-ice-card {
+      background: #0b0b0d; border: 1.5px solid #444; border-radius: 12px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .crash-ice-row span {
+      display: block; font-size: 10px; font-weight: 800; color: #a8a8b3; letter-spacing: 0.4px;
+    }
+    .crash-ice-row strong {
+      display: block; font-size: 14px; font-weight: 800; color: #ffffff;
+      white-space: pre-line; word-break: break-word; margin-top: 2px;
+    }
+    .crash-ice-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .crash-call-112, .crash-sms-btn {
+      flex: 1; min-width: 110px; min-height: 54px; border-radius: 12px;
+      display: inline-flex; align-items: center; justify-content: center;
+      text-decoration: none; font-size: 15px; font-weight: 900; letter-spacing: 0.4px;
+    }
+    .crash-call-112 { background: #ff3d57; color: #ffffff; border: 2px solid #ffffff; }
+    .crash-sms-btn { background: #ffaa00; color: #000000; border: 2px solid #ffaa00; }
+    .crash-ice-footer { display: flex; gap: 8px; }
+    .crash-ice-footer button {
+      flex: 1; min-height: 46px; border-radius: 10px;
+      border: 2px solid #555; background: #1e1e24; color: #ffffff;
+      font-size: 13px; font-weight: 900; cursor: pointer;
+    }
+    .crash-ice-footer button.ok {
+      border-color: #00e676; background: rgba(0, 230, 118, 0.18); color: #00e676;
+    }
+
     .poi-cat-grid {
       display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
     }
@@ -2125,6 +2240,8 @@
             <button id="wakeBtn" class="map-chip" type="button" aria-pressed="false" title="Keep screen awake">AWAKE</button>
             <button id="speedWarnBtn" class="map-chip active" type="button" aria-pressed="true" title="Visual +15 km/h speed warning">WARN: ON</button>
             <button id="statsPanelBtn" class="map-chip active" type="button" aria-expanded="true" title="Show or hide speed/info panel">STATS: ON</button>
+            <button id="crashWarnBtn" class="map-chip" type="button" aria-pressed="false" title="Toggle automatic crash / fall detection">CRASH: OFF</button>
+            <button id="crashMenuBtn" class="map-chip" type="button" title="Crash Alert, ICE Contact &amp; SOS settings">SOS / ICE</button>
             <div class="menu-section-lbl menu-section-sep">Tools</div>
             <button id="gpxMenuBtn" class="map-chip span-2" type="button">GPX · REC · OFFLINE</button>
             <button id="groupMenuBtn" class="map-chip" type="button">GROUP</button>
@@ -2446,6 +2563,7 @@
             <li><strong>Rain Radar (<span class="m-key">RAIN</span>):</strong> shows live precipitation intensity (500 km range) with a light/moderate/heavy legend.</li>
             <li><strong>Sharp Curve &amp; Railway Alerts:</strong> automatic offline warnings before sharp/hairpin curves and railway crossings along your route.</li>
             <li><strong>Speed Warning (<span class="m-key">MENU → WARN</span>):</strong> silent visual alert when exceeding the road speed limit by +15 km/h.</li>
+            <li><strong>Crash / Fall Alert (<span class="m-key">MENU → CRASH</span> &amp; <span class="m-key">SOS / ICE</span>):</strong> optional multi-stage impact/fall detector (off by default). After a 30 s loud countdown it can send Group Ride SOS, an instant <em>ntfy.sh</em> push alert to a loved one, and show a fullscreen ICE screen with <span class="m-key">CALL 112</span> and prefilled <span class="m-key">SMS</span>.</li>
             <li><strong>Voice Guidance (<span class="m-key">MENU → SOUND</span>):</strong> English turn-by-turn voice prompts (1 km, 300 m, and turn) that gently duck background music.</li>
             <li><strong><span class="m-key">ROUTE</span> / <span class="m-key">COMPASS</span> (bottom-right):</strong> switches between full map view and minimal high-contrast compass view.</li>
           </ul>
@@ -2483,6 +2601,91 @@
 
       <div class="modal-actions">
         <button id="manualCloseBtn" class="primary" type="button">GOT IT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crash Alert & ICE Settings Modal -->
+  <div id="crashModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Crash Alert &amp; Emergency (ICE)</h2>
+      <p class="modal-sub">Optional impact/fall alert with 30 s cancel countdown, automatic Group Ride SOS, ntfy.sh remote push, and fullscreen ICE screen.</p>
+
+      <div class="crash-disclaimer">
+        Best-effort riding aid only — requires screen awake &amp; unlocked. Not a certified 112 eCall device. Can be turned OFF anytime.
+      </div>
+
+      <button id="crashModalToggleBtn" class="crash-toggle-main" type="button" aria-pressed="false">CRASH DETECTION: OFF</button>
+
+      <div class="crash-sens-row">
+        <button id="crashSensNormalBtn" class="crash-sens-btn active" type="button">NORMAL (Road · 3.8 G)</button>
+        <button id="crashSensOffroadBtn" class="crash-sens-btn" type="button">OFF-ROAD (Gravel · 5.2 G)</button>
+      </div>
+
+      <div id="crashStatusNote" class="crash-status-note">Disabled (sensor off, 0% battery use)</div>
+
+      <div class="crash-section">
+        <div class="crash-sec-lbl">Emergency Contact &amp; ICE Screen (stored on device only)</div>
+        <div class="crash-grid-2">
+          <input id="crashRiderNameInput" class="crash-input" type="text" maxlength="32" placeholder="Your name (e.g. Margus)" />
+          <input id="crashIceNameInput" class="crash-input" type="text" maxlength="32" placeholder="ICE contact name" />
+        </div>
+        <div class="crash-grid-2">
+          <input id="crashIcePhoneInput" class="crash-input" type="tel" maxlength="28" placeholder="ICE phone (+372 ...)" />
+          <input id="crashIceMedInput" class="crash-input" type="text" maxlength="120" placeholder="Blood type / allergies / bike" />
+        </div>
+      </div>
+
+      <div class="crash-section">
+        <div class="crash-sec-lbl">Automatic Remote Push (free ntfy.sh app — works even when screen locked)</div>
+        <div class="crash-ntfy-row">
+          <input id="crashNtfyInput" class="crash-input" type="text" maxlength="64" placeholder="Private ntfy topic (e.g. motonav-sos-...)" />
+          <button id="crashNtfyGenBtn" class="crash-mini-btn" type="button">GEN</button>
+          <button id="crashNtfyCopyBtn" class="crash-mini-btn" type="button">COPY</button>
+        </div>
+        <small class="crash-help-txt">Loved one installs free <strong>ntfy</strong> app (Android/iOS) and subscribes to your private topic to receive urgent push alerts with Google Maps link.</small>
+      </div>
+
+      <div class="modal-actions">
+        <button id="crashTestBtn" class="primary" type="button">TEST ALERT (10s)</button>
+        <button id="crashManualSosBtn" class="danger" type="button">SEND SOS NOW</button>
+        <button id="crashCloseBtn" type="button">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Crash Countdown & ICE SOS Overlay -->
+  <div id="crashAlertOverlay" class="crash-overlay" role="alertdialog" aria-modal="true" aria-label="Crash Emergency Alert">
+    <div class="crash-overlay-inner">
+      <div class="crash-overlay-head">
+        <div id="crashOverlayTitle" class="crash-overlay-title">CRASH DETECTED!</div>
+        <div id="crashOverlaySub" class="crash-overlay-sub">Possible impact detected</div>
+      </div>
+
+      <div class="crash-countdown-box">
+        <div id="crashCountdownVal" class="crash-countdown-num">30</div>
+        <div class="crash-countdown-lbl">seconds until automatic SOS alert</div>
+        <button id="crashCancelBtn" class="crash-cancel-btn" type="button">I'M OK — CANCEL</button>
+        <button id="crashSendNowBtn" class="crash-sendnow-btn" type="button">SEND SOS NOW</button>
+      </div>
+
+      <div class="crash-ice-box">
+        <div class="crash-ice-card">
+          <div class="crash-ice-row"><span>LOCATION (GPS / MGRS)</span><strong id="crashIcePosVal">--</strong></div>
+          <div class="crash-ice-row"><span>RIDER</span><strong id="crashIceRiderVal">--</strong></div>
+          <div class="crash-ice-row"><span>ICE CONTACT</span><strong id="crashIceContactVal">--</strong></div>
+          <div id="crashIceMedRow" class="crash-ice-row" style="display:none"><span>MEDICAL / NOTES</span><strong id="crashIceMedVal"></strong></div>
+          <div class="crash-ice-row"><span>DELIVERY STATUS</span><strong id="crashDeliveryVal">--</strong></div>
+        </div>
+        <div class="crash-ice-actions">
+          <a id="crashCall112Btn" class="crash-call-112" href="tel:112">CALL 112</a>
+          <a id="crashSmsBtn" class="crash-sms-btn" href="sms:">SMS ICE</a>
+          <a id="crashCallIceBtn" class="crash-sms-btn" href="tel:" style="display:none">CALL ICE</a>
+        </div>
+        <div class="crash-ice-footer">
+          <button id="crashMuteBtn" type="button">MUTE SIREN</button>
+          <button id="crashDismissBtn" class="ok" type="button">I'M OK — DISMISS</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2589,7 +2792,23 @@
         dAcc: $("dAcc"), dSpdHdg: $("dSpdHdg"), dEnv: $("dEnv"), dPerm: $("dPerm"),
         diagLog: $("diagLog"), retryGpsBtn: $("retryGpsBtn"), retryNetBtn: $("retryNetBtn"),
         reloadRoadsBtn: $("reloadRoadsBtn"), compassPermBtn: $("compassPermBtn"), closeDiagBtn: $("closeDiagBtn"),
-        manualMenuBtn: $("manualMenuBtn"), manualModal: $("manualModal"), manualCloseBtn: $("manualCloseBtn")
+        manualMenuBtn: $("manualMenuBtn"), manualModal: $("manualModal"), manualCloseBtn: $("manualCloseBtn"),
+        crashWarnBtn: $("crashWarnBtn"), crashMenuBtn: $("crashMenuBtn"), crashModal: $("crashModal"),
+        crashModalToggleBtn: $("crashModalToggleBtn"),
+        crashSensNormalBtn: $("crashSensNormalBtn"), crashSensOffroadBtn: $("crashSensOffroadBtn"),
+        crashRiderNameInput: $("crashRiderNameInput"), crashIceNameInput: $("crashIceNameInput"),
+        crashIcePhoneInput: $("crashIcePhoneInput"), crashIceMedInput: $("crashIceMedInput"),
+        crashNtfyInput: $("crashNtfyInput"), crashNtfyGenBtn: $("crashNtfyGenBtn"), crashNtfyCopyBtn: $("crashNtfyCopyBtn"),
+        crashStatusNote: $("crashStatusNote"), crashTestBtn: $("crashTestBtn"),
+        crashManualSosBtn: $("crashManualSosBtn"), crashCloseBtn: $("crashCloseBtn"),
+        crashAlertOverlay: $("crashAlertOverlay"), crashOverlayTitle: $("crashOverlayTitle"),
+        crashOverlaySub: $("crashOverlaySub"), crashCountdownVal: $("crashCountdownVal"),
+        crashCancelBtn: $("crashCancelBtn"), crashSendNowBtn: $("crashSendNowBtn"),
+        crashIcePosVal: $("crashIcePosVal"), crashIceRiderVal: $("crashIceRiderVal"),
+        crashIceContactVal: $("crashIceContactVal"), crashIceMedRow: $("crashIceMedRow"),
+        crashIceMedVal: $("crashIceMedVal"), crashDeliveryVal: $("crashDeliveryVal"),
+        crashSmsBtn: $("crashSmsBtn"), crashCallIceBtn: $("crashCallIceBtn"),
+        crashMuteBtn: $("crashMuteBtn"), crashDismissBtn: $("crashDismissBtn")
       };
 
       const PALETTES = {
@@ -3109,6 +3328,29 @@
         speedWarnEnabled: true,
         speedWarnActive: false,
         lastSpeedWarnCheckMs: 0,
+        crash: {
+          enabled: false,
+          sensitivity: "normal",
+          riderName: "",
+          iceName: "",
+          icePhone: "",
+          iceMedical: "",
+          ntfyTopic: "",
+          stage: "idle",
+          lastRidingMs: 0,
+          lastRidingKmh: 0,
+          baseG: null,
+          verifyTimer: null,
+          countdownTimer: null,
+          sirenTimer: null,
+          sirenMuted: false,
+          isTest: false,
+          reason: "",
+          pendingNtfyPayload: null,
+          pendingGroupSos: false,
+          sentGroup: false,
+          sentNtfy: false
+        },
         speedLimits: {
           ways: [],
           center: null,
@@ -8004,6 +8246,7 @@
         }
         maybePublishGroupLocation(false);
         recordTripPoint(coord, state.gps.rawSpeedMps, position.coords.altitude, acc);
+        onCrashGpsTick(state.gps.smoothSpeedKmh || 0, acc);
 
         const newBasePos = (state.route && !state.offRoute && state.riderProj)
           ? getRouteAlignedPos(coord, state.riderProj, state.riderProj)
@@ -13268,33 +13511,36 @@
       }
 
       const GROUP_SIGNAL_META = {
-        fuel: { icon: "⛽", short: "FUEL", text: "Needs FUEL" },
-        stop: { icon: "☕", short: "STOP", text: "Coffee / STOP" },
-        help: { icon: "⚠", short: "HELP", text: "HELP NEEDED" },
-        ok:   { icon: "👍", short: "OK",   text: "All OK" }
+        fuel:  { icon: "⛽", short: "FUEL",      text: "Needs FUEL" },
+        stop:  { icon: "☕", short: "STOP",      text: "Coffee / STOP" },
+        help:  { icon: "⚠", short: "HELP",      text: "HELP NEEDED" },
+        crash: { icon: "🚨", short: "CRASH SOS", text: "POSSIBLE CRASH — SOS!" },
+        ok:    { icon: "👍", short: "OK",        text: "All OK" }
       };
       let groupAlertTimer = null;
 
       function playGroupSignalSound(kind) {
-        if (!state.soundOn) return;
-        const ctx = acquireNavAudioFocus(700);
+        if (!state.soundOn && kind !== "crash") return;
+        const ctx = acquireNavAudioFocus(kind === "crash" ? 1000 : 700);
         if (!ctx) return;
         try {
           const out = getNavAudioOutput(ctx);
           const now = ctx.currentTime + 0.015;
-          const tones = kind === "help"
-            ? [[987.77, 0, 0.14], [783.99, 0.17, 0.14], [987.77, 0.34, 0.22]]
-            : kind === "route"
-              ? [[659.25, 0, 0.12], [987.77, 0.14, 0.22]]
-              : [[783.99, 0, 0.10], [1046.5, 0.12, 0.18]];
+          const tones = kind === "crash"
+            ? [[1180, 0, 0.16], [880, 0.18, 0.16], [1180, 0.36, 0.16], [880, 0.54, 0.24]]
+            : kind === "help"
+              ? [[987.77, 0, 0.14], [783.99, 0.17, 0.14], [987.77, 0.34, 0.22]]
+              : kind === "route"
+                ? [[659.25, 0, 0.12], [987.77, 0.14, 0.22]]
+                : [[783.99, 0, 0.10], [1046.5, 0.12, 0.18]];
           for (let i = 0; i < tones.length; i++) {
             const [freq, off, dur] = tones[i];
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
-            osc.type = kind === "help" ? "triangle" : "sine";
+            osc.type = (kind === "help" || kind === "crash") ? "triangle" : "sine";
             osc.frequency.setValueAtTime(freq, now + off);
             gain.gain.setValueAtTime(0.001, now + off);
-            gain.gain.exponentialRampToValueAtTime(kind === "help" ? 0.26 : 0.18, now + off + 0.02);
+            gain.gain.exponentialRampToValueAtTime(kind === "crash" ? 0.30 : (kind === "help" ? 0.26 : 0.18), now + off + 0.02);
             gain.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
             osc.connect(gain);
             gain.connect(out);
@@ -13488,13 +13734,17 @@
           const myPos = hasValidGps() ? (state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon }) : null;
           const targetCoord = sigCoord || (peer ? { lat: peer.lat, lon: peer.lon } : null);
           const distStr = (myPos && targetCoord) ? ` · ${formatDistance(distanceMeters(myPos, targetCoord))}` : "";
+          const isCrash = msg.sig === "crash";
+          const isUrgent = isCrash || msg.sig === "help";
+          const testPrefix = (isCrash && msg.test) ? "[TEST] " : "";
+          const mgrsNote = (isCrash && targetCoord) ? ` · ${latLonToMGRS(targetCoord.lat, targetCoord.lon)}` : "";
           playGroupSignalSound(msg.sig);
-          addLog(`Group signal: ${sender} -> ${meta.short}`);
+          addLog(`Group signal: ${sender} -> ${testPrefix}${meta.short}`);
           showGroupAlertBanner({
-            title: `${meta.icon} ${sender}: ${meta.text}`,
-            sub: distStr ? `Distance${distStr}` : "Group signal",
-            variant: msg.sig === "help" ? "help" : "sig",
-            durationMs: msg.sig === "help" ? 35000 : 14000,
+            title: `${meta.icon} ${testPrefix}${sender}: ${meta.text}`,
+            sub: distStr ? `Distance${distStr}${mgrsNote}` : (mgrsNote ? mgrsNote.slice(3) : "Group signal"),
+            variant: isUrgent ? "help" : "sig",
+            durationMs: isCrash ? 60000 : (msg.sig === "help" ? 35000 : 14000),
             primaryLabel: (targetCoord && msg.sig !== "ok") ? `NAV TO ${sender.toUpperCase()}` : "",
             primaryClass: "nav-btn",
             onPrimary: targetCoord ? () => setDestination({ lat: targetCoord.lat, lon: targetCoord.lon, name: `${sender} (${meta.short})` }) : null
@@ -17827,6 +18077,705 @@
           if (ev.target === el.manualModal) el.manualModal.classList.remove("open");
         });
       }
+
+      /* ===================== KUKKUMISE / AVARII TEAVITUS (CRASH SOS + ICE + NTFY) ===================== */
+
+      const CRASH_STORAGE_KEY = "motonav_crash_cfg_v1";
+      let crashMotionBound = false;
+
+      function normalizeNtfyTopic(raw) {
+        return String(raw || "")
+          .trim()
+          .replace(/^https?:\/\/ntfy\.sh\//i, "")
+          .replace(/[^a-zA-Z0-9_-]/g, "")
+          .slice(0, 64);
+      }
+
+      function generateNtfyTopic() {
+        const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+        const arr = new Uint8Array(8);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(arr);
+        } else {
+          for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+        }
+        let suffix = "";
+        for (let i = 0; i < arr.length; i++) suffix += chars[arr[i] % chars.length];
+        return "motonav-sos-" + suffix;
+      }
+
+      function loadCrashSettingsFromStorage() {
+        try {
+          const raw = localStorage.getItem(CRASH_STORAGE_KEY);
+          if (!raw) return;
+          const p = JSON.parse(raw);
+          if (!p || typeof p !== "object") return;
+          const c = state.crash;
+          c.enabled = Boolean(p.enabled);
+          c.sensitivity = p.sensitivity === "offroad" ? "offroad" : "normal";
+          c.riderName = String(p.riderName || "").trim().slice(0, 32);
+          c.iceName = String(p.iceName || "").trim().slice(0, 32);
+          c.icePhone = String(p.icePhone || "").trim().slice(0, 28);
+          c.iceMedical = String(p.iceMedical || "").trim().slice(0, 120);
+          c.ntfyTopic = normalizeNtfyTopic(p.ntfyTopic || "");
+        } catch (_) {}
+      }
+
+      function saveCrashSettingsToStorage() {
+        try {
+          const c = state.crash;
+          localStorage.setItem(CRASH_STORAGE_KEY, JSON.stringify({
+            enabled: Boolean(c.enabled),
+            sensitivity: c.sensitivity === "offroad" ? "offroad" : "normal",
+            riderName: c.riderName || "",
+            iceName: c.iceName || "",
+            icePhone: c.icePhone || "",
+            iceMedical: c.iceMedical || "",
+            ntfyTopic: c.ntfyTopic || ""
+          }));
+        } catch (_) {}
+      }
+
+      function updateCrashUI() {
+        const c = state.crash;
+        if (el.crashWarnBtn) {
+          el.crashWarnBtn.textContent = c.enabled ? "CRASH: ON" : "CRASH: OFF";
+          el.crashWarnBtn.classList.toggle("active", c.enabled);
+          el.crashWarnBtn.setAttribute("aria-pressed", c.enabled ? "true" : "false");
+        }
+        if (el.crashModalToggleBtn) {
+          el.crashModalToggleBtn.textContent = c.enabled ? "CRASH DETECTION: ON" : "CRASH DETECTION: OFF";
+          el.crashModalToggleBtn.classList.toggle("active", c.enabled);
+          el.crashModalToggleBtn.setAttribute("aria-pressed", c.enabled ? "true" : "false");
+        }
+        if (el.crashSensNormalBtn) {
+          el.crashSensNormalBtn.classList.toggle("active", c.sensitivity !== "offroad");
+        }
+        if (el.crashSensOffroadBtn) {
+          el.crashSensOffroadBtn.classList.toggle("active", c.sensitivity === "offroad");
+        }
+        if (el.crashRiderNameInput && document.activeElement !== el.crashRiderNameInput) {
+          el.crashRiderNameInput.value = c.riderName || state.group.name || "";
+        }
+        if (el.crashIceNameInput && document.activeElement !== el.crashIceNameInput) {
+          el.crashIceNameInput.value = c.iceName || "";
+        }
+        if (el.crashIcePhoneInput && document.activeElement !== el.crashIcePhoneInput) {
+          el.crashIcePhoneInput.value = c.icePhone || "";
+        }
+        if (el.crashIceMedInput && document.activeElement !== el.crashIceMedInput) {
+          el.crashIceMedInput.value = c.iceMedical || "";
+        }
+        if (el.crashNtfyInput && document.activeElement !== el.crashNtfyInput) {
+          el.crashNtfyInput.value = c.ntfyTopic || "";
+        }
+        if (el.crashStatusNote) {
+          const channels = [];
+          if (state.group.active) channels.push(`Group ${state.group.code}`);
+          if (c.ntfyTopic) channels.push(`ntfy (${c.ntfyTopic})`);
+          channels.push("ICE Screen + Siren");
+          const sensLbl = c.sensitivity === "offroad" ? "Off-road (5.2 G)" : "Road (3.8 G)";
+          el.crashStatusNote.textContent = c.enabled
+            ? `Armed (${sensLbl}) · Channels: ${channels.join(" + ")}`
+            : `Disabled (sensor off, 0% battery use) · Channels ready: ${channels.join(" + ")}`;
+        }
+      }
+
+      function playCrashSirenBurst(isUrgent) {
+        if (state.crash.sirenMuted) return;
+        try {
+          const ctx = acquireNavAudioFocus(900);
+          if (!ctx) return;
+          const out = getNavAudioOutput(ctx);
+          const now = ctx.currentTime + 0.015;
+          const pattern = isUrgent
+            ? [[1180, 0, 0.16], [880, 0.18, 0.16], [1180, 0.36, 0.16], [880, 0.54, 0.22]]
+            : [[1046.5, 0, 0.16], [783.99, 0.20, 0.20]];
+          for (let i = 0; i < pattern.length; i++) {
+            const [freq, off, dur] = pattern[i];
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(freq, now + off);
+            g.gain.setValueAtTime(0.001, now + off);
+            g.gain.linearRampToValueAtTime(0.28, now + off + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
+            osc.connect(g);
+            g.connect(out);
+            osc.start(now + off);
+            osc.stop(now + off + dur + 0.02);
+          }
+        } catch (_) {}
+        if (navigator.vibrate) {
+          try { navigator.vibrate(isUrgent ? [260, 120, 260, 120, 260] : [220, 140, 220]); } catch (_) {}
+        }
+      }
+
+      function stopCrashTimers() {
+        const c = state.crash;
+        if (c.verifyTimer) { clearTimeout(c.verifyTimer); c.verifyTimer = null; }
+        if (c.countdownTimer) { clearInterval(c.countdownTimer); c.countdownTimer = null; }
+        if (c.sirenTimer) { clearInterval(c.sirenTimer); c.sirenTimer = null; }
+      }
+
+      function cancelCrashAlert(silent) {
+        const c = state.crash;
+        stopCrashTimers();
+        c.stage = c.enabled ? "armed" : "idle";
+        c.isTest = false;
+        c.sirenMuted = false;
+        c.pendingNtfyPayload = null;
+        c.pendingGroupSos = false;
+        if (el.crashAlertOverlay) {
+          el.crashAlertOverlay.classList.remove("open", "sos-sent");
+        }
+        stopVoiceSpeech();
+        if (!silent) {
+          addLog("Crash alert cancelled — rider OK");
+          showToast("Crash alert cancelled — ride safe!", 2200);
+        }
+      }
+
+      function getCrashLocationSnapshot() {
+        const pos = hasValidGps()
+          ? (state.gps.renderPos || { lat: state.gps.lat, lon: state.gps.lon })
+          : null;
+        if (!pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lon)) {
+          return {
+            hasPos: false,
+            lat: null,
+            lon: null,
+            coordStr: "No GPS fix",
+            mgrs: "--",
+            mapsUrl: ""
+          };
+        }
+        const latStr = pos.lat.toFixed(6);
+        const lonStr = pos.lon.toFixed(6);
+        return {
+          hasPos: true,
+          lat: pos.lat,
+          lon: pos.lon,
+          coordStr: `${latStr}, ${lonStr}`,
+          mgrs: latLonToMGRS(pos.lat, pos.lon),
+          mapsUrl: `https://maps.google.com/?q=${latStr},${lonStr}`
+        };
+      }
+
+      function renderCrashIceScreen() {
+        const c = state.crash;
+        const loc = getCrashLocationSnapshot();
+        const riderName = c.riderName || state.group.name || "MotoNav Rider";
+
+        if (el.crashOverlayTitle) {
+          el.crashOverlayTitle.textContent = c.isTest ? "TEST SOS · ICE SCREEN" : "SOS ALERT SENT · ICE";
+        }
+        if (el.crashOverlaySub) {
+          el.crashOverlaySub.textContent = c.reason || "Emergency assistance may be needed";
+        }
+        if (el.crashIcePosVal) {
+          el.crashIcePosVal.textContent = loc.hasPos ? `${loc.coordStr}\nMGRS: ${loc.mgrs}` : "GPS position unavailable";
+        }
+        if (el.crashIceRiderVal) {
+          el.crashIceRiderVal.textContent = riderName;
+        }
+        if (el.crashIceContactVal) {
+          el.crashIceContactVal.textContent = (c.iceName || c.icePhone)
+            ? [c.iceName, c.icePhone].filter(Boolean).join(" · ")
+            : "Not set (configure in MENU → SOS / ICE)";
+        }
+        if (el.crashIceMedRow && el.crashIceMedVal) {
+          el.crashIceMedRow.style.display = c.iceMedical ? "block" : "none";
+          el.crashIceMedVal.textContent = c.iceMedical || "";
+        }
+        if (el.crashDeliveryVal) {
+          const lines = [];
+          if (state.group.active) {
+            lines.push(c.sentGroup
+              ? `Group (${state.group.code}): Sent ✓`
+              : (c.pendingGroupSos ? `Group (${state.group.code}): Waiting for network...` : `Group (${state.group.code}): Not connected`));
+          } else {
+            lines.push("Group Ride: Off");
+          }
+          if (c.ntfyTopic) {
+            lines.push(c.sentNtfy
+              ? `ntfy Push (${c.ntfyTopic}): Sent ✓`
+              : (c.pendingNtfyPayload ? `ntfy Push: Offline — will auto-send when online` : `ntfy Push: Failed`));
+          } else {
+            lines.push("ntfy Push: Not configured");
+          }
+          el.crashDeliveryVal.textContent = lines.join(" · ");
+        }
+        if (el.crashSmsBtn) {
+          const cleanPhone = String(c.icePhone || "").replace(/[^0-9+*#]/g, "");
+          const prefix = c.isTest ? "[TEST] " : "";
+          const smsBody = `${prefix}SOS! Possible motorcycle crash (${riderName}).` +
+            (loc.hasPos ? ` Location: ${loc.coordStr} (MGRS: ${loc.mgrs}) ${loc.mapsUrl}` : " GPS unavailable.");
+          const sep = /iphone|ipad|ipod/i.test(navigator.userAgent || "") ? "&" : "?";
+          el.crashSmsBtn.href = `sms:${cleanPhone}${sep}body=${encodeURIComponent(smsBody)}`;
+          el.crashSmsBtn.textContent = c.iceName ? `SMS ${c.iceName.toUpperCase().slice(0, 12)}` : "SMS ICE";
+        }
+        if (el.crashCallIceBtn) {
+          const cleanPhone = String(c.icePhone || "").replace(/[^0-9+*#]/g, "");
+          if (cleanPhone.length >= 3) {
+            el.crashCallIceBtn.href = `tel:${cleanPhone}`;
+            el.crashCallIceBtn.style.display = "inline-flex";
+            el.crashCallIceBtn.textContent = c.iceName ? `CALL ${c.iceName.toUpperCase().slice(0, 10)}` : "CALL ICE";
+          } else {
+            el.crashCallIceBtn.style.display = "none";
+          }
+        }
+        if (el.crashMuteBtn) {
+          el.crashMuteBtn.textContent = c.sirenMuted ? "UNMUTE SIREN" : "MUTE SIREN";
+        }
+      }
+
+      async function sendNtfyCrashPush(payload) {
+        if (!payload || !payload.topic) return false;
+        try {
+          const qs = new URLSearchParams();
+          qs.set("title", payload.title);
+          qs.set("priority", payload.isTest ? "high" : "urgent");
+          qs.set("tags", payload.isTest ? "warning,motorcycle" : "rotating_light,sos");
+          if (payload.mapsUrl) qs.set("click", payload.mapsUrl);
+          const url = `https://ntfy.sh/${encodeURIComponent(payload.topic)}?${qs.toString()}`;
+          const res = await fetchWithTimeout(url, {
+            method: "POST",
+            body: payload.body
+          }, 8000);
+          return Boolean(res && res.ok);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function dispatchCrashSos(isTest) {
+        const c = state.crash;
+        stopCrashTimers();
+        c.stage = "sos_sent";
+        c.isTest = Boolean(isTest);
+        c.sentGroup = false;
+        c.sentNtfy = false;
+        c.pendingGroupSos = false;
+        c.pendingNtfyPayload = null;
+
+        const loc = getCrashLocationSnapshot();
+        const riderName = c.riderName || state.group.name || "MotoNav Rider";
+        const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+        if (el.crashAlertOverlay) {
+          el.crashAlertOverlay.classList.add("open", "sos-sent");
+        }
+        renderCrashIceScreen();
+        playCrashSirenBurst(true);
+        c.sirenTimer = setInterval(() => {
+          if (state.crash.stage === "sos_sent") playCrashSirenBurst(true);
+        }, 4500);
+
+        addLog(`${isTest ? "[TEST] " : ""}CRASH SOS dispatched (${loc.coordStr})`);
+
+        // 1) Group Ride automaatne CRASH signaal
+        if (state.group.active) {
+          if (state.group.mqttSubscribed) {
+            const groupOk = await publishGroupMsg({
+              t: "sig",
+              id: getGroupPeerId(),
+              n: riderName.slice(0, 20),
+              sig: "crash",
+              test: Boolean(isTest),
+              lat: loc.hasPos ? Number(loc.lat.toFixed(6)) : null,
+              lon: loc.hasPos ? Number(loc.lon.toFixed(6)) : null,
+              ts: Date.now()
+            });
+            c.sentGroup = Boolean(groupOk);
+            if (!groupOk) c.pendingGroupSos = true;
+          } else {
+            c.pendingGroupSos = true;
+          }
+        }
+
+        // 2) ntfy.sh automaatne push-teavitus lähedasele
+        if (c.ntfyTopic) {
+          const prefix = isTest ? "[TEST] " : "";
+          const bodyLines = [
+            `${prefix}Possible motorcycle crash detected for ${riderName}.`,
+            `Time: ${timeStr}`,
+            `Reason: ${c.reason || "Impact / fall detected"}`,
+            loc.hasPos ? `GPS: ${loc.coordStr}` : "GPS: Unavailable",
+            loc.hasPos ? `MGRS: ${loc.mgrs}` : "",
+            loc.mapsUrl ? `Map: ${loc.mapsUrl}` : "",
+            c.iceMedical ? `Medical/Notes: ${c.iceMedical}` : ""
+          ].filter(Boolean).join("\n");
+          const ntfyPayload = {
+            topic: c.ntfyTopic,
+            title: `${prefix}MotoNav CRASH SOS — ${riderName}`,
+            body: bodyLines,
+            mapsUrl: loc.mapsUrl,
+            isTest: Boolean(isTest)
+          };
+          if (typeof navigator !== "undefined" && navigator.onLine === false) {
+            c.pendingNtfyPayload = ntfyPayload;
+          } else {
+            const ok = await sendNtfyCrashPush(ntfyPayload);
+            c.sentNtfy = ok;
+            if (!ok) c.pendingNtfyPayload = ntfyPayload;
+          }
+        }
+
+        if (state.crash.stage === "sos_sent") {
+          renderCrashIceScreen();
+        }
+      }
+
+      async function retryPendingCrashSosIfNeeded() {
+        const c = state.crash;
+        if (c.stage !== "sos_sent") return;
+        if (c.pendingNtfyPayload && !c.sentNtfy) {
+          const ok = await sendNtfyCrashPush(c.pendingNtfyPayload);
+          if (ok) {
+            c.sentNtfy = true;
+            c.pendingNtfyPayload = null;
+            addLog("Pending Crash ntfy push delivered after reconnect");
+            renderCrashIceScreen();
+          }
+        }
+        if (c.pendingGroupSos && !c.sentGroup && state.group.active && state.group.mqttSubscribed) {
+          const loc = getCrashLocationSnapshot();
+          const riderName = c.riderName || state.group.name || "MotoNav Rider";
+          const ok = await publishGroupMsg({
+            t: "sig",
+            id: getGroupPeerId(),
+            n: riderName.slice(0, 20),
+            sig: "crash",
+            test: Boolean(c.isTest),
+            lat: loc.hasPos ? Number(loc.lat.toFixed(6)) : null,
+            lon: loc.hasPos ? Number(loc.lon.toFixed(6)) : null,
+            ts: Date.now()
+          });
+          if (ok) {
+            c.sentGroup = true;
+            c.pendingGroupSos = false;
+            renderCrashIceScreen();
+          }
+        }
+      }
+
+      function startCrashCountdown(reason, isTest) {
+        const c = state.crash;
+        if (c.stage === "countdown" || c.stage === "sos_sent") return;
+        stopCrashTimers();
+        c.stage = "countdown";
+        c.isTest = Boolean(isTest);
+        c.sirenMuted = false;
+        c.reason = reason || "Possible crash detected";
+
+        let remainingSec = isTest ? 10 : 30;
+        if (el.crashOverlayTitle) {
+          el.crashOverlayTitle.textContent = isTest ? "TEST CRASH ALERT" : "CRASH DETECTED!";
+        }
+        if (el.crashOverlaySub) {
+          el.crashOverlaySub.textContent = c.reason;
+        }
+        if (el.crashCountdownVal) {
+          el.crashCountdownVal.textContent = String(remainingSec);
+        }
+        if (el.crashAlertOverlay) {
+          el.crashAlertOverlay.classList.remove("sos-sent");
+          el.crashAlertOverlay.classList.add("open");
+        }
+
+        addLog(`Crash countdown started (${remainingSec}s): ${c.reason}`);
+        playCrashSirenBurst(false);
+        if (state.soundOn) {
+          speakNavigationPrompt(
+            isTest
+              ? "Test crash alert. Tap I am OK to cancel."
+              : "Crash detected! Tap I am OK within 30 seconds to cancel SOS.",
+            false, true, true
+          );
+        }
+
+        c.countdownTimer = setInterval(() => {
+          if (state.crash.stage !== "countdown") {
+            stopCrashTimers();
+            return;
+          }
+          remainingSec -= 1;
+          if (el.crashCountdownVal) {
+            el.crashCountdownVal.textContent = String(Math.max(0, remainingSec));
+          }
+          if (remainingSec <= 0) {
+            dispatchCrashSos(c.isTest);
+          } else {
+            playCrashSirenBurst(remainingSec <= 10);
+          }
+        }, 1000);
+      }
+
+      function onCrashGpsTick(speedKmh, accM) {
+        const c = state.crash;
+        if (!c.enabled) return;
+        const now = Date.now();
+        const goodAcc = !Number.isFinite(accM) || accM <= 65;
+        const minRideKmh = c.sensitivity === "offroad" ? 25 : 22;
+
+        if (goodAcc && speedKmh >= minRideKmh) {
+          c.lastRidingMs = now;
+          c.lastRidingKmh = speedKmh;
+        }
+        if (c.stage === "verifying" && goodAcc && speedKmh >= 12) {
+          // Sõitja jätkas liikumist (nt löökauk) — tühista valehäire kohe!
+          if (c.verifyTimer) { clearTimeout(c.verifyTimer); c.verifyTimer = null; }
+          c.stage = "armed";
+          addLog("Crash candidate cancelled (rider still moving)");
+        }
+      }
+
+      function onCrashDeviceMotion(ev) {
+        const c = state.crash;
+        if (!c.enabled) return;
+        if (c.stage === "countdown" || c.stage === "sos_sent") return;
+
+        const ag = ev.accelerationIncludingGravity;
+        const al = ev.acceleration;
+        const hasAg = ag && Number.isFinite(ag.x) && Number.isFinite(ag.y) && Number.isFinite(ag.z);
+        const hasAl = al && Number.isFinite(al.x) && Number.isFinite(al.y) && Number.isFinite(al.z);
+        if (!hasAg && !hasAl) return;
+
+        const G = 9.80665;
+        const totalG = hasAg ? (Math.hypot(ag.x, ag.y, ag.z) / G) : 1;
+        const linearG = hasAl ? (Math.hypot(al.x, al.y, al.z) / G) : Math.abs(totalG - 1);
+
+        // Õpi rahuliku sõidu ajal telefoni tavaline kinnitusnurk (aeglane madalpääsfilter)
+        const now = Date.now();
+        const curKmh = state.gps.smoothSpeedKmh || 0;
+        if (hasAg && curKmh >= 15 && linearG < 0.45 && totalG > 0.7 && totalG < 1.35) {
+          if (!c.baseG) {
+            c.baseG = { x: ag.x, y: ag.y, z: ag.z };
+          } else {
+            c.baseG.x += (ag.x - c.baseG.x) * 0.04;
+            c.baseG.y += (ag.y - c.baseG.y) * 0.04;
+            c.baseG.z += (ag.z - c.baseG.z) * 0.04;
+          }
+        }
+
+        if (c.stage === "verifying") return;
+        // Nõua eelnevat sõitu viimase 10 s sees (välistab parklas telefoni pillamise)
+        if (!c.lastRidingMs || (now - c.lastRidingMs) > 10000) return;
+
+        let tiltDeg = 0;
+        if (hasAg && c.baseG) {
+          const n1 = Math.hypot(ag.x, ag.y, ag.z);
+          const n2 = Math.hypot(c.baseG.x, c.baseG.y, c.baseG.z);
+          if (n1 > 1 && n2 > 1) {
+            const dot = Math.max(-1, Math.min(1, (ag.x * c.baseG.x + ag.y * c.baseG.y + ag.z * c.baseG.z) / (n1 * n2)));
+            tiltDeg = Math.acos(dot) * (180 / Math.PI);
+          }
+        }
+
+        const isOffroad = c.sensitivity === "offroad";
+        const impactG = isOffroad ? 5.2 : 3.8;
+        const tiltThresh = isOffroad ? 75 : 68;
+        const tiltImpactG = isOffroad ? 3.6 : 2.6;
+
+        const strongImpact = linearG >= impactG || totalG >= (impactG + 0.7);
+        const dropWithTilt = tiltDeg >= tiltThresh && (linearG >= tiltImpactG || totalG >= (tiltImpactG + 0.6));
+        if (!strongImpact && !dropWithTilt) return;
+
+        // 2. etapp: 7 sekundi liikumatuse kontroll (välistab löökaugud ja tugeva pidurduse)
+        c.stage = "verifying";
+        const peakG = Math.max(linearG, totalG).toFixed(1);
+        const reason = dropWithTilt && !strongImpact
+          ? `Severe fall detected (${Math.round(tiltDeg)}° tilt, ${peakG} G)`
+          : `Strong impact detected (${peakG} G)`;
+        addLog(`Crash candidate: ${reason} — verifying stillness (7s)...`);
+
+        c.verifyTimer = setTimeout(() => {
+          c.verifyTimer = null;
+          if (!state.crash.enabled || state.crash.stage !== "verifying") return;
+          const postKmh = state.gps.smoothSpeedKmh || 0;
+          if (postKmh >= 5) {
+            state.crash.stage = "armed";
+            addLog(`Crash candidate dismissed (speed ${Math.round(postKmh)} km/h)`);
+            return;
+          }
+          startCrashCountdown(reason, false);
+        }, 7000);
+      }
+
+      function attachCrashMotionListener() {
+        if (crashMotionBound || typeof window === "undefined") return;
+        window.addEventListener("devicemotion", onCrashDeviceMotion);
+        crashMotionBound = true;
+      }
+
+      function detachCrashMotionListener() {
+        if (!crashMotionBound || typeof window === "undefined") return;
+        window.removeEventListener("devicemotion", onCrashDeviceMotion);
+        crashMotionBound = false;
+      }
+
+      async function applyCrashWarnEnabled(enabled, saveToStorage, userInitiated) {
+        const c = state.crash;
+        let nextOn = Boolean(enabled);
+        if (nextOn && userInitiated && typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+          try {
+            const perm = await DeviceMotionEvent.requestPermission();
+            if (perm !== "granted") {
+              nextOn = false;
+              showToast("Motion sensor permission denied", 2800);
+              addLog("Crash alert: motion permission " + perm);
+            }
+          } catch (_) {
+            nextOn = false;
+            showToast("Motion sensor unavailable", 2600);
+          }
+        }
+        c.enabled = nextOn;
+        if (c.enabled) {
+          c.stage = (c.stage === "countdown" || c.stage === "sos_sent") ? c.stage : "armed";
+          attachCrashMotionListener();
+        } else {
+          detachCrashMotionListener();
+          if (c.stage === "verifying") {
+            if (c.verifyTimer) { clearTimeout(c.verifyTimer); c.verifyTimer = null; }
+          }
+          if (c.stage !== "countdown" && c.stage !== "sos_sent") {
+            c.stage = "idle";
+          }
+        }
+        if (saveToStorage) saveCrashSettingsToStorage();
+        updateCrashUI();
+      }
+
+      function openCrashModal() {
+        if (!el.crashModal) return;
+        setMapControlsOpen(false, false);
+        updateCrashUI();
+        el.crashModal.classList.add("open");
+      }
+
+      function closeCrashModal() {
+        if (el.crashModal) el.crashModal.classList.remove("open");
+      }
+
+      if (el.crashWarnBtn) {
+        el.crashWarnBtn.addEventListener("click", async () => {
+          await applyCrashWarnEnabled(!state.crash.enabled, true, true);
+          const msg = state.crash.enabled
+            ? "Crash alert: ON (active above 22 km/h)"
+            : "Crash alert: OFF";
+          showToast(msg, 2200);
+          addLog(msg);
+        });
+      }
+      if (el.crashMenuBtn) {
+        el.crashMenuBtn.addEventListener("click", openCrashModal);
+      }
+      if (el.crashModalToggleBtn) {
+        el.crashModalToggleBtn.addEventListener("click", async () => {
+          await applyCrashWarnEnabled(!state.crash.enabled, true, true);
+          showToast(state.crash.enabled ? "Crash detection: ON" : "Crash detection: OFF", 2000);
+        });
+      }
+      if (el.crashSensNormalBtn) {
+        el.crashSensNormalBtn.addEventListener("click", () => {
+          state.crash.sensitivity = "normal";
+          saveCrashSettingsToStorage();
+          updateCrashUI();
+        });
+      }
+      if (el.crashSensOffroadBtn) {
+        el.crashSensOffroadBtn.addEventListener("click", () => {
+          state.crash.sensitivity = "offroad";
+          saveCrashSettingsToStorage();
+          updateCrashUI();
+        });
+      }
+      const bindCrashInput = (inputEl, key, transform) => {
+        if (!inputEl) return;
+        inputEl.addEventListener("change", () => {
+          const v = transform ? transform(inputEl.value) : String(inputEl.value || "").trim();
+          state.crash[key] = v;
+          inputEl.value = v;
+          saveCrashSettingsToStorage();
+          updateCrashUI();
+        });
+      };
+      bindCrashInput(el.crashRiderNameInput, "riderName", (v) => String(v || "").trim().slice(0, 32));
+      bindCrashInput(el.crashIceNameInput, "iceName", (v) => String(v || "").trim().slice(0, 32));
+      bindCrashInput(el.crashIcePhoneInput, "icePhone", (v) => String(v || "").trim().slice(0, 28));
+      bindCrashInput(el.crashIceMedInput, "iceMedical", (v) => String(v || "").trim().slice(0, 120));
+      bindCrashInput(el.crashNtfyInput, "ntfyTopic", normalizeNtfyTopic);
+
+      if (el.crashNtfyGenBtn) {
+        el.crashNtfyGenBtn.addEventListener("click", () => {
+          const topic = generateNtfyTopic();
+          state.crash.ntfyTopic = topic;
+          if (el.crashNtfyInput) el.crashNtfyInput.value = topic;
+          saveCrashSettingsToStorage();
+          updateCrashUI();
+          showToast(`Generated ntfy topic: ${topic}`, 2200);
+        });
+      }
+      if (el.crashNtfyCopyBtn) {
+        el.crashNtfyCopyBtn.addEventListener("click", async () => {
+          const topic = normalizeNtfyTopic((el.crashNtfyInput && el.crashNtfyInput.value) || state.crash.ntfyTopic);
+          if (topic.length < 4) {
+            showToast("Generate or enter an ntfy topic first", 2200);
+            return;
+          }
+          state.crash.ntfyTopic = topic;
+          if (el.crashNtfyInput) el.crashNtfyInput.value = topic;
+          saveCrashSettingsToStorage();
+          updateCrashUI();
+          const txt = `MotoNav Crash SOS Alerts\n1) Install free "ntfy" app (Android/iOS) or open:\nhttps://ntfy.sh/${topic}\n2) Subscribe to topic: ${topic}`;
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(txt);
+              showToast("Copied ntfy alert link & instructions", 2400);
+              return;
+            }
+          } catch (_) {}
+          showToast(`Topic: ${topic}`, 2800);
+        });
+      }
+      if (el.crashTestBtn) {
+        el.crashTestBtn.addEventListener("click", () => {
+          closeCrashModal();
+          startCrashCountdown("Manual test (labelled [TEST])", true);
+        });
+      }
+      if (el.crashManualSosBtn) {
+        el.crashManualSosBtn.addEventListener("click", () => {
+          closeCrashModal();
+          state.crash.reason = "Manual SOS triggered by rider";
+          dispatchCrashSos(false);
+        });
+      }
+      if (el.crashCloseBtn) {
+        el.crashCloseBtn.addEventListener("click", closeCrashModal);
+      }
+      if (el.crashModal) {
+        el.crashModal.addEventListener("click", (ev) => {
+          if (ev.target === el.crashModal) closeCrashModal();
+        });
+      }
+      if (el.crashCancelBtn) {
+        el.crashCancelBtn.addEventListener("click", () => cancelCrashAlert(false));
+      }
+      if (el.crashSendNowBtn) {
+        el.crashSendNowBtn.addEventListener("click", () => dispatchCrashSos(state.crash.isTest));
+      }
+      if (el.crashMuteBtn) {
+        el.crashMuteBtn.addEventListener("click", () => {
+          state.crash.sirenMuted = !state.crash.sirenMuted;
+          renderCrashIceScreen();
+        });
+      }
+      if (el.crashDismissBtn) {
+        el.crashDismissBtn.addEventListener("click", () => cancelCrashAlert(false));
+      }
       let resizeCanvasTimer = null;
       function scheduleResizeCanvas() {
         updatePanelToggleBtnLabel();
@@ -17989,6 +18938,7 @@
           state.group.retryStep = 0;
           connectGroupBroker();
         }
+        retryPendingCrashSosIfNeeded();
         addLog("Network restored — reloading base maps");
       });
       async function reacquireWakeLockIfNeeded() {
@@ -18200,6 +19150,8 @@
       setLandscapePanelHidden(savedLsPanelHidden, false);
       applyMgrsBarVisible(savedShowMgrsBar, false);
       applySpeedWarnEnabled(savedSpeedWarnEnabled, false);
+      loadCrashSettingsFromStorage();
+      applyCrashWarnEnabled(state.crash.enabled, false, false);
       setStatsPanelHidden(savedStatsPanelHidden, false);
       restoreGpxAndRecorderFromStorage();
       restoreActiveRouteOffline();

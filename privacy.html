@@ -98,11 +98,13 @@
 
     <h2>3. Local Storage on Your Device</h2>
     <p>
-      Preferences and offline data (map style, voice toggle, warning settings, Group Ride room code
-      and nickname, active offline route, cached In-ADS POI addresses, recorded/imported GPX tracks,
-      and downloaded offline map tiles) are stored locally on your device using
-      <code>localStorage</code>, <code>sessionStorage</code> (temporary Group Ride peer ID),
-      <code>IndexedDB</code> (offline vector map tiles), and <code>Cache Storage</code> (app shell).
+      Preferences and offline data (map style, voice toggle, warning settings, optional Crash Alert &amp;
+      ICE emergency contact details, Group Ride room code and nickname, active offline route, cached
+      In-ADS POI addresses, recorded/imported GPX tracks, and downloaded offline map tiles) are stored
+      locally on your device using <code>localStorage</code>, <code>sessionStorage</code> (temporary
+      Group Ride peer ID), <code>IndexedDB</code> (offline vector map tiles), and
+      <code>Cache Storage</code> (app shell). Motion sensor processing for optional Crash Alert runs
+      exclusively on-device and is disabled when Crash Alert is turned OFF.
       You can delete all locally stored data at any time by clearing the app's storage in your device settings.
     </p>
 
@@ -120,7 +122,8 @@
       <li><strong>Valhalla &amp; OSRM</strong> — Route calculation and route speed-limit attributes based on OpenStreetMap data.</li>
       <li><strong>Photon, Overpass &amp; Nominatim</strong> — Address search, reverse geocoding, POI lookup, and nearby road/speed-limit/railway geometry queries based on OpenStreetMap data.</li>
       <li><strong>LibreWXR</strong> — Live precipitation radar tiles (CC BY 4.0).</li>
-      <li><strong>Public MQTT WSS Brokers (EMQX / HiveMQ)</strong> — Relay for optional end-to-end encrypted Group Ride messages only when Group Ride is turned on.</li>
+      <li><strong>Public MQTT WSS Brokers (EMQX / HiveMQ)</strong> — Relay for optional end-to-end encrypted Group Ride messages (including optional Crash SOS signals) only when Group Ride is turned on.</li>
+      <li><strong>ntfy.sh (Optional)</strong> — Only if you explicitly configure a private ntfy topic in SOS / ICE settings and a Crash/SOS alert is not cancelled during the countdown, MotoNav sends a push notification containing your rider name, coordinates, map link, and optional medical note to that topic.</li>
     </ul>
 
     <h2>5. Analytics, Ads &amp; Children's Privacy</h2>
